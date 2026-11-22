@@ -23,6 +23,7 @@ export default function RegisterPage() {
   const [form, setForm] = useState({ fullName: '', nickname: '', phone: '', email: '', password: '', weightKg: 75, heightCm: 175 });
   const [show, setShow] = useState(false);
   const [nickFree, setNickFree] = useState<boolean | null>(null);
+  const [phoneAvailability, setPhoneAvailability] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -42,9 +43,29 @@ export default function RegisterPage() {
     return () => clearTimeout(t);
   }, [form.nickname]);
 
+  useEffect(() => {
+    const phone = form.phone.trim();
+    if (!isValidColombianNationalPhone(phone)) return;
+
+    let active = true;
+    const t = setTimeout(() => {
+      api.get<{ available: boolean }>('/auth/phone-available', { params: { phone } })
+        .then((r) => {
+          if (active) setPhoneAvailability(r.data.available ? 'available' : 'taken');
+        })
+        .catch(() => {
+          if (active) setPhoneAvailability('error');
+        });
+    }, 350);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [form.phone]);
+
   const canNext = [
     form.fullName.trim().length >= 2 && form.nickname.trim().length >= 3 && nickFree !== false,
-    isValidColombianNationalPhone(form.phone) && PASSWORD_RE.test(form.password),
+    isValidColombianNationalPhone(form.phone) && phoneAvailability !== 'checking' && phoneAvailability !== 'taken' && PASSWORD_RE.test(form.password),
     true,
   ][step];
 
@@ -59,8 +80,9 @@ export default function RegisterPage() {
       navigate('/', { replace: true });
     } catch (err) {
       const e2 = apiError(err);
-      setError(e2.message);
+      setError(e2.code === 'PHONE_TAKEN' ? null : e2.message);
       setFieldErrors(e2.fields ?? {});
+      if (e2.code === 'PHONE_TAKEN') setPhoneAvailability('taken');
       if (e2.code === 'NICKNAME_TAKEN' || e2.fields?.nickname || e2.fields?.fullName) setStep(0);
       else if (['PHONE_TAKEN', 'EMAIL_TAKEN'].includes(e2.code) || e2.fields?.phone || e2.fields?.password) setStep(1);
     } finally {
@@ -119,15 +141,42 @@ export default function RegisterPage() {
         {step === 1 && (
           <div key="s1" className="mt-8 space-y-5">
             <PageTitle title="Crea tu acceso." subtitle="Tu próximo entrenamiento, a una sesión de distancia." />
-            <Field label="Teléfono" hint="Escribe los 10 dígitos; agregaremos +57 automáticamente." error={fieldErrors.phone}>
+            <Field
+              label="Teléfono"
+              hint={
+                phoneAvailability === 'checking'
+                  ? 'Verificando si ya está registrado...'
+                  : phoneAvailability === 'available'
+                    ? 'Este número está disponible.'
+                    : phoneAvailability === 'error'
+                      ? 'No se pudo verificar ahora; se validará de nuevo al crear la cuenta.'
+                      : 'Escribe los 10 dígitos; agregaremos +57 automáticamente.'
+              }
+              error={phoneAvailability === 'taken' ? 'Este teléfono ya está registrado.' : fieldErrors.phone}
+            >
               <Input
                 icon={<Phone className="size-5" />}
                 type="tel"
                 inputMode="numeric"
                 value={form.phone}
-                onChange={(e) => set('phone', toNationalColombianPhoneInput(e.target.value))}
+                onChange={(e) => {
+                  const phone = toNationalColombianPhoneInput(e.target.value);
+                  set('phone', phone);
+                  setPhoneAvailability(isValidColombianNationalPhone(phone) ? 'checking' : 'idle');
+                  setFieldErrors((previous) => {
+                    const next = { ...previous };
+                    delete next.phone;
+                    return next;
+                  });
+                  setError(null);
+                }}
                 placeholder="300 123 4567"
                 autoComplete="tel-national"
+                trailing={
+                  phoneAvailability === 'available' ? <Check className="size-5 text-ok" />
+                    : phoneAvailability === 'taken' ? <X className="size-5 text-danger" />
+                      : null
+                }
               />
             </Field>
             <Field label="Correo electrónico · Opcional" error={fieldErrors.email}>

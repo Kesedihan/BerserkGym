@@ -70,7 +70,7 @@ public class AuthService {
         if (users.existsByNicknameIgnoreCase(nickname)) {
             throw ApiException.conflict("NICKNAME_TAKEN", "Ese apodo ya está en uso");
         }
-        if (users.existsByPhone(phone) || (phone.startsWith("+57") && users.existsByPhone(phone.substring(3)))) {
+        if (phoneExists(phone)) {
             throw ApiException.conflict("PHONE_TAKEN", "Ya existe una cuenta con ese teléfono");
         }
         if (email != null && users.existsByEmailIgnoreCase(email)) {
@@ -179,6 +179,15 @@ public class AuthService {
 
     public boolean nicknameAvailable(String nickname) {
         return nickname != null && !nickname.isBlank() && !users.existsByNicknameIgnoreCase(nickname.trim());
+    }
+
+    public boolean phoneAvailable(String rawPhone) {
+        return rawPhone != null && !rawPhone.isBlank() && !phoneExists(normalizePhone(rawPhone));
+    }
+
+    private boolean phoneExists(String phone) {
+        return users.existsByPhone(phone)
+                || (phone.startsWith("+57") && users.existsByPhone(phone.substring(3)));
     }
 
     @Transactional

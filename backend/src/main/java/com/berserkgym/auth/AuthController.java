@@ -54,4 +54,9 @@ public class AuthController {
     public AvailabilityResponse nicknameAvailable(@RequestParam String nickname) {
         return new AvailabilityResponse(auth.nicknameAvailable(nickname));
     }
+
+    @GetMapping("/phone-available")
+    public AvailabilityResponse phoneAvailable(@RequestParam String phone) {
+        return new AvailabilityResponse(auth.phoneAvailable(phone));
+    }
 }
