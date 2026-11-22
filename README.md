@@ -124,6 +124,8 @@ npm run cap:android
 
 Producción usa **un solo Web Service Docker**: la imagen compila el frontend React y lo incluye en la API
 Spring Boot. Render sirve la web y `/api` desde el mismo dominio; la base de datos permanece en Supabase.
+`GET /ping` es un endpoint público para comprobar que la API responde; `/actuator/health` queda como health check
+de Render.
 
 1. Sube el repositorio a GitHub.
 2. Render → **New → Blueprint** → elige el repo y sincroniza `render.yaml`; crea un único servicio `berserkgym`.
