@@ -27,7 +27,7 @@ services:
       - key: DB_SCHEMA
         value: berserkgym
       - key: DB_POOL_SIZE
-        value: "5"
+        value: "2"
       - key: JWT_SECRET
         generateValue: true          # Render genera un secreto aleatorio en base64
       - key: ADMIN_PHONE

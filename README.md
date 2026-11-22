@@ -146,7 +146,7 @@ Se leen del entorno o de `backend/.env` (plantilla en `backend/.env.example`).
 | Variable | Por defecto | Uso |
 |---|---|---|
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `localhost` / `5433` / `berserkgym` / `berserk` / `berserk` | PostgreSQL (Supabase: ver `backend/.env.example`) |
-| `DB_SSLMODE` / `DB_SCHEMA` / `DB_POOL_SIZE` | `prefer` / `public` / `10` | Con Supabase: `require` / `berserkgym` / `5` |
+| `DB_SSLMODE` / `DB_SCHEMA` / `DB_POOL_SIZE` | `prefer` / `public` / `2` | Con Supabase: `require` / `berserkgym` / `2` |
 | `JWT_SECRET` | clave de desarrollo | **Obligatorio en producción** (base64, ≥ 256 bits) |
 | `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL` / `QR_TTL` | `PT1H` / `P30D` / `PT5M` | Duración de tokens y del pase QR |
 | `GYM_TIMEZONE` | `America/Bogota` | Define "hoy" para rachas, vencimientos y afluencia |
