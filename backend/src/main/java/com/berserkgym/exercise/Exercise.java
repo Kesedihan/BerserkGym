@@ -52,8 +52,33 @@ public class Exercise {
     @Column(name = "image_url")
     private String imageUrl;
 
+    @Column(name = "image_urls", columnDefinition = "TEXT")
+    private String imageUrls;
+
+    @Column(name = "source_id", length = 20)
+    private String sourceId;
+
+    @Column(name = "body_part", length = 80)
+    private String bodyPart;
+
+    @Column(length = 80)
+    private String target;
+
+    @Column(name = "secondary_muscles", columnDefinition = "TEXT")
+    private String secondaryMuscles;
+
+    @Column(name = "instructions_es", columnDefinition = "TEXT")
+    private String instructionsEs;
+
+    @Column(nullable = false)
+    private boolean rankable = true;
+
     @Column(nullable = false)
     private boolean active = true;
+
+    public boolean isBodyweight() {
+        return "Peso corporal".equalsIgnoreCase(equipmentType) || "body weight".equalsIgnoreCase(equipmentType);
+    }
 
     public boolean isAvailable() {
         return equipment == null || equipment.getStatus().isUsable();

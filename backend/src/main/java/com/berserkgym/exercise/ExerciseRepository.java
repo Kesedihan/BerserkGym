@@ -12,6 +12,8 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
 
     List<Exercise> findAllByOrderByIdAsc();
 
+    long countBySourceIdIsNotNull();
+
     @Query("select e from Exercise e left join fetch e.equipment where e.equipment.id = :equipmentId")
     List<Exercise> findByEquipmentId(@Param("equipmentId") Long equipmentId);
 

@@ -1,7 +1,8 @@
 import { Plus, Search } from 'lucide-react';
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useEffect, useState } from 'react';
 import { useExercises } from '@/api/hooks';
-import { Input, Select, Sheet, Spinner } from '@/components/ui';
+import { Button, EmptyState, ErrorBox, Input, Select, Sheet, Spinner } from '@/components/ui';
+import { apiError } from '@/lib/api';
 import { MUSCLE_LABEL } from '@/lib/labels';
 import type { Exercise, MuscleGroup } from '@/types/api';
 import { ExerciseRow } from './ExerciseRow';
@@ -9,8 +10,12 @@ import { ExerciseRow } from './ExerciseRow';
 export function ExercisePicker({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (e: Exercise) => void }) {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | ''>('');
+  const [limit, setLimit] = useState(50);
   const deferred = useDeferredValue(q);
-  const { data, isLoading } = useExercises({ q: deferred, muscle });
+  const { data, isLoading, error } = useExercises({ q: deferred, muscle });
+  const visible = data?.slice(0, limit) ?? [];
+
+  useEffect(() => setLimit(50), [deferred, muscle]);
 
   return (
     <Sheet open={open} onClose={onClose} title="Añadir ejercicio" eyebrow="Catálogo del gimnasio">
@@ -26,9 +31,13 @@ export function ExercisePicker({ open, onClose, onPick }: { open: boolean; onClo
       </div>
       {isLoading ? (
         <Spinner />
+      ) : error ? (
+        <ErrorBox message={apiError(error).message} />
+      ) : !visible.length ? (
+        <EmptyState title="Sin ejercicios" text="Prueba con otro nombre o grupo muscular." />
       ) : (
         <div className="space-y-2">
-          {data?.map((e) => (
+          {visible.map((e) => (
             <ExerciseRow
               key={e.id}
               exercise={e}
@@ -39,6 +48,11 @@ export function ExercisePicker({ open, onClose, onPick }: { open: boolean; onClo
               trailing={<Plus className="size-5 text-brand" />}
             />
           ))}
+          {data && visible.length < data.length && (
+            <Button variant="secondary" block onClick={() => setLimit((current) => current + 50)}>
+              Cargar más · {data.length - visible.length} restantes
+            </Button>
+          )}
         </div>
       )}
     </Sheet>

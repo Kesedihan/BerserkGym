@@ -161,6 +161,24 @@ Se leen del entorno o de `backend/.env` (plantilla en `backend/.env.example`).
 
 Web (`frontend/.env`): `VITE_API_URL`, `VITE_CURRENCY` (`COP`), `VITE_LOCALE` (`es-CO`).
 
+### Catálogo de ejercicios y rangos
+
+En el primer arranque, la API carga 1.324 ejercicios del conjunto de datos
+[hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), fijado a la revisión
+`7455efae41b330c265e7cd4b78dfa848e7ce5ebd`. Se importan los metadatos y las instrucciones en español; se excluyen
+los GIF e imágenes de ese repositorio porque tienen una licencia independiente de Gym visual. Para 134 ejercicios
+con nombre coincidente, se muestran 266 fotos JPG del conjunto de datos
+[yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db), bajo Unlicense y fijado a
+`f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5`. Se muestran 268 referencias a 266 fotos JPG, cargadas desde GitHub
+cuando se necesitan; no se copian al repositorio ni se incorporan ejercicios o instrucciones adicionales, por lo que las instrucciones siguen en español.
+Los demás ejercicios conservan el ícono de catálogo. La licencia de los datos e información de las fotos se incluye
+en `backend/src/main/resources/data/EXERCISE-DATA-LICENSE.md`.
+
+El catálogo compartido puede buscarse desde Entrenar y usarse en rutinas personales o asignadas. Cada usuario puede
+guardar ejercicios en su lista. Las series completadas acumulan volumen en el rango del músculo principal; los
+ejercicios de cardio cuentan para la sesión y la racha, pero no para rangos de fuerza. En ejercicios con peso
+corporal se usa el peso del perfil cuando no se especifica una carga.
+
 En **Panel → Ajustes** el administrador puede editar las tarifas por día, semana, quincena (15 días) y mes, y
 crear, activar, desactivar o eliminar los mensajes motivacionales de Inicio. Al actualizar la tarifa mensual,
 se sincroniza la cuota de los socios y se aplica en su siguiente renovación.

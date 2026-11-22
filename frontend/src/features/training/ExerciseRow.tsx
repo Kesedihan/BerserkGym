@@ -1,9 +1,11 @@
-import { ChevronRight, Dumbbell, Wrench } from 'lucide-react';
+import { Bookmark, ChevronRight, Dumbbell, Wrench } from 'lucide-react';
 import { cx } from '@/components/ui';
-import { EQUIPMENT_STATUS_LABEL, MECHANIC_LABEL, MUSCLE_LABEL } from '@/lib/labels';
+import { EQUIPMENT_STATUS_LABEL, MUSCLE_LABEL } from '@/lib/labels';
 import type { Exercise } from '@/types/api';
 
 export function ExerciseThumb({ exercise, size = 'md' }: { exercise: Exercise; size?: 'sm' | 'md' }) {
+  const imageUrl = exercise.imageUrl ?? exercise.imageUrls?.[0];
+
   return (
     <div
       className={cx(
@@ -12,7 +14,7 @@ export function ExerciseThumb({ exercise, size = 'md' }: { exercise: Exercise; s
         exercise.available ? 'bg-[radial-gradient(circle_at_30%_20%,#3a2224,#1d1d20)]' : 'bg-[radial-gradient(circle_at_30%_20%,#3a2a1a,#1d1d20)]',
       )}
     >
-      {exercise.imageUrl ? <img src={exercise.imageUrl} alt="" className="size-full object-cover" /> : <Dumbbell className="size-6" />}
+      {imageUrl ? <img src={imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" /> : <Dumbbell className="size-6" />}
     </div>
   );
 }
@@ -32,24 +34,50 @@ export function MaintenanceNotice({ exercise }: { exercise: Exercise }) {
   );
 }
 
-export function ExerciseRow({ exercise, onClick, trailing }: { exercise: Exercise; onClick?: () => void; trailing?: React.ReactNode }) {
+export function ExerciseRow({
+  exercise,
+  onClick,
+  trailing,
+  saved,
+  onToggleSave,
+}: {
+  exercise: Exercise;
+  onClick?: () => void;
+  trailing?: React.ReactNode;
+  saved?: boolean;
+  onToggleSave?: () => void;
+}) {
   return (
     <div className={cx('card p-3', !exercise.available && 'border-warn/20')}>
-      <button type="button" onClick={onClick} className="flex w-full items-center gap-4 text-left">
-        <ExerciseThumb exercise={exercise} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold">{exercise.name}</div>
-          <div className="truncate text-sm text-muted">
-            {exercise.equipmentType}
-            {exercise.equipmentCode ? ` · ${exercise.equipmentCode.replace(/^Máquina /, 'Máquina ')}` : ''}
+      <div className="flex items-start gap-2">
+        <button type="button" onClick={onClick} className="flex min-w-0 flex-1 items-center gap-4 text-left">
+          <ExerciseThumb exercise={exercise} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold">{exercise.name}</div>
+            <div className="truncate text-sm text-muted">
+              {exercise.equipmentType}
+              {exercise.equipmentCode ? ` · ${exercise.equipmentCode.replace(/^Máquina /, 'Máquina ')}` : ''}
+            </div>
+            <div className="mt-1 truncate text-xs text-subtle">
+              {MUSCLE_LABEL[exercise.muscleGroup]}{exercise.target ? ` · ${exercise.target}` : ''}
+              {exercise.available ? ' · Disponible' : ''}
+            </div>
           </div>
-          <div className="mt-1 truncate text-xs text-subtle">
-            {MUSCLE_LABEL[exercise.muscleGroup]} · {MECHANIC_LABEL[exercise.mechanic]}
-            {exercise.available ? ' · Disponible' : ''}
-          </div>
-        </div>
-        {trailing ?? (exercise.available ? <ChevronRight className="size-5 text-subtle" /> : <Wrench className="size-5 text-warn" />)}
-      </button>
+          {trailing ?? (exercise.available ? <ChevronRight className="size-5 shrink-0 text-subtle" /> : <Wrench className="size-5 shrink-0 text-warn" />)}
+        </button>
+        {onToggleSave && (
+          <button
+            type="button"
+            onClick={onToggleSave}
+            className="grid size-10 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-brand"
+            aria-label={saved ? 'Quitar de guardados' : 'Guardar ejercicio'}
+            aria-pressed={!!saved}
+            title={saved ? 'Quitar de guardados' : 'Guardar ejercicio'}
+          >
+            <Bookmark className="size-5" fill={saved ? 'currentColor' : 'none'} />
+          </button>
+        )}
+      </div>
       <MaintenanceNotice exercise={exercise} />
     </div>
   );

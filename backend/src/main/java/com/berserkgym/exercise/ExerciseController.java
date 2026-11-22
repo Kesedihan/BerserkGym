@@ -29,7 +29,7 @@ public class ExerciseController {
 
     public record ExerciseRequest(@NotBlank String name, @NotNull MuscleGroup muscleGroup, @NotNull Mechanic mechanic,
                                   @NotBlank String equipmentType, Long equipmentId, Long alternativeId,
-                                  Exercise.LiftKey liftKey, String description, String imageUrl) {}
+                                  Exercise.LiftKey liftKey, String description, String imageUrl, Boolean rankable) {}
 
     @GetMapping("/api/exercises")
     @Transactional(readOnly = true)
@@ -45,8 +45,9 @@ public class ExerciseController {
                 .filter(e -> query == null || query.isEmpty()
                         || e.getName().toLowerCase(Locale.ROOT).contains(query)
                         || e.getEquipmentType().toLowerCase(Locale.ROOT).contains(query)
+                        || (e.getTarget() != null && e.getTarget().toLowerCase(Locale.ROOT).contains(query))
                         || (e.getEquipment() != null && e.getEquipment().getCode().toLowerCase(Locale.ROOT).contains(query)))
-                .map(ExerciseDto::of)
+                .map(ExerciseDto::summary)
                 .toList();
     }
 
@@ -100,5 +101,6 @@ public class ExerciseController {
         e.setLiftKey(req.liftKey());
         e.setDescription(req.description());
         e.setImageUrl(req.imageUrl());
+        if (req.rankable() != null) e.setRankable(req.rankable());
     }
 }

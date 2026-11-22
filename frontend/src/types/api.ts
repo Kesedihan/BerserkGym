@@ -2,8 +2,8 @@
 
 export type Role = 'USER' | 'ADMIN';
 export type SubscriptionStatus = 'ACTIVE' | 'EXPIRING' | 'EXPIRED';
-export type MuscleGroup = 'CHEST' | 'BACK' | 'SHOULDERS' | 'ARMS' | 'CORE' | 'LEGS' | 'GLUTES' | 'CALVES';
-export type Mechanic = 'COMPOUND' | 'ISOLATION' | 'GUIDED';
+export type MuscleGroup = 'CHEST' | 'BACK' | 'SHOULDERS' | 'ARMS' | 'CORE' | 'LEGS' | 'GLUTES' | 'CALVES' | 'CARDIO';
+export type Mechanic = 'COMPOUND' | 'ISOLATION' | 'GUIDED' | 'UNKNOWN';
 export type EquipmentStatus = 'AVAILABLE' | 'MAINTENANCE' | 'OUT_OF_SERVICE';
 export type Level = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'ALL';
 export type RoutineKind = 'PERSONAL' | 'TEMPLATE' | 'ASSIGNED';
@@ -152,6 +152,13 @@ export interface Exercise {
   liftKey: 'BENCH' | 'SQUAT' | 'DEADLIFT' | null;
   description: string | null;
   imageUrl: string | null;
+  imageUrls: string[];
+  sourceId: string | null;
+  bodyPart: string | null;
+  target: string | null;
+  secondaryMuscles: string[];
+  instructionsEs: string | null;
+  rankable: boolean;
 }
 
 export interface RoutineSummary {

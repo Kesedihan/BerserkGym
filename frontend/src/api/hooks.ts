@@ -59,6 +59,12 @@ export const useExercises = (f: ExerciseFilter = {}) =>
     refetchInterval: 60_000, // refleja cambios de mantenimiento casi en tiempo real
   });
 
+export const useExercise = (id: number | undefined) =>
+  useQuery({ queryKey: ['exercise', id], queryFn: () => get<T.Exercise>(`/exercises/${id}`), enabled: !!id });
+
+export const useSavedExerciseIds = () =>
+  useQuery({ queryKey: ['exercise-favorites'], queryFn: () => get<number[]>('/exercises/favorites') });
+
 export const useExerciseFilters = () =>
   useQuery({ queryKey: ['exercise-filters'], queryFn: () => get<{ muscleGroups: T.MuscleGroup[]; equipmentTypes: string[] }>('/exercises/filters'), staleTime: Infinity });
 

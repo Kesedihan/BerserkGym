@@ -38,6 +38,7 @@ public class RankService {
         List<RankUp> ups = new ArrayList<>();
         Set<MuscleGroup> touched = new HashSet<>(volumeByMuscle.keySet());
         touched.addAll(best1RmByMuscle.keySet());
+        touched.remove(MuscleGroup.CARDIO);
         for (MuscleGroup m : touched) {
             MuscleProgress mp = current.computeIfAbsent(m, k -> new MuscleProgress(user, k));
             mp.setTotalVolumeKg(mp.getTotalVolumeKg() + volumeByMuscle.getOrDefault(m, 0.0));
@@ -62,7 +63,7 @@ public class RankService {
     public List<MuscleRank> ranks(Long userId) {
         Map<MuscleGroup, MuscleProgress> byMuscle = progress.findByUserId(userId).stream()
                 .collect(Collectors.toMap(MuscleProgress::getMuscleGroup, Function.identity()));
-        return Arrays.stream(MuscleGroup.values()).map(m -> {
+        return Arrays.stream(MuscleGroup.values()).filter(m -> m != MuscleGroup.CARDIO).map(m -> {
             MuscleProgress mp = byMuscle.get(m);
             double vol = mp == null ? 0 : mp.getTotalVolumeKg();
             int level = RankRules.muscleLevel(vol);

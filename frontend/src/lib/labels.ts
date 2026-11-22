@@ -9,12 +9,14 @@ export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   LEGS: 'Piernas',
   GLUTES: 'Glúteos',
   CALVES: 'Gemelos',
+  CARDIO: 'Cardio',
 };
 
 export const MECHANIC_LABEL: Record<Mechanic, string> = {
   COMPOUND: 'Compuesto',
   ISOLATION: 'Aislamiento',
   GUIDED: 'Guiado',
+  UNKNOWN: 'No clasificada',
 };
 
 export const LEVEL_LABEL: Record<Level, string> = {

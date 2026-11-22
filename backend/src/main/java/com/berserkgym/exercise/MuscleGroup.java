@@ -9,5 +9,6 @@ public enum MuscleGroup {
     CORE,
     LEGS,
     GLUTES,
-    CALVES
+    CALVES,
+    CARDIO
 }

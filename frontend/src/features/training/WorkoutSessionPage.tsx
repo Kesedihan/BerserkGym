@@ -1,7 +1,7 @@
 import { Check, Flame, Plus, Repeat, Sparkles, Trophy, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useCompleteWorkout, useRoutine } from '@/api/hooks';
+import { useCompleteWorkout, useMe, useRoutine } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
 import { Button, cx, ErrorBox, Input, Sheet, Spinner, TextArea } from '@/components/ui';
 import { apiError } from '@/lib/api';
@@ -40,11 +40,16 @@ function loadDraft(routineId: number | null): Draft | null {
   }
 }
 
+function isBodyweight(exercise: Exercise) {
+  return exercise.equipmentType.toLowerCase().includes('corporal') || exercise.equipmentType.toLowerCase() === 'body weight';
+}
+
 /** CU-02: registro en vivo de series, repeticiones y peso. El borrador se guarda por si se cierra la app. */
 export default function WorkoutSessionPage() {
   const [params] = useSearchParams();
   const routineId = params.get('routine') ? Number(params.get('routine')) : null;
   const { data: routine, isLoading } = useRoutine(routineId ?? undefined);
+  const { data: me, isLoading: meLoading } = useMe();
   const [draft, setDraft] = useState<Draft | null>(() => loadDraft(routineId));
   const [picker, setPicker] = useState(false);
   const [note, setNote] = useState('');
@@ -56,6 +61,7 @@ export default function WorkoutSessionPage() {
   // Inicializar desde la rutina (o sesión libre) si no hay borrador
   useEffect(() => {
     if (draft) return;
+    if (meLoading) return;
     if (routineId && !routine) return;
     setDraft({
       routineId,
@@ -64,10 +70,14 @@ export default function WorkoutSessionPage() {
       blocks: (routine?.exercises ?? []).map((e) => ({
         key: `${e.id}`,
         exercise: e.exercise,
-        sets: Array.from({ length: e.sets }, () => ({ reps: e.reps, weightKg: e.weightKg, done: false })),
+        sets: Array.from({ length: e.sets }, () => ({
+          reps: e.reps,
+          weightKg: e.weightKg ?? (isBodyweight(e.exercise) ? me?.weightKg ?? null : null),
+          done: false,
+        })),
       })),
     });
-  }, [routine, routineId, draft]);
+  }, [routine, routineId, draft, me?.weightKg, meLoading]);
 
   useEffect(() => {
     if (draft && !result) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
@@ -167,7 +177,7 @@ export default function WorkoutSessionPage() {
             )}
             <div className="mt-3 grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2 text-[11px] text-subtle">
               <span>Serie</span>
-              <span className="text-center">Kg</span>
+              <span className="text-center">{isBodyweight(b.exercise) ? 'Kg efectivos' : 'Kg'}</span>
               <span className="text-center">Reps</span>
               <span />
             </div>
@@ -199,6 +209,9 @@ export default function WorkoutSessionPage() {
                 </button>
               </div>
             ))}
+            {isBodyweight(b.exercise) && (
+              <p className="mt-2 text-[11px] text-subtle">Se propone tu peso corporal. Ajusta los kg si usas asistencia o carga externa.</p>
+            )}
             <button
               onClick={() =>
                 update((d) => {
@@ -237,7 +250,14 @@ export default function WorkoutSessionPage() {
       <ExercisePicker
         open={picker}
         onClose={() => setPicker(false)}
-        onPick={(e) => update((d) => ({ ...d, blocks: [...d.blocks, { key: `${e.id}-${Date.now()}`, exercise: e, sets: [{ reps: 10, weightKg: null, done: false }] }] }))}
+        onPick={(e) => update((d) => ({
+          ...d,
+          blocks: [...d.blocks, {
+            key: `${e.id}-${Date.now()}`,
+            exercise: e,
+            sets: [{ reps: 10, weightKg: isBodyweight(e) ? me?.weightKg ?? null : null, done: false }],
+          }],
+        }))}
       />
 
       <Sheet open={!!result} onClose={() => navigate('/')}>

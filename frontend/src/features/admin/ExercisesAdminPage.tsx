@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Dumbbell, Plus, Search, Trash2 } from 'lucide-react';
-import { useDeferredValue, useState } from 'react';
-import { useEquipment, useExerciseFilters, useExercises } from '@/api/hooks';
+import { useDeferredValue, useEffect, useState } from 'react';
+import { useEquipment, useExercise, useExerciseFilters, useExercises } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Badge, Button, EmptyState, ErrorBox, Field, Input, PageTitle, Select, Sheet, Spinner, TextArea } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorBox, Field, Input, PageTitle, Select, Sheet, Spinner, TextArea, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { MECHANIC_LABEL, MUSCLE_LABEL } from '@/lib/labels';
 import type { Exercise, Mechanic, MuscleGroup } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
+import { ExerciseThumb } from '../training/ExerciseRow';
 
 type LiftKey = NonNullable<Exercise['liftKey']>;
 
@@ -17,9 +18,13 @@ const LIFT_LABEL: Record<LiftKey, string> = { BENCH: 'Press banca', SQUAT: 'Sent
 export default function ExercisesAdminPage() {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | ''>('');
+  const [limit, setLimit] = useState(60);
   const deferredQ = useDeferredValue(q);
   const { data, isLoading, error } = useExercises({ q: deferredQ, muscle: muscle || undefined });
   const [editing, setEditing] = useState<{ ex: Exercise | null } | null>(null);
+  const visible = data?.slice(0, limit) ?? [];
+
+  useEffect(() => setLimit(60), [deferredQ, muscle]);
 
   return (
     <div>
@@ -50,8 +55,9 @@ export default function ExercisesAdminPage() {
         <EmptyState icon={<Dumbbell className="size-6" />} title="Sin resultados" text="Prueba con otra búsqueda o crea un ejercicio nuevo." />
       ) : (
         <div className="space-y-2">
-          {data.map((e) => (
+          {visible.map((e) => (
             <button key={e.id} onClick={() => setEditing({ ex: e })} className="card flex w-full items-center gap-3 p-3 text-left">
+              <ExerciseThumb exercise={e} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold">{e.name}</div>
                 <div className="truncate text-xs text-muted">
@@ -65,6 +71,11 @@ export default function ExercisesAdminPage() {
           ))}
         </div>
       )}
+      {data && visible.length < data.length && (
+        <Button variant="secondary" block className="mt-4" onClick={() => setLimit((current) => current + 60)}>
+          Cargar más · {data.length - visible.length} restantes
+        </Button>
+      )}
 
       {editing && <ExerciseSheet key={editing.ex?.id ?? 'new'} ex={editing.ex} onClose={() => setEditing(null)} />}
     </div>
@@ -74,6 +85,7 @@ export default function ExercisesAdminPage() {
 function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: equipment } = useEquipment();
+  const { data: exerciseDetails } = useExercise(ex?.id);
   const { data: filters } = useExerciseFilters();
   const { data: all } = useExercises();
   const [form, setForm] = useState({
@@ -86,6 +98,7 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
     liftKey: (ex?.liftKey ?? '') as LiftKey | '',
     description: ex?.description ?? '',
     imageUrl: ex?.imageUrl ?? '',
+    rankable: ex?.rankable ?? true,
   });
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -107,6 +120,7 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
         liftKey: form.liftKey || null,
         description: form.description.trim() || null,
         imageUrl: form.imageUrl.trim() || null,
+        rankable: form.rankable,
       };
       return ex ? api.put(`/admin/exercises/${ex.id}`, body) : api.post('/admin/exercises', body);
     },
@@ -119,6 +133,13 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
   return (
     <Sheet open onClose={onClose} title={ex ? 'Editar ejercicio' : 'Nuevo ejercicio'} eyebrow="Catálogo">
       <div className="space-y-4">
+        {exerciseDetails && exerciseDetails.imageUrls.length > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            {exerciseDetails.imageUrls.map((url, index) => (
+              <img key={url} src={url} alt={`${exerciseDetails.name}, posición ${index + 1}`} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-xl bg-surface-2 object-contain" />
+            ))}
+          </div>
+        )}
         <Field label="Nombre">
           <Input value={form.name} maxLength={100} onChange={(e) => set('name', e.target.value)} placeholder="Press inclinado con mancuernas" />
         </Field>
@@ -168,6 +189,21 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
         <Field label="Descripción (opcional)">
           <TextArea rows={2} value={form.description} onChange={(e) => set('description', e.target.value)} />
         </Field>
+        {exerciseDetails?.instructionsEs && (
+          <div className="card p-4">
+            <div className="text-sm font-semibold">Instrucciones del catálogo</div>
+            <ol className="mt-2 list-inside list-decimal space-y-1 text-xs text-muted">
+              {exerciseDetails.instructionsEs.split('\n').filter(Boolean).map((instruction, index) => <li key={index}>{instruction}</li>)}
+            </ol>
+          </div>
+        )}
+        <div className="card flex items-center justify-between gap-4 p-4">
+          <div>
+            <div className="font-semibold">Suma a rangos musculares</div>
+            <div className="text-xs text-muted">Desactiva esto para cardio u otros ejercicios sin carga muscular.</div>
+          </div>
+          <Toggle checked={form.rankable} onChange={(value) => set('rankable', value)} />
+        </div>
         <Field label="URL de imagen (opcional)">
           <Input value={form.imageUrl} maxLength={500} onChange={(e) => set('imageUrl', e.target.value)} placeholder="https://..." />
         </Field>
