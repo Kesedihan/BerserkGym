@@ -1,0 +1,79 @@
+spring:
+  application:
+    name: berserkgym-api
+  # Lee backend/.env si existe (variables KEY=valor). Las variables de entorno reales tienen prioridad.
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    # Supabase: usa el "Session pooler" (puerto 5432, IPv4) y DB_SSLMODE=require. Ver backend/.env.example
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:berserkgym}?sslmode=${DB_SSLMODE:prefer}
+    username: ${DB_USER:berserk}
+    password: ${DB_PASSWORD:berserk}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      # Esquema de trabajo (search_path). En Supabase usa uno propio para no exponer las tablas por la Data API
+      schema: ${DB_SCHEMA:public}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: ${DB_SCHEMA:public}
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Crea el esquema si no existe y guarda ahí flyway_schema_history
+    default-schema: ${DB_SCHEMA:public}
+    schemas: ${DB_SCHEMA:public}
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+berserk:
+  # Zona horaria del gimnasio: define qué es "hoy" para rachas, vencimientos y afluencia
+  timezone: ${GYM_TIMEZONE:America/Bogota}
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  cors-allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:4173,capacitor://localhost,http://localhost,https://localhost}
+  jwt:
+    # Solo para desarrollo. En producción define JWT_SECRET (base64, mínimo 256 bits)
+    secret: ${JWT_SECRET:NAUaY+LXAUklk1OKnRGnk0NSCtZn4/4Z9zvRmtOkTogiwSvz5pJ/3qOd4EO+n1rORQJqX6mMbKlVRs5RBKla3A==}
+    access-ttl: ${JWT_ACCESS_TTL:PT1H}
+    refresh-ttl: ${JWT_REFRESH_TTL:P30D}
+    qr-ttl: ${QR_TTL:PT5M}
+  subscription:
+    expiring-threshold-days: ${EXPIRING_THRESHOLD_DAYS:5}
+    default-monthly-fee: ${DEFAULT_MONTHLY_FEE:50000}
+    default-plan-name: "Mensual · Acceso total"
+  admin:
+    # Se crea al arrancar si no existe ningún administrador
+    phone: ${ADMIN_PHONE:+573009876543}
+    password: ${ADMIN_PASSWORD:Admin12345}
+    full-name: ${ADMIN_NAME:Diego Ramírez}
+    nickname: ${ADMIN_NICKNAME:CoachDiego}
+  push:
+    fcm-credentials-path: ${FCM_CREDENTIALS_PATH:}
+  # Recuperación de contraseña. Sin configurar, el código se escribe en el log de la API
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:}
+  sms:
+    twilio-account-sid: ${TWILIO_ACCOUNT_SID:}
+    twilio-auth-token: ${TWILIO_AUTH_TOKEN:}
+    twilio-from: ${TWILIO_FROM:}

@@ -1,0 +1,28 @@
+# Backend
+backend/target/
+*.iml
+.idea/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+backend/.env
+frontend/.env.local
+
+# Capacitor (artefactos de compilación nativos)
+frontend/android/app/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/app/google-services.json
+frontend/ios/App/Pods/
+frontend/ios/App/App/GoogleService-Info.plist
+
+# Secretos
+*.env
+firebase-service-account*.json
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,167 @@
+# BerserkGym
+
+Ecosistema para gestionar un gimnasio y gamificar el entrenamiento: suscripciones, pase QR, rutinas,
+registro de cargas, rangos musculares RPG, rachas, comunidad, retos y panel de administración.
+
+| Capa | Tecnología |
+|---|---|
+| API | Java 21 · Spring Boot 4 · Spring Security (JWT) · JPA/Hibernate · Flyway |
+| Base de datos | PostgreSQL 16 (Supabase en la nube · Docker en local) |
+| Web | React 19 · TypeScript · Vite · Tailwind CSS v4 · TanStack Query · Zustand |
+| Móvil | Capacitor 7 (la misma web empaquetada como app Android / iOS) |
+| Despliegue | Render (blueprint en `render.yaml`) |
+
+La arquitectura y las decisiones de diseño están en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```
+BerserkGym/
+├── backend/            API REST Spring Boot (monolito modular por funcionalidad)
+├── frontend/           Web React + proyecto Capacitor (android/)
+├── docs/               Arquitectura
+├── docker-compose.yml  PostgreSQL local (puerto 5433)
+└── render.yaml         Despliegue en Render
+```
+
+## Arranque local
+
+Requisitos: Java 21 y Node.js 20+ (Docker solo si vas a usar la base de datos local). Maven no hace falta (se usa `mvnw`).
+
+```powershell
+# Requisitos: Java 21, Node.js 20+ y npm.
+# Terminal 1: API → http://localhost:8080
+cd .\backend
+.\mvnw.cmd spring-boot:run
+
+# Terminal 2, desde la raíz del proyecto: web → http://localhost:5173
+cd .\frontend
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+npm ci
+npm run dev
+```
+
+La API lee `backend/.env`. Si contiene la configuración de Supabase Session Pooler, la API local usa la base de
+datos en la nube y no requiere Docker. Al iniciar, Flyway aplica las migraciones pendientes; la migración
+colombiana convierte los importes existentes por el factor aprobado de 1.250. El backend no genera atletas ni
+actividad ficticia. La migración V4 retira el inventario de ejemplo y los ejercicios semilla que aún no estén
+ligados a rutinas o entrenamientos.
+
+Para usar PostgreSQL local en lugar de Supabase, abre una terminal desde la raíz y ejecuta:
+
+```powershell
+docker compose up -d db
+cd .\backend
+$env:DB_HOST = "localhost"
+$env:DB_PORT = "5433"
+$env:DB_NAME = "berserkgym"
+$env:DB_USER = "berserk"
+$env:DB_PASSWORD = "berserk"
+$env:DB_SSLMODE = "prefer"
+$env:DB_SCHEMA = "public"
+.\mvnw.cmd spring-boot:run
+```
+
+El primer administrador se crea con `ADMIN_PHONE` y `ADMIN_PASSWORD` si aún no existe uno. No se crean cuentas
+de atletas ni actividad ficticia.
+Para empezar de cero la base local: `docker compose down -v`.
+
+### Usar Supabase como base de datos
+
+1. Crea un proyecto en [supabase.com](https://supabase.com) y apunta la contraseña de la base de datos.
+2. Botón **Connect** → **Connection String** → método **Session pooler** (puerto 5432).
+   No uses la *Direct connection* (solo IPv6) ni el *Transaction pooler* (6543, incompatible con Flyway).
+3. En PowerShell, copia la plantilla: `Copy-Item backend\.env.example backend\.env`, y rellena
+   `DB_HOST`, `DB_USER` (`postgres.<project-ref>`) y `DB_PASSWORD`.
+4. Arranca la API desde `backend\`: `.\mvnw.cmd spring-boot:run`. Flyway crea el esquema `berserkgym` y las tablas.
+   No hace falta `docker compose`.
+
+Las tablas van en el esquema `berserkgym` (no en `public`) para que la Data API de Supabase no las exponga con la
+anon key. La web no usa claves de Supabase: siempre habla con la API.
+
+### Tests
+
+```powershell
+cd .\backend
+.\mvnw.cmd test
+cd ..\frontend
+npm run typecheck
+npm test
+```
+
+## Instalar como PWA
+
+La web se puede instalar desde un navegador compatible cuando se sirve por HTTPS (localhost también es válido
+para desarrollo). Para probar la instalación y las actualizaciones localmente, ejecuta `npm run build` y
+`npm run preview`; Vite no registra un service worker en modo `dev`. En navegadores que exponen
+`beforeinstallprompt`, BerserkGym muestra el botón de instalación y solo abre el aviso después de que el usuario
+lo pulsa. Si no está disponible, ofrece instrucciones: en iOS, abre la web en Safari y toca **Compartir** →
+**Añadir a pantalla de inicio**; en otros navegadores, usa el menú **Instalar** o **Añadir a pantalla principal**.
+
+El service worker precachea el shell y los recursos estáticos; no almacena respuestas de la API, autenticación
+ni datos personales. Si detecta una nueva versión, muestra una opción para actualizar. La recarga se bloquea
+mientras haya una mutación pendiente o cambios de formulario sin guardar.
+
+## App móvil (Capacitor)
+
+La app nativa es la misma web compilada dentro de un WebView. El proyecto Android ya está en `frontend/android`.
+La instalación y las actualizaciones PWA aplican solo al navegador; las apps nativas se actualizan publicando
+una nueva versión en Google Play o App Store. El service worker no actualiza la app nativa instalada.
+
+```powershell
+cd .\frontend
+# La app no puede usar "localhost": apunta a tu PC o a Render
+#   Emulador Android:  VITE_API_URL=http://10.0.2.2:8080
+#   Móvil real:        VITE_API_URL=http://<IP-de-tu-PC>:8080
+# Con API en http:// (solo desarrollo) exporta también CAP_ALLOW_HTTP=true
+$env:VITE_API_URL = "http://10.0.2.2:8080"
+npm run cap:android
+```
+
+- **iOS** requiere macOS con Xcode: `npx cap add ios && npm run cap:ios`.
+- **Recarga en vivo en el móvil**: `CAP_SERVER_URL=http://<IP>:5173 npx cap sync` y `npm run dev`.
+- **Push**: necesita Firebase (ver "Pendiente de configurar").
+
+## Despliegue en Render
+
+1. Sube el repositorio a GitHub.
+2. Render → **New → Blueprint** → elige el repo. Crea la API (Docker) y la web estática; la base de datos es Supabase.
+3. Te pedirá `DB_HOST`, `DB_USER`, `DB_PASSWORD` (Session pooler de Supabase, ver arriba) y `ADMIN_PHONE` /
+   `ADMIN_PASSWORD` (primer administrador). `JWT_SECRET` se genera solo.
+4. Si cambias los nombres de servicio, ajusta `VITE_API_URL`, `CORS_ORIGINS` y `FRONTEND_URL` en `render.yaml`.
+
+> El plan gratuito de Render "duerme" la API tras 15 min sin uso (el primer acceso tarda ~1 min). Supabase
+> gratuito pausa el proyecto tras 7 días sin actividad (se reactiva desde su panel).
+
+## Variables de entorno (API)
+
+Se leen del entorno o de `backend/.env` (plantilla en `backend/.env.example`).
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `localhost` / `5433` / `berserkgym` / `berserk` / `berserk` | PostgreSQL (Supabase: ver `backend/.env.example`) |
+| `DB_SSLMODE` / `DB_SCHEMA` / `DB_POOL_SIZE` | `prefer` / `public` / `10` | Con Supabase: `require` / `berserkgym` / `5` |
+| `JWT_SECRET` | clave de desarrollo | **Obligatorio en producción** (base64, ≥ 256 bits) |
+| `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL` / `QR_TTL` | `PT1H` / `P30D` / `PT5M` | Duración de tokens y del pase QR |
+| `GYM_TIMEZONE` | `America/Bogota` | Define "hoy" para rachas, vencimientos y afluencia |
+| `EXPIRING_THRESHOLD_DAYS` | `5` | Días para considerar un plan "Por vencer" |
+| `DEFAULT_MONTHLY_FEE` | `50000` | Cuota mensual inicial en COP (las tarifas activas se administran desde el panel) |
+| `ADMIN_PHONE` / `ADMIN_PASSWORD` / `ADMIN_NAME` / `ADMIN_NICKNAME` | ver `application.yml` | Primer administrador (solo si no existe ninguno) |
+| `CORS_ORIGINS` | localhost + Capacitor | Orígenes permitidos |
+| `FRONTEND_URL` | `http://localhost:5173` | Enlaces en correos de recuperación |
+| `FCM_CREDENTIALS_PATH` | vacío | JSON de cuenta de servicio de Firebase para push reales |
+| `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | vacío / `587` | SMTP para el código de recuperación por correo |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM` | vacío | Twilio para el código de recuperación por SMS |
+
+Web (`frontend/.env`): `VITE_API_URL`, `VITE_CURRENCY` (`COP`), `VITE_LOCALE` (`es-CO`).
+
+En **Panel → Ajustes** el administrador puede editar las tarifas por día, semana, quincena (15 días) y mes, y
+crear, activar, desactivar o eliminar los mensajes motivacionales de Inicio. Al actualizar la tarifa mensual,
+se sincroniza la cuota de los socios y se aplica en su siguiente renovación.
+
+## Pendiente de configurar (necesita tus credenciales)
+
+| Qué | Estado actual | Qué falta |
+|---|---|---|
+| Notificaciones push (RF-17) | Se guardan en la app (campana) y se registran tokens de dispositivo; el envío se simula en el log | Proyecto Firebase: `google-services.json` en `frontend/android/app/` y `FCM_CREDENTIALS_PATH` en la API |
+| Recuperación de contraseña por SMS/correo (RF-02) | Implementada con SMTP y Twilio; sin credenciales el código se escribe en el log de la API | Variables `MAIL_*` y/o `TWILIO_*` (ver `backend/.env.example`) |
+| Fotos del diseño | Las tarjetas usan degradados de marca | Exportar imágenes de Figma a `frontend/public/images/` (`welcome.jpg`) o rellenar `imageUrl` de rutinas, ejercicios y retos |
+| Pagos online | Las renovaciones se registran en recepción (CU-04) | No forma parte del alcance actual |

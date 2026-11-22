@@ -1,0 +1,125 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { BadgeCheck, Check, Plus, Timer, Users, Zap } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useChallenges } from '@/api/hooks';
+import { Avatar, cx, EmptyState, PhotoBackdrop, ProgressBar, Segmented, Spinner } from '@/components/ui';
+import { api } from '@/lib/api';
+import { fmtNumber, timeLeft } from '@/lib/format';
+import type { ChallengeDto } from '@/types/api';
+import { CreateChallengeSheet } from './CreateChallengeSheet';
+
+export function ChallengesTab() {
+  const [scope, setScope] = useState<'OFFICIAL' | 'COMMUNITY'>('OFFICIAL');
+  const { data, isLoading } = useChallenges(scope);
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <div className="relative">
+      <Segmented
+        value={scope}
+        onChange={setScope}
+        options={[
+          { value: 'OFFICIAL', label: <>Oficiales <span className="text-[10px] text-subtle">(Admin)</span></> },
+          { value: 'COMMUNITY', label: <>Comunidad <span className="text-[10px] text-subtle">(Usuarios)</span></> },
+        ]}
+      />
+      <div className="mb-1 mt-7 flex items-end justify-between">
+        <h2 className="display text-[26px]">Retos activos</h2>
+        <span className="rounded-lg bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase text-muted">{data?.length ?? 0} activos</span>
+      </div>
+      <p className="mb-4 text-xs text-muted">Supera tus límites y compite con tu equipo.</p>
+
+      {isLoading ? (
+        <Spinner />
+      ) : !data?.length ? (
+        <EmptyState
+          title={scope === 'OFFICIAL' ? 'Sin retos oficiales ahora' : 'Nadie ha lanzado un reto aún'}
+          text={scope === 'COMMUNITY' ? 'Sé el primero: crea un reto y despierta a tu comunidad.' : 'Tu gimnasio publicará aquí sus próximos retos.'}
+        />
+      ) : (
+        <div className="space-y-4">
+          {data.map((c) => (
+            <ChallengeCard key={c.id} c={c} />
+          ))}
+        </div>
+      )}
+
+      <div className="pointer-events-none sticky bottom-24 z-10 mt-6 flex justify-end lg:bottom-6">
+        <button
+          onClick={() => setCreating(true)}
+          className="pointer-events-auto flex h-14 items-center gap-2 rounded-full bg-brand px-6 font-semibold shadow-[var(--shadow-glow)] ring-1 ring-gold/70 transition active:scale-95"
+        >
+          <Plus className="size-5 text-gold" /> Crear Reto
+        </button>
+      </div>
+      <CreateChallengeSheet open={creating} onClose={() => setCreating(false)} onCreated={() => setScope('COMMUNITY')} />
+    </div>
+  );
+}
+
+export function ChallengeCard({ c }: { c: ChallengeDto }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const join = useMutation({
+    mutationFn: () => api.post(`/challenges/${c.id}/join`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['challenges'] }),
+  });
+
+  return (
+    <article className="card overflow-hidden">
+      <button onClick={() => navigate(`/community/challenges/${c.id}`)} className="relative block h-40 w-full text-left">
+        <PhotoBackdrop url={c.imageUrl} seed={c.id + 1} />
+        <div className="relative flex h-full flex-col justify-between p-4">
+          <div className="flex justify-between">
+            <span className={cx('flex items-center gap-1.5 rounded-lg bg-black/50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur', c.official ? 'text-gold' : 'text-ink')}>
+              <BadgeCheck className="size-3.5" /> {c.official ? 'Reto oficial' : c.visibility === 'FRIENDS' ? 'Solo amigos' : 'Reto comunitario'}
+            </span>
+            <span className="flex items-center gap-1 text-sm font-bold text-gold">
+              <Zap className="size-4 fill-gold" /> +{c.xpReward} XP
+            </span>
+          </div>
+          <div>
+            <h3 className="text-[26px] font-bold leading-tight">{c.name}</h3>
+            {c.description && <p className="text-sm text-muted">{c.description}</p>}
+          </div>
+        </div>
+      </button>
+      <div className="p-4">
+        <div className="flex items-end justify-between">
+          <span className="text-lg">
+            {fmtNumber(c.progressValue)} / {fmtNumber(c.targetValue)} <span className="text-sm uppercase">{c.unit}</span>
+          </span>
+          <span className="display text-3xl text-gold">{fmtNumber(c.progressPct, 1)}%</span>
+        </div>
+        <ProgressBar className="mt-2 h-2" value={c.progressPct} marker />
+        <div className="mt-3 flex justify-between text-sm text-muted">
+          <span className="flex items-center gap-1.5">
+            <Timer className="size-4" /> {c.status === 'UPCOMING' ? 'Próximamente' : timeLeft(c.endsAt)}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Users className="size-4" /> {c.participants} participantes
+          </span>
+        </div>
+        <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
+          <span className="flex items-center gap-2 text-sm text-muted">
+            <Avatar initials={c.creator.initials} size="sm" /> Creado por @{c.creator.nickname}
+          </span>
+          {c.joined ? (
+            <span className="flex items-center gap-1.5 rounded-lg bg-brand-soft px-3 py-1.5 text-sm font-semibold">
+              <Check className="size-4" /> {c.myCompleted ? 'Conquistado' : 'Participando'}
+            </span>
+          ) : (
+            <button
+              onClick={() => join.mutate()}
+              disabled={join.isPending}
+              className="rounded-lg border border-gold/70 bg-brand px-4 py-1.5 text-sm font-semibold disabled:opacity-50"
+            >
+              Unirme
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

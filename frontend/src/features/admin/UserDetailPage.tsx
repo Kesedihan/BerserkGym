@@ -1,0 +1,245 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, Bell, BellOff, CalendarCheck, CheckCircle2, Clock, Dumbbell, Lock, Pencil, Send } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useAdminUser, useMembershipPricing } from '@/api/hooks';
+import { AdminHeader } from '@/components/layout/AppHeader';
+import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Sheet, Spinner, Toggle } from '@/components/ui';
+import { api, apiError } from '@/lib/api';
+import { fmtDate, fmtDateLong, fmtMoney, fmtTime } from '@/lib/format';
+import { PAYMENT_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
+import type { AdminUserDetail, MembershipTerm, PaymentMethod, RenewalResult } from '@/types/api';
+import { AdminMenu } from './AdminMenu';
+import { STATUS_TONE } from './UsersPage';
+
+function expiryForTerm(base: Date, term: MembershipTerm) {
+  const expiry = new Date(base);
+  if (term === 'MONTH') {
+    const day = expiry.getDate();
+    expiry.setDate(1);
+    expiry.setMonth(expiry.getMonth() + 1);
+    const lastDay = new Date(expiry.getFullYear(), expiry.getMonth() + 1, 0).getDate();
+    expiry.setDate(Math.min(day, lastDay));
+  } else {
+    expiry.setDate(expiry.getDate() + (term === 'DAY' ? 1 : term === 'WEEK' ? 7 : 15));
+  }
+  return expiry;
+}
+
+/** Ficha de usuario: plan, renovación (CU-04), recordatorio push y actividad. */
+export default function UserDetailPage() {
+  const id = Number(useParams().id);
+  const { data: u, isLoading, error } = useAdminUser(id);
+  const { data: pricing, error: pricingError } = useMembershipPricing();
+  const [method, setMethod] = useState<PaymentMethod>('CARD');
+  const [term, setTerm] = useState<MembershipTerm>('MONTH');
+  const [editing, setEditing] = useState(false);
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  const renew = useMutation({
+    mutationFn: () => api.post<RenewalResult>(`/admin/users/${id}/renew`, { term, method }).then((r) => r.data),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['admin'] });
+      navigate(`/admin/users/${id}/renewed`, { state: r });
+    },
+  });
+  const remind = useMutation({
+    mutationFn: () => api.post(`/admin/users/${id}/remind`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'user', id] }),
+  });
+  const update = useMutation({
+    mutationFn: (body: { planName?: string; monthlyFee?: number; enabled?: boolean }) =>
+      api.patch<AdminUserDetail>(`/admin/users/${id}`, body).then((r) => r.data),
+    onSuccess: (d) => {
+      qc.setQueryData(['admin', 'user', id], d);
+      qc.invalidateQueries({ queryKey: ['admin', 'users'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'user-counts'] });
+      setEditing(false);
+    },
+  });
+
+  if (isLoading) return <Spinner />;
+  if (error || !u) return <ErrorBox message={apiError(error).message} />;
+
+  const sub = u.subscription;
+  const base = sub.expiresAt && sub.status !== 'EXPIRED' ? new Date(`${sub.expiresAt}T00:00:00`) : new Date(Date.now() - 86_400_000);
+  const nextExpiry = expiryForTerm(base, term);
+  const termFees: Record<MembershipTerm, number | undefined> = {
+    DAY: pricing?.dailyFee,
+    WEEK: pricing?.weeklyFee,
+    FORTNIGHT: pricing?.fortnightlyFee,
+    MONTH: pricing?.monthlyFee,
+  };
+  const termLabels: { value: MembershipTerm; label: string }[] = [
+    { value: 'DAY', label: 'Día' },
+    { value: 'WEEK', label: 'Semana' },
+    { value: 'FORTNIGHT', label: 'Quincena' },
+    { value: 'MONTH', label: 'Mes' },
+  ];
+  const box = {
+    ACTIVE: { cls: 'bg-surface border-line', tone: 'text-ok', icon: <CheckCircle2 className="size-5" />, title: `Plan vigente · ${sub.daysLeft} días restantes` },
+    EXPIRING: { cls: 'bg-warn-soft border-warn/20', tone: 'text-warn', icon: <Clock className="size-5" />, title: sub.message },
+    EXPIRED: { cls: 'bg-danger-soft border-danger/25', tone: 'text-danger', icon: <AlertCircle className="size-5" />, title: sub.expiresAt ? 'Suscripción vencida' : 'Sin plan activo' },
+  }[sub.status];
+
+  return (
+    <div className="pb-6">
+      <AdminHeader action={<AdminMenu />} back={{ label: 'Usuarios', to: '/admin/users' }} />
+      <PageTitle title="Ficha de usuario." subtitle="Consulta su plan, acompaña su progreso." />
+
+      <div className="card mt-6 p-4">
+        <div className="flex items-center gap-4">
+          <Avatar initials={u.user.initials} url={u.user.avatarUrl} size="xl" />
+          <div className="min-w-0">
+            <div className="truncate text-2xl font-bold">{u.user.nickname}</div>
+            <div className="text-sm text-muted">{u.user.fullName}</div>
+            <div className="text-xs text-subtle">
+              {u.user.memberCode} · Socio desde {fmtDate(u.memberSince, { month: 'short', year: 'numeric' })}
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Badge tone={STATUS_TONE[sub.status]}>{SUB_STATUS_LABEL[sub.status]}</Badge>
+          {!u.enabled && <Badge tone="danger"><Lock className="mr-1 inline size-3" />Cuenta bloqueada</Badge>}
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4 text-sm">
+          <div>
+            <div className="font-semibold">Cuenta habilitada</div>
+            <div className="text-xs text-subtle">{u.enabled ? 'Puede iniciar sesión y acceder.' : 'No puede iniciar sesión ni entrar al gimnasio.'}</div>
+          </div>
+          <Toggle checked={u.enabled} onChange={(v) => !update.isPending && update.mutate({ enabled: v })} />
+        </div>
+      </div>
+
+      <div className={cx('card mt-4 p-5', box.cls)}>
+        <div className={cx('flex items-center gap-2 font-semibold', box.tone)}>
+          {box.icon} {box.title}
+        </div>
+        <div className="display mt-3 text-[36px]">{sub.expiresAt ? fmtDateLong(sub.expiresAt) : 'Sin fecha'}</div>
+        {sub.expiresAt && (
+          <div className={cx('text-xs', box.tone)}>
+            {sub.status === 'EXPIRED' ? `Sin acceso desde el ${fmtDate(sub.expiresAt, { day: 'numeric', month: 'short' })}` : `Acceso permitido hasta el ${fmtDate(sub.expiresAt, { day: 'numeric', month: 'short' })}, 23:59 h.`}
+          </div>
+        )}
+        <dl className="mt-4 space-y-2 text-sm">
+          <div className="flex justify-between"><dt className="text-muted">Plan actual</dt><dd className="font-semibold">{sub.planName ?? '—'}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Cuota</dt><dd className="font-semibold">{fmtMoney(sub.monthlyFee)} / mes</dd></div>
+          <div className="flex justify-between">
+            <dt className="text-muted">Último pago</dt>
+            <dd className="font-semibold">{u.lastPayment ? `${fmtDate(u.lastPayment.paidAt)} · ${fmtMoney(u.lastPayment.amount)}` : '—'}</dd>
+          </div>
+        </dl>
+        <button type="button" onClick={() => setEditing(true)} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#ff6f61]">
+          <Pencil className="size-4" /> Editar plan y cuota
+        </button>
+      </div>
+
+      <h2 className="display mt-8 text-[26px]">Renovación</h2>
+      <p className="mt-1 text-sm text-muted">
+        Tras confirmar el pago, suma el plazo elegido desde su vencimiento actual.
+        {sub.status !== 'EXPIRED' && sub.daysLeft ? ` No pierde los ${sub.daysLeft} días restantes.` : ' Como ya venció, el periodo empieza hoy.'}
+      </p>
+      <Segmented
+        className="mt-4"
+        size="sm"
+        value={term}
+        onChange={setTerm}
+        options={termLabels}
+      />
+      <Segmented
+        className="mt-2"
+        size="sm"
+        value={method}
+        onChange={setMethod}
+        options={(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((m) => ({ value: m, label: PAYMENT_LABEL[m] }))}
+      />
+      <Button block className="mt-3" loading={renew.isPending} disabled={!pricing} onClick={() => renew.mutate()} icon={<CalendarCheck className="size-5" />}>
+        Plan Renovado
+      </Button>
+      <p className="mt-2 text-xs text-subtle">
+        Nueva vigencia prevista: {fmtDate(nextExpiry.toISOString())} · {fmtMoney(termFees[term])}
+      </p>
+      <ErrorBox message={renew.error ? apiError(renew.error).message : null} />
+      <ErrorBox message={pricingError ? apiError(pricingError).message : null} />
+
+      <div className="card mt-6 p-5">
+        <h2 className="display text-[24px]">Recordatorio push</h2>
+        <p className="mt-2 text-sm text-muted">«{u.reminderPreview}»</p>
+        <div className={cx('mt-3 flex items-center gap-2 text-xs', u.pushEnabled ? 'text-[#ff6f61]' : 'text-subtle')}>
+          {u.pushEnabled ? <Bell className="size-4" /> : <BellOff className="size-4" />}
+          {u.pushEnabled ? 'Notificaciones push habilitadas' : 'Sin dispositivo registrado: recibirá el aviso dentro de la app'}
+        </div>
+        <Button variant="secondary" block className="mt-4" loading={remind.isPending} onClick={() => remind.mutate()} icon={<Send className="size-4" />}>
+          {remind.isSuccess ? 'Recordatorio enviado' : 'Enviar recordatorio push'}
+        </Button>
+        {u.lastReminderAt && (
+          <p className="mt-2 text-xs text-subtle">
+            Último envío: {fmtDate(u.lastReminderAt, { day: 'numeric', month: 'short' })}, {fmtTime(u.lastReminderAt)} h
+          </p>
+        )}
+      </div>
+
+      <h2 className="display mt-8 text-[26px]">Contacto y actividad</h2>
+      <div className="card mt-3 p-5 text-sm">
+        <div>{u.phone}</div>
+        <div className="text-muted">{u.email ?? 'Sin correo'}</div>
+        <dl className="mt-4 space-y-2 border-t border-line pt-4">
+          <div className="flex justify-between"><dt className="text-muted">Último acceso</dt><dd className="font-semibold">{u.lastAccessAt ? `${fmtDate(u.lastAccessAt, { day: 'numeric', month: 'short' })} · ${fmtTime(u.lastAccessAt)} h` : '—'}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Entrenamientos</dt><dd className="font-semibold">{u.totalWorkouts} · racha {u.currentStreak} días</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Entrenador</dt><dd className="font-semibold">{u.coach ?? '—'}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Plan de entrenamiento</dt><dd className="font-semibold">{u.trainingPlan ?? '—'}</dd></div>
+        </dl>
+      </div>
+      <Button variant="secondary" block className="mt-4" onClick={() => navigate(`/admin/routines/new?athlete=${u.user.id}`)} icon={<Dumbbell className="size-4" />}>
+        Crear y asignar rutina
+      </Button>
+      <ErrorBox message={update.error ? apiError(update.error).message : null} />
+
+      <PlanSheet
+        open={editing}
+        onClose={() => setEditing(false)}
+        planName={sub.planName ?? ''}
+        monthlyFee={sub.monthlyFee}
+        saving={update.isPending}
+        onSave={(planName, monthlyFee) => update.mutate({ planName, monthlyFee })}
+      />
+    </div>
+  );
+}
+
+function PlanSheet({ open, onClose, planName, monthlyFee, saving, onSave }: {
+  open: boolean;
+  onClose: () => void;
+  planName: string;
+  monthlyFee: number | null;
+  saving: boolean;
+  onSave: (planName: string, monthlyFee: number) => void;
+}) {
+  const [name, setName] = useState(planName);
+  const [fee, setFee] = useState(monthlyFee == null ? '' : String(monthlyFee));
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setName(planName);
+      setFee(monthlyFee == null ? '' : String(monthlyFee));
+    }
+  }
+  const valid = name.trim().length > 0 && Number(fee) >= 0 && fee !== '';
+  return (
+    <Sheet open={open} onClose={onClose} title="Editar plan" subtitle="Se aplica a las próximas renovaciones.">
+      <div className="space-y-4">
+        <Field label="Nombre del plan">
+          <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Cuota mensual">
+          <Input type="number" inputMode="decimal" min={0} step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} />
+        </Field>
+        <Button block loading={saving} disabled={!valid} onClick={() => onSave(name.trim(), Number(fee))}>
+          Guardar cambios
+        </Button>
+      </div>
+    </Sheet>
+  );
+}

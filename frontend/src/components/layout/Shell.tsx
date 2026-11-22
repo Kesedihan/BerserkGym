@@ -1,0 +1,138 @@
+import { Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, User, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth-store';
+import { unregisterPush } from '@/lib/native';
+import { Logo } from '../Logo';
+import { Avatar, cx } from '../ui';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  center?: boolean;
+  end?: boolean;
+}
+
+export const ATHLETE_NAV: NavItem[] = [
+  { to: '/train', label: 'Entrenar', icon: Dumbbell },
+  { to: '/ranks', label: 'Rangos', icon: Shield },
+  { to: '/', label: 'Inicio', icon: Home, center: true, end: true },
+  { to: '/community', label: 'Comunidad', icon: Users },
+  { to: '/profile', label: 'Perfil', icon: User },
+];
+
+export const ADMIN_NAV: NavItem[] = [
+  { to: '/admin', label: 'Panel', icon: LayoutGrid, end: true },
+  { to: '/admin/users', label: 'Socios', icon: Users },
+  { to: '/admin/access', label: 'Accesos', icon: ScanLine, center: true },
+  { to: '/admin/routines', label: 'Rutinas', icon: Dumbbell },
+  { to: '/admin/equipment', label: 'Equipos', icon: Wrench },
+  { to: '/admin/settings', label: 'Ajustes', icon: Settings },
+];
+
+/**
+ * Estructura común: barra inferior fija de 5 accesos en móvil (como en Figma) y
+ * barra lateral en escritorio (RNF-03: web responsiva coherente con la app).
+ */
+export function Shell({ nav }: { nav: NavItem[] }) {
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-7xl">
+      <SideNav nav={nav} />
+      <main className="safe-top w-full min-w-0 flex-1 px-3 pb-32 pt-5 min-[375px]:px-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
+        <div className="mx-auto w-full max-w-2xl lg:max-w-4xl">
+          <Outlet />
+        </div>
+      </main>
+      <BottomNav nav={nav} />
+    </div>
+  );
+}
+
+function BottomNav({ nav }: { nav: NavItem[] }) {
+  return (
+    <nav className="glass safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line lg:hidden">
+      <ul className="mx-auto grid h-[72px] max-w-xl items-center px-0.5 sm:px-2" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
+        {nav.map((item) => (
+          <li key={item.to} className="flex min-w-0 justify-center">
+            <NavLink to={item.to} end={item.end} className="group flex w-full min-w-0 flex-col items-center gap-0.5">
+              {({ isActive }) =>
+                item.center ? (
+                  <>
+                    <span
+                      className={cx(
+                        'grid size-10 place-items-center rounded-xl bg-brand text-white shadow-[var(--shadow-glow)] transition group-active:scale-95 sm:size-12 sm:rounded-2xl',
+                        isActive ? 'ring-2 ring-gold' : 'ring-1 ring-gold/60',
+                      )}
+                    >
+                      <item.icon className={cx('size-4 sm:size-5', isActive && 'text-gold')} />
+                    </span>
+                    <span className={cx('max-w-full truncate text-[9px] leading-tight sm:text-[11px]', isActive ? 'font-semibold text-ink' : 'text-muted')}>{item.label}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className={cx('grid h-8 w-10 place-items-center rounded-xl transition sm:h-9 sm:w-12', isActive && 'bg-brand-soft')}>
+                      <item.icon className={cx('size-4 sm:size-5', isActive ? 'text-[#ff6f61]' : 'text-subtle')} />
+                    </span>
+                    <span className={cx('max-w-full truncate text-[9px] leading-tight sm:text-[11px]', isActive ? 'font-semibold text-[#ff6f61]' : 'text-subtle')}>{item.label}</span>
+                    <span className={cx('h-0.5 w-3 rounded bg-brand sm:w-4', !isActive && 'invisible')} />
+                  </>
+                )
+              }
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function SideNav({ nav }: { nav: NavItem[] }) {
+  const { user, refreshToken, clear } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  const logout = async () => {
+    await unregisterPush();
+    if (refreshToken) await api.post('/auth/logout', { refreshToken }).catch(() => undefined);
+    clear();
+    qc.clear();
+    navigate('/welcome');
+  };
+
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line px-5 py-8 lg:flex">
+      <Logo />
+      <ul className="mt-10 flex flex-col gap-1">
+        {nav.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cx(
+                  'flex h-12 items-center gap-3 rounded-xl px-4 text-sm font-medium transition',
+                  isActive ? 'bg-brand-soft text-[#ff6f61]' : 'text-muted hover:bg-surface hover:text-ink',
+                )
+              }
+            >
+              <item.icon className="size-5" />
+              {item.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
+        <Avatar initials={user?.initials ?? '?'} url={user?.avatarUrl} size="sm" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold">{user?.nickname}</div>
+          <div className="text-xs text-subtle">{user?.role === 'ADMIN' ? 'Administrador' : 'Atleta'}</div>
+        </div>
+        <button onClick={logout} className="text-subtle hover:text-ink" aria-label="Cerrar sesión">
+          <LogOut className="size-4" />
+        </button>
+      </div>
+    </aside>
+  );
+}

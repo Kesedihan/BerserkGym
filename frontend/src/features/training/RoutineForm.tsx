@@ -1,0 +1,173 @@
+import { ArrowDown, ArrowUp, Dumbbell, Plus, Trash2 } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Button, Field, Input, Select } from '@/components/ui';
+import { LEVEL_LABEL } from '@/lib/labels';
+import type { Exercise, Level, RoutineDetail, RoutineExerciseInput } from '@/types/api';
+import { ExercisePicker } from './ExercisePicker';
+import { ExerciseThumb } from './ExerciseRow';
+
+export interface RoutineFormItem extends RoutineExerciseInput {
+  key: string;
+  exercise: Exercise;
+}
+
+export interface RoutineFormState {
+  name: string;
+  description: string;
+  objective: string;
+  category: string;
+  level: Level;
+  durationMin: number | '';
+  items: RoutineFormItem[];
+}
+
+export const emptyRoutine = (): RoutineFormState => ({ name: '', description: '', objective: '', category: '', level: 'INTERMEDIATE', durationMin: '', items: [] });
+
+export function fromDetail(d: RoutineDetail): RoutineFormState {
+  return {
+    name: d.routine.name,
+    description: d.routine.description ?? '',
+    objective: d.routine.objective ?? '',
+    category: d.routine.category ?? '',
+    level: d.routine.level,
+    durationMin: d.routine.durationMin ?? '',
+    items: d.exercises.map((e) => ({
+      key: `${e.id}`,
+      exercise: e.exercise,
+      exerciseId: e.exercise.id,
+      sets: e.sets,
+      reps: e.reps,
+      weightKg: e.weightKg,
+      restSec: e.restSec,
+      note: e.note,
+    })),
+  };
+}
+
+export const toPayload = (s: RoutineFormState) => ({
+  name: s.name.trim(),
+  description: s.description || null,
+  objective: s.objective || null,
+  category: s.category || null,
+  level: s.level,
+  durationMin: s.durationMin === '' ? null : Number(s.durationMin),
+  exercises: s.items.map(({ exerciseId, sets, reps, weightKg, restSec, note }) => ({ exerciseId, sets, reps, weightKg, restSec, note })),
+});
+
+function NumBox({ label, value, onChange, step = 1 }: { label: string; value: number | null; onChange: (v: number | null) => void; step?: number }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[11px] text-subtle">{label}</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        step={step}
+        min={0}
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+        className="h-10 w-full rounded-lg border border-line bg-surface-2 text-center text-sm font-semibold outline-none focus:border-brand"
+      />
+    </label>
+  );
+}
+
+/** Formulario de rutina compartido por atleta (Mis Rutinas) y administración (plantillas y asignaciones). */
+export function RoutineForm({ state, onChange, extra }: { state: RoutineFormState; onChange: (s: RoutineFormState) => void; extra?: ReactNode }) {
+  const [picker, setPicker] = useState(false);
+  const set = <K extends keyof RoutineFormState>(k: K, v: RoutineFormState[K]) => onChange({ ...state, [k]: v });
+  const updateItem = (key: string, patch: Partial<RoutineFormItem>) =>
+    set('items', state.items.map((i) => (i.key === key ? { ...i, ...patch } : i)));
+  const move = (idx: number, dir: -1 | 1) => {
+    const items = [...state.items];
+    const [it] = items.splice(idx, 1);
+    items.splice(idx + dir, 0, it);
+    set('items', items);
+  };
+
+  return (
+    <div className="space-y-5">
+      {extra}
+      <Field label="Nombre de la rutina">
+        <Input value={state.name} onChange={(e) => set('name', e.target.value)} placeholder="Torso · Fuerza A" maxLength={100} />
+      </Field>
+      <Field label="Descripción">
+        <Input value={state.description} onChange={(e) => set('description', e.target.value)} placeholder="Pecho, espalda y hombros" maxLength={300} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Categoría">
+          <Input value={state.category} onChange={(e) => set('category', e.target.value)} placeholder="Torso" maxLength={60} />
+        </Field>
+        <Field label="Duración (min)" hint="Vacío = estimada">
+          <Input type="number" value={state.durationMin} onChange={(e) => set('durationMin', e.target.value === '' ? '' : Number(e.target.value))} placeholder="45" />
+        </Field>
+      </div>
+      <Field label="Nivel">
+        <Select className="h-14 w-full rounded-2xl text-[15px]" value={state.level} onChange={(v) => set('level', v as Level)} options={Object.entries(LEVEL_LABEL).map(([value, label]) => ({ value, label }))} />
+      </Field>
+
+      <div className="flex items-end justify-between pt-2">
+        <h2 className="display text-[26px]">Ejercicios</h2>
+        <span className="pb-1 text-xs text-[#ff6f61]">{state.items.length} añadidos</span>
+      </div>
+      <p className="-mt-3 text-xs text-subtle">Peso total en barra y polea; peso por mancuerna en ejercicios de peso libre.</p>
+
+      <div className="space-y-3">
+        {state.items.map((it, idx) => (
+          <div key={it.key} className="card p-4">
+            <div className="flex items-center gap-3">
+              <ExerciseThumb exercise={it.exercise} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">{it.exercise.name}</div>
+                <div className="truncate text-xs text-muted">
+                  {it.exercise.equipmentType}
+                  {it.exercise.equipmentCode ? ` · ${it.exercise.equipmentCode}` : ''}
+                </div>
+                {!it.exercise.available && (
+                  <div className="mt-0.5 text-xs text-warn">
+                    {it.exercise.equipmentCode} en mantenimiento{it.exercise.alternativeName ? ` · usa ${it.exercise.alternativeName.toLowerCase()}` : ''}
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-col gap-1 text-subtle">
+                <button type="button" disabled={idx === 0} onClick={() => move(idx, -1)} className="disabled:opacity-30" aria-label="Subir">
+                  <ArrowUp className="size-4" />
+                </button>
+                <button type="button" disabled={idx === state.items.length - 1} onClick={() => move(idx, 1)} className="disabled:opacity-30" aria-label="Bajar">
+                  <ArrowDown className="size-4" />
+                </button>
+              </div>
+              <button type="button" onClick={() => set('items', state.items.filter((i) => i.key !== it.key))} className="text-subtle hover:text-danger" aria-label="Quitar">
+                <Trash2 className="size-4" />
+              </button>
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              <NumBox label="Series" value={it.sets} onChange={(v) => updateItem(it.key, { sets: Math.max(1, v ?? 1) })} />
+              <NumBox label="Reps" value={it.reps} onChange={(v) => updateItem(it.key, { reps: Math.max(1, v ?? 1) })} />
+              <NumBox label="Peso · kg" value={it.weightKg} step={0.5} onChange={(v) => updateItem(it.key, { weightKg: v })} />
+              <NumBox label="Descanso s" value={it.restSec} step={15} onChange={(v) => updateItem(it.key, { restSec: v })} />
+            </div>
+          </div>
+        ))}
+        {!state.items.length && (
+          <div className="card flex flex-col items-center gap-2 py-8 text-sm text-muted">
+            <Dumbbell className="size-6" /> Añade el primer ejercicio
+          </div>
+        )}
+      </div>
+      <Button type="button" variant="secondary" block icon={<Plus className="size-4" />} onClick={() => setPicker(true)}>
+        Añadir ejercicio
+      </Button>
+
+      <ExercisePicker
+        open={picker}
+        onClose={() => setPicker(false)}
+        onPick={(e) =>
+          set('items', [
+            ...state.items,
+            { key: `${e.id}-${Date.now()}`, exercise: e, exerciseId: e.id, sets: 3, reps: 10, weightKg: null, restSec: 90 },
+          ])
+        }
+      />
+    </div>
+  );
+}

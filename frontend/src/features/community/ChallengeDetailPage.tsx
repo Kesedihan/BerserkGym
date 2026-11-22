@@ -1,0 +1,124 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, Timer, Trash2, Users } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useChallenge } from '@/api/hooks';
+import { BackBar } from '@/components/layout/AppHeader';
+import { Avatar, Badge, Button, cx, ErrorBox, ProgressBar, Spinner } from '@/components/ui';
+import { api, apiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-store';
+import { fmtDate, fmtNumber, pad2, timeLeft } from '@/lib/format';
+import { GOAL_LABEL } from '@/lib/labels';
+
+export default function ChallengeDetailPage() {
+  const id = Number(useParams().id);
+  const { data, isLoading, error } = useChallenge(id);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const me = useAuth((s) => s.user);
+  const toggle = useMutation({
+    mutationFn: (join: boolean) => (join ? api.post(`/challenges/${id}/join`) : api.delete(`/challenges/${id}/join`)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['challenge', id] });
+      qc.invalidateQueries({ queryKey: ['challenges'] });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: () => api.delete(`/challenges/${id}`),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ['challenge', id] });
+      qc.invalidateQueries({ queryKey: ['challenges'] });
+      navigate('/community', { replace: true });
+    },
+  });
+
+  if (isLoading) return <Spinner />;
+  if (error || !data) return <ErrorBox message={apiError(error).message} />;
+  const c = data.challenge;
+  const canDelete = !!me && (me.role === 'ADMIN' || me.id === c.creator.id);
+
+  return (
+    <div className="pb-8">
+      <BackBar label={c.official ? 'Reto oficial' : 'Reto comunitario'} />
+      <Badge tone={c.official ? 'gold' : 'neutral'}>{GOAL_LABEL[c.goalType].title}</Badge>
+      <h1 className="display mt-3 text-[44px]">{c.name}</h1>
+      {c.description && <p className="mt-2 text-muted">{c.description}</p>}
+
+      <div className="card mt-6 p-5">
+        <div className="flex items-end justify-between">
+          <div>
+            <div className="text-xs text-muted">{c.collective ? 'Progreso compartido' : 'Tu progreso'}</div>
+            <div className="text-2xl font-bold">
+              {fmtNumber(c.progressValue)} / {fmtNumber(c.targetValue)} <span className="text-sm uppercase">{c.unit}</span>
+            </div>
+          </div>
+          <span className="display text-4xl text-gold">{fmtNumber(c.progressPct, 1)}%</span>
+        </div>
+        <ProgressBar className="mt-3 h-2" value={c.progressPct} marker />
+        <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
+          <div>
+            <div className="text-muted">Termina</div>
+            <div className="font-semibold">{fmtDate(c.endDate, { day: 'numeric', month: 'short' })}</div>
+          </div>
+          <div>
+            <div className="flex items-center gap-1 text-muted"><Timer className="size-3.5" /> Tiempo</div>
+            <div className="font-semibold">{c.status === 'UPCOMING' ? 'Próximo' : timeLeft(c.endsAt).replace('Quedan ', '')}</div>
+          </div>
+          <div>
+            <div className="flex items-center gap-1 text-muted"><Users className="size-3.5" /> Atletas</div>
+            <div className="font-semibold">{c.participants}</div>
+          </div>
+        </div>
+        {c.collective && c.joined && (
+          <p className="mt-4 text-xs text-muted">
+            Tu aporte: {fmtNumber(c.myProgress ?? 0)} {c.unit} · Puesto {c.myRank} de {c.participants}
+          </p>
+        )}
+        {c.status !== 'FINISHED' && (
+          <Button
+            block
+            className="mt-5"
+            variant={c.joined ? 'secondary' : 'primary'}
+            loading={toggle.isPending}
+            onClick={() => toggle.mutate(!c.joined)}
+            icon={c.joined ? <Check className="size-4" /> : undefined}
+          >
+            {c.joined ? 'Participando · Salir del reto' : `Unirme · +${c.xpReward} XP`}
+          </Button>
+        )}
+      </div>
+
+      <h2 className="display mb-3 mt-8 text-[26px]">Clasificación</h2>
+      <div className="space-y-2">
+        {data.ranking.map((p) => (
+          <div key={p.user.id} className="card flex items-center gap-4 px-4 py-3">
+            <span className={cx('display w-8 text-2xl', p.rank === 1 ? 'text-gold' : 'text-muted')}>{pad2(p.rank)}</span>
+            <Avatar initials={p.user.initials} size="sm" />
+            <span className="flex-1 truncate font-semibold">{p.user.nickname}</span>
+            {p.completed && <Check className="size-4 text-gold" />}
+            <span className="font-bold">
+              {fmtNumber(p.progress)} {c.unit}
+            </span>
+          </div>
+        ))}
+        {!data.ranking.length && <p className="text-sm text-muted">Aún no hay participantes. ¡Sé el primero!</p>}
+      </div>
+
+      {canDelete && (
+        <>
+          <Button
+            variant="danger"
+            block
+            className="mt-8"
+            loading={remove.isPending}
+            onClick={() => window.confirm('¿Eliminar este reto? Se perderá el progreso de todos los participantes.') && remove.mutate()}
+            icon={<Trash2 className="size-4" />}
+          >
+            Eliminar reto
+          </Button>
+          <ErrorBox message={remove.error ? apiError(remove.error).message : null} />
+        </>
+      )}
+    </div>
+  );
+}

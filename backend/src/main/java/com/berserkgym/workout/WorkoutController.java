@@ -1,0 +1,49 @@
+package com.berserkgym.workout;
+
+import com.berserkgym.security.AuthUser;
+import com.berserkgym.workout.WorkoutDtos.*;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/workouts")
+public class WorkoutController {
+
+    private final WorkoutService service;
+
+    public WorkoutController(WorkoutService service) {
+        this.service = service;
+    }
+
+    /** CU-02: "Completar Entrenamiento". */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public WorkoutCompleted complete(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody CompleteWorkoutRequest req) {
+        return service.complete(me.id(), req);
+    }
+
+    @GetMapping("/mine")
+    public List<WorkoutSummary> history(@AuthenticationPrincipal AuthUser me, @RequestParam(defaultValue = "0") int page,
+                                        @RequestParam(defaultValue = "20") int size) {
+        return service.history(me.id(), page, size);
+    }
+
+    @GetMapping("/{id}")
+    public WorkoutDetail detail(@AuthenticationPrincipal AuthUser me, @PathVariable Long id) {
+        return service.detail(me.id(), id, me.isAdmin());
+    }
+
+    @GetMapping("/strength")
+    public StrengthSeries strength(@AuthenticationPrincipal AuthUser me, @RequestParam Long exerciseId,
+                                   @RequestParam(defaultValue = "3") int months) {
+        return service.strength(me.id(), exerciseId, Math.max(1, Math.min(months, 24)));
+    }
+
+    @GetMapping("/exercises")
+    public List<TrainedExercise> trainedExercises(@AuthenticationPrincipal AuthUser me) {
+        return service.trainedExercises(me.id());
+    }
+}

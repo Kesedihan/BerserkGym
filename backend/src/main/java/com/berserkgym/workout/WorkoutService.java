@@ -1,0 +1,211 @@
+package com.berserkgym.workout;
+
+import com.berserkgym.challenge.ChallengeService;
+import com.berserkgym.common.ApiException;
+import com.berserkgym.exercise.Exercise;
+import com.berserkgym.exercise.ExerciseRepository;
+import com.berserkgym.exercise.MuscleGroup;
+import com.berserkgym.gamification.ActivityDay;
+import com.berserkgym.gamification.RankRules;
+import com.berserkgym.gamification.RankService;
+import com.berserkgym.gamification.RankService.RankUp;
+import com.berserkgym.gamification.StreakService;
+import com.berserkgym.gamification.StreakService.StreakView;
+import com.berserkgym.gamification.XpService;
+import com.berserkgym.gamification.XpService.LevelInfo;
+import com.berserkgym.routine.Routine;
+import com.berserkgym.routine.RoutineKind;
+import com.berserkgym.routine.RoutineRepository;
+import com.berserkgym.routine.Visibility;
+import com.berserkgym.user.User;
+import com.berserkgym.user.UserRepository;
+import com.berserkgym.workout.WorkoutDtos.*;
+import java.time.*;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * CU-02: registrar entrenamiento. En una sola transacción guarda la sesión y actualiza rangos musculares,
+ * racha, XP, retos y feed (el feed se lee directamente de las sesiones).
+ */
+@Service
+public class WorkoutService {
+
+    private final WorkoutSessionRepository sessions;
+    private final WorkoutSetRepository sets;
+    private final ExerciseRepository exercises;
+    private final RoutineRepository routines;
+    private final UserRepository users;
+    private final RankService ranks;
+    private final StreakService streaks;
+    private final XpService xp;
+    private final ChallengeService challenges;
+    private final Clock clock;
+
+    public WorkoutService(WorkoutSessionRepository sessions, WorkoutSetRepository sets, ExerciseRepository exercises,
+                          RoutineRepository routines, UserRepository users, RankService ranks, StreakService streaks,
+                          XpService xp, ChallengeService challenges, Clock clock) {
+        this.sessions = sessions;
+        this.sets = sets;
+        this.exercises = exercises;
+        this.routines = routines;
+        this.users = users;
+        this.ranks = ranks;
+        this.streaks = streaks;
+        this.xp = xp;
+        this.challenges = challenges;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public WorkoutCompleted complete(Long userId, CompleteWorkoutRequest req) {
+        User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Usuario"));
+        Instant now = clock.instant();
+        Instant finished = req.finishedAt() != null ? req.finishedAt() : now;
+        if (finished.isAfter(now.plus(Duration.ofMinutes(5)))) {
+            throw ApiException.badRequest("INVALID_DATES", "El entrenamiento no puede terminar en el futuro");
+        }
+        int fallbackMinutes = req.durationMin() != null ? req.durationMin() : 45;
+        Instant started = req.startedAt() != null ? req.startedAt() : finished.minus(Duration.ofMinutes(fallbackMinutes));
+        if (!started.isBefore(finished)) {
+            throw ApiException.badRequest("INVALID_DATES", "La hora de inicio debe ser anterior a la de fin");
+        }
+        int duration = req.durationMin() != null ? req.durationMin()
+                : (int) Math.max(1, Duration.between(started, finished).toMinutes());
+
+        Routine routine = null;
+        if (req.routineId() != null) {
+            routine = routines.findById(req.routineId()).orElseThrow(() -> ApiException.notFound("Rutina"));
+            boolean privateOfOther = routine.getKind() == RoutineKind.PERSONAL
+                    && routine.getVisibility() == Visibility.PRIVATE && !routine.getOwner().getId().equals(userId);
+            if (privateOfOther) {
+                throw ApiException.forbidden("No puedes usar esta rutina");
+            }
+        }
+
+        Set<Long> exerciseIds = req.sets().stream().map(SetRequest::exerciseId).collect(Collectors.toSet());
+        Map<Long, Exercise> byId = exercises.findAllById(exerciseIds).stream()
+                .collect(Collectors.toMap(Exercise::getId, Function.identity()));
+        if (byId.size() != exerciseIds.size()) {
+            throw ApiException.badRequest("UNKNOWN_EXERCISE", "Algún ejercicio no existe");
+        }
+        // Mejores marcas previas (antes de guardar) para detectar récords personales.
+        Map<Long, Double> previousMax = new HashMap<>();
+        exerciseIds.forEach(id -> previousMax.put(id, sets.maxWeight(userId, id)));
+
+        ZoneId zone = clock.getZone();
+        LocalDate day = LocalDate.ofInstant(finished, zone);
+        boolean firstWorkoutOfDay = sessions.countByUserIdAndFinishedAtGreaterThanEqualAndFinishedAtLessThan(userId,
+                day.atStartOfDay(zone).toInstant(), day.plusDays(1).atStartOfDay(zone).toInstant()) == 0;
+
+        WorkoutSession session = new WorkoutSession();
+        session.setUser(user);
+        session.setRoutine(routine);
+        session.setTitle(req.title() != null && !req.title().isBlank() ? req.title().trim()
+                : routine != null ? routine.getName() : "Entrenamiento libre");
+        session.setNote(req.note());
+        session.setStartedAt(started);
+        session.setFinishedAt(finished);
+        session.setDurationMin(duration);
+
+        Map<Long, Integer> setCounter = new HashMap<>();
+        Map<MuscleGroup, Double> volumeByMuscle = new EnumMap<>(MuscleGroup.class);
+        Map<MuscleGroup, Double> best1RmByMuscle = new EnumMap<>(MuscleGroup.class);
+        Map<Long, Double> best1RmByExercise = new HashMap<>();
+        Map<Long, Double> sessionMax = new HashMap<>();
+        double totalVolume = 0;
+
+        for (SetRequest s : req.sets()) {
+            Exercise e = byId.get(s.exerciseId());
+            int number = s.setNumber() != null ? s.setNumber() : setCounter.merge(e.getId(), 1, Integer::sum);
+            WorkoutSet ws = new WorkoutSet();
+            ws.setExercise(e);
+            ws.setSetNumber(number);
+            ws.setReps(s.reps());
+            ws.setWeightKg(s.weightKg());
+            session.addSet(ws);
+
+            double vol = ws.volume();
+            double oneRm = RankRules.estimatedOneRm(s.weightKg(), s.reps());
+            totalVolume += vol;
+            volumeByMuscle.merge(e.getMuscleGroup(), vol, Double::sum);
+            best1RmByMuscle.merge(e.getMuscleGroup(), oneRm, Math::max);
+            best1RmByExercise.merge(e.getId(), oneRm, Math::max);
+            if (s.reps() > 0) {
+                sessionMax.merge(e.getId(), s.weightKg(), Math::max);
+            }
+        }
+
+        PersonalRecord pr = sessionMax.entrySet().stream()
+                .filter(en -> previousMax.get(en.getKey()) != null && en.getValue() > previousMax.get(en.getKey()))
+                .max(Map.Entry.comparingByValue())
+                .map(en -> new PersonalRecord(en.getKey(), byId.get(en.getKey()).getName(), en.getValue(), previousMax.get(en.getKey())))
+                .orElse(null);
+
+        session.setTotalVolumeKg(Math.round(totalVolume * 10) / 10.0);
+        session.setExerciseCount(exerciseIds.size());
+        if (pr != null) {
+            session.setPrExercise(byId.get(pr.exerciseId()));
+            session.setPrWeightKg(pr.weightKg());
+        }
+        sessions.save(session);
+        if (routine != null) {
+            routine.setLastPerformedAt(finished);
+        }
+
+        int levelBefore = RankRules.globalLevel(user.getXp());
+        List<RankUp> rankUps = ranks.apply(user, volumeByMuscle, best1RmByMuscle);
+        StreakView streak = streaks.recordActivity(user, day, ActivityDay.Source.WORKOUT);
+        int levelsGained = rankUps.stream().mapToInt(r -> r.to() - r.from()).sum();
+        int gained = RankRules.workoutXp(totalVolume, levelsGained, pr != null);
+        xp.add(user, gained);
+        int xpBeforeChallenges = user.getXp();
+        List<String> completed = challenges.onWorkout(user, day, totalVolume, best1RmByExercise, firstWorkoutOfDay, streak.current());
+        gained += user.getXp() - xpBeforeChallenges;
+
+        LevelInfo level = LevelInfo.of(user.getXp());
+        return new WorkoutCompleted(session.getId(), session.getTotalVolumeKg(), duration, gained, level,
+                level.level() > levelBefore, streak, rankUps, pr, completed);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WorkoutSummary> history(Long userId, int page, int size) {
+        return sessions.findByUserIdOrderByFinishedAtDesc(userId, PageRequest.of(page, Math.min(size, 50))).stream()
+                .map(WorkoutSummary::of).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public WorkoutDetail detail(Long userId, Long sessionId, boolean isAdmin) {
+        WorkoutSession s = sessions.findById(sessionId).orElseThrow(() -> ApiException.notFound("Entrenamiento"));
+        if (!isAdmin && !s.getUser().getId().equals(userId)) {
+            throw ApiException.forbidden("No puedes ver este entrenamiento");
+        }
+        Map<Exercise, List<WorkoutSet>> grouped = s.getSets().stream()
+                .collect(Collectors.groupingBy(WorkoutSet::getExercise, LinkedHashMap::new, Collectors.toList()));
+        List<ExerciseLog> logs = grouped.entrySet().stream().map(en -> new ExerciseLog(en.getKey().getId(),
+                en.getKey().getName(), en.getKey().getMuscleGroup(),
+                en.getValue().stream().map(x -> new SetDto(x.getSetNumber(), x.getReps(), x.getWeightKg())).toList())).toList();
+        return new WorkoutDetail(WorkoutSummary.of(s), logs);
+    }
+
+    /** RF-13: gráfica de fuerza por ejercicio (mejor serie por sesión). */
+    @Transactional(readOnly = true)
+    public StrengthSeries strength(Long userId, Long exerciseId, int months) {
+        Exercise e = exercises.findById(exerciseId).orElseThrow(() -> ApiException.notFound("Ejercicio"));
+        Instant from = LocalDate.now(clock).minusMonths(months).atStartOfDay(clock.getZone()).toInstant();
+        List<StrengthPoint> points = sets.strengthSeries(userId, exerciseId, from).stream()
+                .map(r -> new StrengthPoint((Instant) r[0], ((Number) r[1]).doubleValue())).toList();
+        return new StrengthSeries(e.getId(), e.getName(), points,
+                points.isEmpty() ? null : points.getFirst().weightKg(), points.isEmpty() ? null : points.getLast().weightKg());
+    }
+
+    @Transactional(readOnly = true)
+    public List<TrainedExercise> trainedExercises(Long userId) {
+        return sets.trainedExercises(userId).stream().map(e -> new TrainedExercise(e.getId(), e.getName()))
+                .sorted(Comparator.comparing(TrainedExercise::name)).toList();
+    }
+}

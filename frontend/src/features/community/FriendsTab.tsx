@@ -1,0 +1,243 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
+import { useDeferredValue, useState } from 'react';
+import { useAthleteSearch, useFeed, useFriends } from '@/api/hooks';
+import { Avatar, Button, cx, EmptyState, Input, Spinner } from '@/components/ui';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth-store';
+import { fmtKg, timeAgo } from '@/lib/format';
+import type { AthleteResult, CommentDto, FeedItem } from '@/types/api';
+
+export function FriendsTab() {
+  const [q, setQ] = useState('');
+  const deferred = useDeferredValue(q);
+  const search = useAthleteSearch(deferred);
+  const { data: friends } = useFriends();
+  const { data: feed, isLoading } = useFeed();
+  const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['friends'] });
+    qc.invalidateQueries({ queryKey: ['athletes'] });
+    qc.invalidateQueries({ queryKey: ['feed'] });
+  };
+  const request = useMutation({ mutationFn: (id: number) => api.post(`/friends/requests/${id}`), onSuccess: refresh });
+  const accept = useMutation({ mutationFn: (id: number) => api.post(`/friends/${id}/accept`), onSuccess: refresh });
+  const remove = useMutation({ mutationFn: (id: number) => api.delete(`/friends/${id}`), onSuccess: refresh });
+
+  const invite = async () => {
+    const data = { title: 'BerserkGym', text: 'Entrena conmigo en BerserkGym y compitamos en los retos 💪', url: window.location.origin };
+    if (navigator.share) await navigator.share(data).catch(() => undefined);
+    else await navigator.clipboard?.writeText(`${data.text} ${data.url}`);
+  };
+
+  const RelationButton = ({ r }: { r: AthleteResult }) => {
+    if (r.relation === 'FRIEND') return <span className="flex items-center gap-1 text-xs text-ok"><Check className="size-4" /> Amigos</span>;
+    if (r.relation === 'PENDING_OUTGOING') return <span className="flex items-center gap-1 text-xs text-muted"><Clock className="size-4" /> Enviada</span>;
+    if (r.relation === 'PENDING_INCOMING')
+      return <Button size="sm" onClick={() => accept.mutate(r.friendshipId!)}>Aceptar</Button>;
+    return (
+      <Button size="sm" variant="outline" onClick={() => request.mutate(r.user.id)} icon={<UserPlus className="size-3.5" />}>
+        Agregar
+      </Button>
+    );
+  };
+
+  return (
+    <div>
+      <Input icon={<Search className="size-5" />} placeholder="Buscar usuarios por nombre o apodo" value={q} onChange={(e) => setQ(e.target.value)} />
+
+      {q.trim().length >= 2 ? (
+        <div className="card mt-3 divide-y divide-line">
+          {search.isLoading ? (
+            <Spinner className="py-6" />
+          ) : !search.data?.length ? (
+            <div className="p-4 text-sm text-muted">Nadie con ese nombre o apodo.</div>
+          ) : (
+            search.data.map((r) => (
+              <div key={r.user.id} className="flex items-center gap-3 p-3">
+                <Avatar initials={r.user.initials} url={r.user.avatarUrl} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{r.user.nickname}</div>
+                  <div className="truncate text-xs text-muted">{r.user.fullName}</div>
+                </div>
+                <RelationButton r={r} />
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="no-scrollbar mt-5 flex gap-4 overflow-x-auto pb-1">
+            {friends?.friends.map((f) => (
+              <div key={f.friendshipId} className="flex w-14 shrink-0 flex-col items-center gap-1.5">
+                <Avatar initials={f.user.initials} url={f.user.avatarUrl} />
+                <span className="w-full truncate text-center text-xs text-muted">{f.user.nickname.split(' ')[0]}</span>
+              </div>
+            ))}
+            <button onClick={invite} className="flex w-14 shrink-0 flex-col items-center gap-1.5 ml-auto">
+              <span className="grid size-11 place-items-center rounded-xl border border-line bg-surface text-[#ff6f61]">
+                <UserPlus className="size-5" />
+              </span>
+              <span className="text-xs text-muted">Invitar</span>
+            </button>
+          </div>
+
+          {!!friends?.incoming.length && (
+            <div className="card mt-4 divide-y divide-line border-brand/30">
+              {friends.incoming.map((r) => (
+                <div key={r.id} className="flex items-center gap-3 p-3">
+                  <Avatar initials={r.user.initials} size="sm" />
+                  <div className="min-w-0 flex-1 text-sm">
+                    <span className="font-semibold">{r.user.nickname}</span> <span className="text-muted">quiere ser tu amigo</span>
+                  </div>
+                  <button onClick={() => remove.mutate(r.id)} className="grid size-8 place-items-center rounded-lg bg-surface-2 text-muted" aria-label="Rechazar">
+                    <X className="size-4" />
+                  </button>
+                  <button onClick={() => accept.mutate(r.id)} className="grid size-8 place-items-center rounded-lg bg-brand text-white" aria-label="Aceptar">
+                    <Check className="size-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="mb-3 mt-8 flex items-end justify-between">
+        <h2 className="display text-[26px]">Actividad de amigos</h2>
+        <span className="pb-1 text-xs text-muted">Más recientes</span>
+      </div>
+      {isLoading ? (
+        <Spinner />
+      ) : !feed?.length ? (
+        <EmptyState icon={<Users className="size-6" />} title="Tu muro está vacío" text="Agrega amigos o completa un entrenamiento para ver actividad aquí." />
+      ) : (
+        <div className="space-y-4">
+          {feed.map((item, i) => (
+            <FeedCard key={item.id} item={item} expanded={i === 0} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
+  const qc = useQueryClient();
+  const [comment, setComment] = useState('');
+  const [comments, setComments] = useState<CommentDto[] | null>(null);
+  const meId = useAuth((s) => s.user?.id);
+  const like = useMutation({
+    mutationFn: () => api.post<{ liked: boolean; likes: number }>(`/feed/${item.id}/like`).then((r) => r.data),
+    onMutate: () => {
+      qc.setQueryData<FeedItem[]>(['feed'], (old) =>
+        old?.map((f) => (f.id === item.id ? { ...f, likedByMe: !f.likedByMe, likes: f.likes + (f.likedByMe ? -1 : 1) } : f)),
+      );
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+  });
+  const send = useMutation({
+    mutationFn: () => api.post<CommentDto>(`/feed/${item.id}/comments`, { body: comment }).then((r) => r.data),
+    onSuccess: (c) => {
+      setComment('');
+      setComments((cs) => (cs ? [...cs, c] : null));
+      qc.invalidateQueries({ queryKey: ['feed'] });
+    },
+  });
+  const removeComment = useMutation({
+    mutationFn: (commentId: number) => api.delete(`/comments/${commentId}`),
+    onSuccess: (_, commentId) => {
+      setComments((cs) => cs?.filter((c) => c.id !== commentId) ?? null);
+      qc.invalidateQueries({ queryKey: ['feed'] });
+    },
+  });
+  const loadComments = async () => {
+    if (comments) return setComments(null);
+    const { data } = await api.get<CommentDto[]>(`/feed/${item.id}/comments`);
+    setComments(data);
+  };
+  const shownComments = comments ?? item.latestComments;
+
+  return (
+    <article className="card p-4 animate-fade-up">
+      <header className="flex items-center gap-3">
+        <Avatar initials={item.author.initials} url={item.author.avatarUrl} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-semibold">{item.mine ? 'Tú' : item.author.nickname}</div>
+          <div className="text-xs text-muted">{timeAgo(item.finishedAt)} · BerserkGym</div>
+        </div>
+      </header>
+      <h3 className={cx('display mt-4', expanded ? 'text-[30px]' : 'text-xl')}>{item.title}</h3>
+      {item.note && <p className="mt-1 text-sm text-muted">{item.note}</p>}
+
+      {expanded ? (
+        <div className="mt-4 grid grid-cols-3 gap-2 border-b border-line pb-4">
+          <div>
+            <div className="text-xl font-bold">{item.durationMin} min</div>
+            <div className="text-xs text-muted">Duración</div>
+          </div>
+          <div>
+            <div className="text-xl font-bold">{fmtKg(item.totalVolumeKg)}</div>
+            <div className="text-xs text-muted">Volumen</div>
+          </div>
+          <div className="text-right">
+            <div className={cx('text-xl font-bold', item.prWeightKg ? 'text-gold' : 'text-subtle')}>{item.prWeightKg ? fmtKg(item.prWeightKg) : '—'}</div>
+            <div className="text-xs text-muted">{item.prWeightKg ? `Récord · ${item.prExerciseName}` : 'Sin récord'}</div>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-2 text-sm">
+          {item.durationMin} min · {item.exerciseCount} ejercicios · {fmtKg(item.totalVolumeKg)} levantados
+          {item.prWeightKg ? <span className="text-gold"> · PR {fmtKg(item.prWeightKg)}</span> : null}
+        </p>
+      )}
+
+      <div className="mt-3 flex items-center gap-5 text-sm">
+        <button onClick={() => like.mutate()} className={cx('flex items-center gap-1.5', item.likedByMe ? 'text-[#ff6f61]' : 'text-muted')}>
+          <Heart className={cx('size-5', item.likedByMe && 'fill-current')} /> {item.likes}
+        </button>
+        <button onClick={loadComments} className="flex items-center gap-1.5 text-muted">
+          <MessageCircle className="size-5" /> {item.commentsCount} comentarios
+        </button>
+      </div>
+
+      {shownComments.length > 0 && (
+        <ul className="mt-3 space-y-1.5 text-sm">
+          {shownComments.map((c) => (
+            <li key={c.id} className="group flex items-start gap-2">
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold">{c.author.nickname}</span> <span className="text-muted">{c.body}</span>
+              </span>
+              {(item.mine || c.author.id === meId) && (
+                <button
+                  type="button"
+                  onClick={() => window.confirm('¿Borrar este comentario?') && removeComment.mutate(c.id)}
+                  disabled={removeComment.isPending}
+                  className="shrink-0 text-subtle hover:text-danger"
+                  aria-label="Borrar comentario"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {expanded || comments ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (comment.trim()) send.mutate();
+          }}
+          className="mt-3 flex items-center gap-2 rounded-xl bg-surface-2 px-3"
+        >
+          <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Escribe un comentario..." maxLength={500} className="h-10 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle" />
+          <button type="submit" disabled={!comment.trim() || send.isPending} className="text-[#ff6f61] disabled:opacity-40" aria-label="Enviar">
+            <Send className="size-4" />
+          </button>
+        </form>
+      ) : null}
+    </article>
+  );
+}

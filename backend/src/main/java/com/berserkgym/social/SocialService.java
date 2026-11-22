@@ -1,0 +1,224 @@
+package com.berserkgym.social;
+
+import com.berserkgym.common.ApiException;
+import com.berserkgym.gamification.StreakService;
+import com.berserkgym.notification.NotificationService;
+import com.berserkgym.notification.NotificationType;
+import com.berserkgym.social.SocialDtos.*;
+import com.berserkgym.user.User;
+import com.berserkgym.user.UserRepository;
+import com.berserkgym.user.UserSummary;
+import com.berserkgym.workout.WorkoutSession;
+import com.berserkgym.workout.WorkoutSessionRepository;
+import java.time.Clock;
+import java.util.*;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** RF-11: buscador de atletas, amistades y feed de entrenamientos con likes y comentarios. */
+@Service
+public class SocialService {
+
+    private final FriendshipRepository friendships;
+    private final UserRepository users;
+    private final WorkoutSessionRepository sessions;
+    private final WorkoutLikeRepository likes;
+    private final WorkoutCommentRepository comments;
+    private final StreakService streaks;
+    private final NotificationService notifications;
+    private final Clock clock;
+
+    public SocialService(FriendshipRepository friendships, UserRepository users, WorkoutSessionRepository sessions,
+                         WorkoutLikeRepository likes, WorkoutCommentRepository comments, StreakService streaks,
+                         NotificationService notifications, Clock clock) {
+        this.friendships = friendships;
+        this.users = users;
+        this.sessions = sessions;
+        this.likes = likes;
+        this.comments = comments;
+        this.streaks = streaks;
+        this.notifications = notifications;
+        this.clock = clock;
+    }
+
+    public List<Long> friendIds(Long userId) {
+        return friendships.friendIds(userId);
+    }
+
+    // ------------------------------------------------------------------ amigos
+
+    @Transactional(readOnly = true)
+    public List<AthleteResult> search(Long me, String query) {
+        if (query == null || query.trim().length() < 2) {
+            return List.of();
+        }
+        String like = "%" + query.trim().toLowerCase(Locale.ROOT) + "%";
+        Map<Long, Friendship> relations = friendships.allOf(me).stream()
+                .collect(Collectors.toMap(f -> f.other(me).getId(), f -> f, (a, b) -> a));
+        return users.searchAthletes(like, me, PageRequest.of(0, 20)).stream().map(u -> {
+            Friendship f = relations.get(u.getId());
+            Relation rel = f == null ? Relation.NONE
+                    : f.getStatus() == Friendship.Status.ACCEPTED ? Relation.FRIEND
+                    : f.getRequester().getId().equals(me) ? Relation.PENDING_OUTGOING : Relation.PENDING_INCOMING;
+            return new AthleteResult(UserSummary.of(u), rel, f == null ? null : f.getId());
+        }).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public FriendsOverview overview(Long me) {
+        List<FriendDto> friends = friendships.acceptedOf(me).stream().map(f -> {
+            User other = f.other(me);
+            return new FriendDto(f.getId(), UserSummary.of(other), streaks.view(other.getId()).current(), f.getRespondedAt());
+        }).toList();
+        List<FriendRequestDto> incoming = friendships.incoming(me).stream()
+                .map(f -> new FriendRequestDto(f.getId(), UserSummary.of(f.getRequester()), f.getCreatedAt())).toList();
+        List<FriendRequestDto> outgoing = friendships.outgoing(me).stream()
+                .map(f -> new FriendRequestDto(f.getId(), UserSummary.of(f.getAddressee()), f.getCreatedAt())).toList();
+        return new FriendsOverview(friends, incoming, outgoing);
+    }
+
+    @Transactional
+    public AthleteResult request(Long me, Long targetId) {
+        if (me.equals(targetId)) {
+            throw ApiException.badRequest("SELF_FRIEND", "No puedes agregarte a ti mismo");
+        }
+        User target = users.findById(targetId).filter(User::isEnabled).orElseThrow(() -> ApiException.notFound("Atleta"));
+        Optional<Friendship> existing = friendships.between(me, targetId);
+        if (existing.isPresent()) {
+            Friendship f = existing.get();
+            // Si el otro ya me había invitado, aceptar directamente.
+            if (f.getStatus() == Friendship.Status.PENDING && f.getAddressee().getId().equals(me)) {
+                return accept(me, f.getId());
+            }
+            Relation rel = f.getStatus() == Friendship.Status.ACCEPTED ? Relation.FRIEND : Relation.PENDING_OUTGOING;
+            return new AthleteResult(UserSummary.of(target), rel, f.getId());
+        }
+        Friendship f = new Friendship();
+        User requester = users.getReferenceById(me);
+        f.setRequester(requester);
+        f.setAddressee(target);
+        f.setCreatedAt(clock.instant());
+        friendships.save(f);
+        User meUser = users.findById(me).orElseThrow();
+        notifications.notify(target, NotificationType.FRIEND_REQUEST, "Nueva solicitud de amistad",
+                meUser.getNickname() + " quiere entrenar contigo.", true);
+        return new AthleteResult(UserSummary.of(target), Relation.PENDING_OUTGOING, f.getId());
+    }
+
+    @Transactional
+    public AthleteResult accept(Long me, Long friendshipId) {
+        Friendship f = friendships.findById(friendshipId).orElseThrow(() -> ApiException.notFound("Solicitud"));
+        if (!f.getAddressee().getId().equals(me) || f.getStatus() != Friendship.Status.PENDING) {
+            throw ApiException.forbidden("No puedes aceptar esta solicitud");
+        }
+        f.setStatus(Friendship.Status.ACCEPTED);
+        f.setRespondedAt(clock.instant());
+        notifications.notify(f.getRequester(), NotificationType.FRIEND_ACCEPTED, "Solicitud aceptada",
+                f.getAddressee().getNickname() + " ahora es tu amigo. ¡A competir!", true);
+        return new AthleteResult(UserSummary.of(f.getRequester()), Relation.FRIEND, f.getId());
+    }
+
+    /** Rechazar una solicitud, cancelar una enviada o eliminar una amistad. */
+    @Transactional
+    public void remove(Long me, Long friendshipId) {
+        Friendship f = friendships.findById(friendshipId).orElseThrow(() -> ApiException.notFound("Amistad"));
+        if (!f.getRequester().getId().equals(me) && !f.getAddressee().getId().equals(me)) {
+            throw ApiException.forbidden("No forma parte de tus amistades");
+        }
+        friendships.delete(f);
+    }
+
+    // ------------------------------------------------------------------ feed
+
+    @Transactional(readOnly = true)
+    public List<FeedItem> feed(Long me, int page, int size) {
+        List<Long> authors = new ArrayList<>(friendships.friendIds(me));
+        authors.add(me);
+        List<WorkoutSession> list = sessions.findFeed(authors, PageRequest.of(page, Math.min(size, 50)));
+        if (list.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = list.stream().map(WorkoutSession::getId).toList();
+        Map<Long, Long> likeCounts = toCountMap(likes.countBySessionIds(ids));
+        Set<Long> liked = new HashSet<>(likes.likedByUser(me, ids));
+        Map<Long, List<WorkoutComment>> commentsBySession = comments.findBySessions(ids).stream()
+                .collect(Collectors.groupingBy(c -> c.getSession().getId()));
+        return list.stream().map(s -> {
+            List<WorkoutComment> cs = commentsBySession.getOrDefault(s.getId(), List.of());
+            List<CommentDto> latest = cs.stream().limit(2).map(CommentDto::of).toList().reversed();
+            return new FeedItem(s.getId(), UserSummary.of(s.getUser()), s.getTitle(), s.getNote(), s.getFinishedAt(),
+                    s.getDurationMin(), s.getTotalVolumeKg(), s.getExerciseCount(),
+                    s.getPrExercise() == null ? null : s.getPrExercise().getName(), s.getPrWeightKg(),
+                    likeCounts.getOrDefault(s.getId(), 0L), liked.contains(s.getId()), cs.size(), latest,
+                    s.getUser().getId().equals(me));
+        }).toList();
+    }
+
+    @Transactional
+    public LikeResult toggleLike(Long me, Long sessionId) {
+        WorkoutSession s = visibleSession(me, sessionId);
+        Optional<WorkoutLike> existing = likes.findBySessionIdAndUserId(sessionId, me);
+        boolean liked;
+        if (existing.isPresent()) {
+            likes.delete(existing.get());
+            liked = false;
+        } else {
+            likes.save(new WorkoutLike(s, users.getReferenceById(me), clock.instant()));
+            liked = true;
+            if (!s.getUser().getId().equals(me)) {
+                String who = users.findById(me).map(User::getNickname).orElse("Alguien");
+                notifications.notify(s.getUser(), NotificationType.WORKOUT_LIKE, "¡Le dieron fuerza a tu entreno!",
+                        who + " le dio like a «" + s.getTitle() + "».", false);
+            }
+        }
+        likes.flush();
+        return new LikeResult(liked, likes.countBySessionId(sessionId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CommentDto> comments(Long me, Long sessionId) {
+        visibleSession(me, sessionId);
+        return comments.findBySession(sessionId).stream().map(CommentDto::of).toList();
+    }
+
+    @Transactional
+    public CommentDto comment(Long me, Long sessionId, String body) {
+        WorkoutSession s = visibleSession(me, sessionId);
+        WorkoutComment c = new WorkoutComment();
+        c.setSession(s);
+        User author = users.findById(me).orElseThrow();
+        c.setUser(author);
+        c.setBody(body.trim());
+        c.setCreatedAt(clock.instant());
+        comments.save(c);
+        if (!s.getUser().getId().equals(me)) {
+            notifications.notify(s.getUser(), NotificationType.WORKOUT_COMMENT, "Nuevo comentario",
+                    author.getNickname() + ": " + c.getBody(), false);
+        }
+        return CommentDto.of(c);
+    }
+
+    @Transactional
+    public void deleteComment(Long me, Long commentId) {
+        WorkoutComment c = comments.findById(commentId).orElseThrow(() -> ApiException.notFound("Comentario"));
+        if (!c.getUser().getId().equals(me) && !c.getSession().getUser().getId().equals(me)) {
+            throw ApiException.forbidden("No puedes borrar este comentario");
+        }
+        comments.delete(c);
+    }
+
+    private WorkoutSession visibleSession(Long me, Long sessionId) {
+        WorkoutSession s = sessions.findById(sessionId).orElseThrow(() -> ApiException.notFound("Entrenamiento"));
+        Long author = s.getUser().getId();
+        if (!author.equals(me) && !friendships.friendIds(me).contains(author)) {
+            throw ApiException.forbidden("Solo tus amigos pueden ver este entrenamiento");
+        }
+        return s;
+    }
+
+    private static Map<Long, Long> toCountMap(List<Object[]> rows) {
+        return rows.stream().collect(Collectors.toMap(r -> (Long) r[0], r -> (Long) r[1]));
+    }
+}

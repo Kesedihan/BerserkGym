@@ -1,0 +1,54 @@
+# Blueprint de Render: API (Docker) + Web estática. La base de datos está en Supabase.
+# Render → New → Blueprint → selecciona este repositorio.
+# Al crearlo te pedirá los valores marcados con "sync: false" (ver backend/.env.example).
+services:
+  - type: web
+    name: berserkgym-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      # Supabase → Connect → Session pooler (Render no tiene IPv6: no uses la "Direct connection")
+      - key: DB_HOST
+        sync: false                  # aws-0-<region>.pooler.supabase.com
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        value: postgres
+      - key: DB_USER
+        sync: false                  # postgres.<project-ref>
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      - key: DB_SCHEMA
+        value: berserkgym
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: JWT_SECRET
+        generateValue: true          # Render genera un secreto aleatorio en base64
+      - key: ADMIN_PHONE
+        sync: false                  # se pide al crear el blueprint
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GYM_TIMEZONE
+        value: America/Bogota
+      - key: CORS_ORIGINS
+        value: https://berserkgym-web.onrender.com,capacitor://localhost,https://localhost,http://localhost
+      - key: FRONTEND_URL
+        value: https://berserkgym-web.onrender.com
+
+  - type: web
+    name: berserkgym-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://berserkgym-api.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

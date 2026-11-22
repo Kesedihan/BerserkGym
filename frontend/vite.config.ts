@@ -1,0 +1,57 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import path from 'node:path';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'prompt',
+      includeAssets: ['logo.svg', 'icons/pwa-icon.svg', 'icons/pwa-icon-192.png', 'icons/pwa-icon-512.png', 'icons/apple-touch-icon.png'],
+      manifest: {
+        name: 'BerserkGym',
+        short_name: 'BerserkGym',
+        description: 'Entrena, sube de rango y gestiona tu gimnasio.',
+        lang: 'es-CO',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#121212',
+        theme_color: '#121212',
+        icons: [
+          {
+            src: '/icons/pwa-icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/pwa-icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
+        ],
+      },
+      workbox: {
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
+  resolve: {
+    alias: { '@': path.resolve(__dirname, 'src') },
+  },
+  server: {
+    port: 5173,
+    host: true, // accesible desde el móvil en la misma red (Capacitor live reload)
+  },
+  build: {
+    chunkSizeWarningLimit: 1200,
+  },
+});

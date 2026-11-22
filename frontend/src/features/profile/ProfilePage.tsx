@@ -1,0 +1,306 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, LogOut, Pencil, Plus, QrCode, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useMe, useProfile, useStrength, useStreak, useTrainedExercises, useWeight } from '@/api/hooks';
+import { AppHeader } from '@/components/layout/AppHeader';
+import { TrendChart } from '@/components/TrendChart';
+import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Select, Sheet, Spinner } from '@/components/ui';
+import { api, apiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-store';
+import { fmtMonthYear, fmtNumber, pad2, parseDate } from '@/lib/format';
+import { unregisterPush } from '@/lib/native';
+import type { Me } from '@/types/api';
+
+/** RF-13 / HU-06: estadísticas personales y evolución. */
+export default function ProfilePage() {
+  const { data: profile, isLoading, error } = useProfile();
+  const [months, setMonths] = useState(3);
+  const [settings, setSettings] = useState(false);
+  const navigate = useNavigate();
+
+  if (isLoading) return <Spinner />;
+  if (error || !profile) return <ErrorBox message={apiError(error).message} />;
+
+  const lvl = profile.level;
+  return (
+    <div>
+      <AppHeader
+        action={
+          <IconButton aria-label="Ajustes" onClick={() => setSettings(true)}>
+            <SlidersHorizontal className="size-5" />
+          </IconButton>
+        }
+      />
+      <PageTitle title="Tu esfuerzo, visible." subtitle="Cada paso cuenta. Mira hasta dónde has llegado." />
+
+      <div className="card mt-6 p-5">
+        <div className="flex items-center gap-4">
+          <Avatar initials={profile.user.initials} url={profile.user.avatarUrl} size="xl" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-2xl font-bold">{profile.user.nickname}</div>
+            <div className="truncate text-sm text-muted">{profile.user.fullName}</div>
+            <div className="mt-1 text-sm font-bold uppercase text-gold">
+              {lvl.title} · Nivel {pad2(lvl.level)}
+            </div>
+          </div>
+          <button onClick={() => setSettings(true)} className="self-start text-muted" aria-label="Editar perfil">
+            <Pencil className="size-5" />
+          </button>
+        </div>
+        <div className="mt-4 flex justify-between text-xs text-muted">
+          <span>
+            {fmtNumber(lvl.xpToNext)} XP para el nivel {pad2(lvl.level + 1)}
+          </span>
+          <span>
+            {fmtNumber(lvl.xpInLevel)} / {fmtNumber(lvl.xpPerLevel)} XP
+          </span>
+        </div>
+        <ProgressBar className="mt-2" value={(lvl.xpInLevel / lvl.xpPerLevel) * 100} tone="gold" />
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          {[
+            [fmtNumber(profile.totalWorkouts), 'Entrenos totales'],
+            [`${profile.streak.current} días`, 'Racha actual'],
+            [profile.weightKg ? `${fmtNumber(profile.weightKg, 1)} kg` : '—', 'Peso actual'],
+          ].map(([v, l]) => (
+            <div key={l}>
+              <div className="display text-3xl">{v}</div>
+              <div className="text-xs text-muted">{l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <Button block className="mt-4" icon={<QrCode className="size-5" />} onClick={() => navigate('/pass')}>
+        Pase QR de Ingreso
+      </Button>
+
+      <div className="mb-3 mt-8 flex items-end justify-between">
+        <h2 className="display text-[26px]">Mi evolución</h2>
+        <div className="flex gap-1">
+          {[1, 3, 6].map((m) => (
+            <button key={m} onClick={() => setMonths(m)} className={cx('rounded-lg px-2.5 py-1 text-xs font-semibold', months === m ? 'bg-brand-soft text-[#ff8a80]' : 'text-subtle')}>
+              {m}M
+            </button>
+          ))}
+        </div>
+      </div>
+      <WeightCard months={months} />
+      <StrengthCard months={months} />
+
+      <div className="mb-3 mt-8 flex items-end justify-between">
+        <h2 className="display text-[26px]">Días que suman</h2>
+        <span className="pb-1 text-xs text-muted">Calendario de actividad</span>
+      </div>
+      <ActivityCalendar />
+
+      <SettingsSheet open={settings} onClose={() => setSettings(false)} />
+    </div>
+  );
+}
+
+function WeightCard({ months }: { months: number }) {
+  const { data } = useWeight(months);
+  const [adding, setAdding] = useState(false);
+  const [value, setValue] = useState('');
+  const qc = useQueryClient();
+  const log = useMutation({
+    mutationFn: () => api.post('/me/weight', { weightKg: Number(value) }),
+    onSuccess: () => {
+      setAdding(false);
+      setValue('');
+      ['weight', 'profile', 'me'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+
+  return (
+    <div className="card p-4">
+      <div className="flex items-center justify-between">
+        <span className="font-semibold">Peso corporal</span>
+        <button onClick={() => setAdding(true)} className="text-brand" aria-label="Registrar peso">
+          <Plus className="size-5" />
+        </button>
+      </div>
+      <div className="mt-2 flex items-end justify-between">
+        <span className="display text-4xl">{data?.currentKg ? `${fmtNumber(data.currentKg, 1)} kg` : '—'}</span>
+        {data?.changeKg != null && (
+          <span className="pb-1 text-sm text-[#ff6f61]">
+            {data.changeKg > 0 ? '+' : data.changeKg < 0 ? '−' : ''}
+            {fmtNumber(Math.abs(data.changeKg), 1)} kg desde el inicio
+          </span>
+        )}
+      </div>
+      <div className="mt-3">
+        <TrendChart points={(data?.points ?? []).map((p) => ({ date: p.date, value: p.weightKg }))} color="#ff6f61" unit="kg" />
+      </div>
+      <div className="mt-1 text-xs text-subtle">
+        Inicio: {data?.initialKg ?? '—'} kg · Altura: {data?.heightCm ?? '—'} cm
+      </div>
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Registrar peso" eyebrow="Hoy">
+        <Field label="Peso actual (kg)">
+          <Input type="number" inputMode="decimal" step="0.1" value={value} onChange={(e) => setValue(e.target.value)} placeholder="77.2" autoFocus />
+        </Field>
+        <ErrorBox message={log.error ? apiError(log.error).message : null} />
+        <Button block className="mt-4" loading={log.isPending} disabled={!(Number(value) >= 30)} onClick={() => log.mutate()}>
+          Guardar
+        </Button>
+      </Sheet>
+    </div>
+  );
+}
+
+function StrengthCard({ months }: { months: number }) {
+  const { data: exercises } = useTrainedExercises();
+  const [exerciseId, setExerciseId] = useState<number>();
+  useEffect(() => {
+    if (!exerciseId && exercises?.length) {
+      setExerciseId((exercises.find((e) => e.name === 'Press de banca') ?? exercises[0]).id);
+    }
+  }, [exercises, exerciseId]);
+  const { data } = useStrength(exerciseId, months);
+  const diff = data?.first != null && data?.last != null ? data.last - data.first : null;
+
+  return (
+    <div className="card mt-4 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="shrink-0 font-semibold">Fuerza por ejercicio</span>
+        {exercises?.length ? (
+          <Select className="h-9 max-w-[55%] border-transparent bg-transparent" value={String(exerciseId ?? '')} onChange={(v) => setExerciseId(Number(v))} options={exercises.map((e) => ({ value: String(e.id), label: e.name }))} />
+        ) : null}
+      </div>
+      <div className="mt-2 flex items-end justify-between">
+        <span className="display text-4xl">{data?.last != null ? `${fmtNumber(data.last, 1)} kg` : '—'}</span>
+        {diff != null && data?.first ? (
+          <span className="pb-1 text-sm text-gold">
+            {diff >= 0 ? '+' : '−'}
+            {fmtNumber(Math.abs(diff), 1)} kg · {diff >= 0 ? '+' : '−'}
+            {fmtNumber(Math.abs((diff / data.first) * 100))} %
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-3">
+        <TrendChart points={(data?.points ?? []).map((p) => ({ date: p.date, value: p.weightKg }))} color="#ffd700" unit="kg" />
+      </div>
+      <div className="mt-1 text-xs text-subtle">Mejor serie registrada · Peso de la barra incluido</div>
+    </div>
+  );
+}
+
+function ActivityCalendar() {
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+  });
+  const { data } = useStreak(month);
+  const [y, m] = month.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const days = new Date(y, m, 0).getDate();
+  const offset = (first.getDay() + 6) % 7;
+  const active = new Set(data?.activeDays ?? []);
+  const shift = (n: number) => {
+    const d = new Date(y, m - 1 + n, 1);
+    setMonth(`${d.getFullYear()}-${pad2(d.getMonth() + 1)}`);
+  };
+
+  return (
+    <div className="card p-4">
+      <div className="flex items-center justify-between">
+        <span className="font-semibold">{fmtMonthYear(first)}</span>
+        <div className="flex gap-1 text-muted">
+          <button onClick={() => shift(-1)} className="p-1" aria-label="Mes anterior"><ChevronLeft className="size-5" /></button>
+          <button onClick={() => shift(1)} className="p-1" aria-label="Mes siguiente"><ChevronRight className="size-5" /></button>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-7 gap-1.5 text-center text-xs text-muted">
+        {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => <span key={d}>{d}</span>)}
+        {Array.from({ length: offset }, (_, i) => <span key={`o${i}`} />)}
+        {Array.from({ length: days }, (_, i) => {
+          const iso = `${y}-${pad2(m)}-${pad2(i + 1)}`;
+          const isToday = iso === data?.today;
+          const future = data ? parseDate(iso) > parseDate(data.today) : false;
+          return (
+            <span
+              key={iso}
+              className={cx(
+                'grid aspect-square place-items-center rounded-lg text-sm',
+                active.has(iso) ? 'bg-brand font-semibold text-white' : isToday ? 'border border-ink bg-surface-2 font-semibold text-ink' : 'bg-surface-2 text-subtle',
+                future && 'opacity-40',
+              )}
+            >
+              {i + 1}
+            </span>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex justify-between text-xs text-muted">
+        <span>{data?.activeDays.length ?? 0} días entrenados</span>
+      </div>
+      {data && (
+        <div className="mt-2 text-xs text-[#ff6f61]">
+          Racha actual: {data.streak.current} días{data.streak.activeToday ? ' · ¡Hoy ya sumaste!' : ' · Hoy aún por conquistar'}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data: me } = useMe();
+  const { refreshToken, clear, setUser } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [form, setForm] = useState({ fullName: '', nickname: '', email: '', heightCm: '' });
+  const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '' });
+
+  useEffect(() => {
+    if (me) setForm({ fullName: me.user.fullName, nickname: me.user.nickname, email: me.email ?? '', heightCm: String(me.heightCm ?? '') });
+  }, [me]);
+
+  const save = useMutation({
+    mutationFn: () => api.put<Me>('/me', { ...form, heightCm: form.heightCm ? Number(form.heightCm) : null }).then((r) => r.data),
+    onSuccess: (m) => {
+      setUser(m.user);
+      qc.invalidateQueries();
+      onClose();
+    },
+  });
+  const changePwd = useMutation({ mutationFn: () => api.post('/me/password', pwd), onSuccess: () => setPwd({ currentPassword: '', newPassword: '' }) });
+
+  const logout = async () => {
+    await unregisterPush();
+    if (refreshToken) await api.post('/auth/logout', { refreshToken }).catch(() => undefined);
+    clear();
+    qc.clear();
+    navigate('/welcome', { replace: true });
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Tu cuenta" eyebrow="Ajustes">
+      <div className="space-y-4">
+        <Field label="Nombre"><Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
+        <Field label="Apodo público"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
+        <Field label="Correo (opcional)"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+        <Field label="Altura (cm)"><Input type="number" value={form.heightCm} onChange={(e) => setForm({ ...form, heightCm: e.target.value })} /></Field>
+        <ErrorBox message={save.error ? apiError(save.error).message : null} />
+        <Button block loading={save.isPending} onClick={() => save.mutate()}>Guardar cambios</Button>
+
+        <div className="border-t border-line pt-4">
+          <div className="mb-3 font-semibold">Cambiar contraseña</div>
+          <div className="space-y-3">
+            <Input type="password" placeholder="Contraseña actual" value={pwd.currentPassword} onChange={(e) => setPwd({ ...pwd, currentPassword: e.target.value })} />
+            <Input type="password" placeholder="Nueva contraseña" value={pwd.newPassword} onChange={(e) => setPwd({ ...pwd, newPassword: e.target.value })} />
+            <ErrorBox message={changePwd.error ? apiError(changePwd.error).fields?.newPassword ?? apiError(changePwd.error).message : null} />
+            {changePwd.isSuccess && <p className="text-sm text-ok">Contraseña actualizada.</p>}
+            <Button variant="secondary" size="md" block loading={changePwd.isPending} disabled={!pwd.currentPassword || !pwd.newPassword} onClick={() => changePwd.mutate()}>
+              Actualizar contraseña
+            </Button>
+          </div>
+        </div>
+
+        <Button variant="danger" block icon={<LogOut className="size-4" />} onClick={logout}>
+          Cerrar sesión
+        </Button>
+      </div>
+    </Sheet>
+  );
+}

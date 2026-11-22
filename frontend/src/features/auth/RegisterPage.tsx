@@ -1,0 +1,177 @@
+import { ArrowRight, AtSign, Check, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, User, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Avatar, Button, cx, ErrorBox, Field, Input, PageTitle, Stepper } from '@/components/ui';
+import { api, apiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-store';
+import type { AuthResponse } from '@/types/api';
+import { AuthLayout } from './AuthLayout';
+
+const STEPS = ['Tu identidad', 'Tu cuenta', 'Tu punto de partida'];
+const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
+const CO_PHONE_RE = /^(?:\+?57[\s()-]*)?(?:[0-9][\s()-]*){10}$/;
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return (parts[0] ?? '?').slice(0, 2).toUpperCase();
+}
+
+/** RF-01 / HU-01: registro en 3 pasos. */
+export default function RegisterPage() {
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState({ fullName: '', nickname: '', phone: '', email: '', password: '', weightKg: 75, heightCm: 175 });
+  const [show, setShow] = useState(false);
+  const [nickFree, setNickFree] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const setSession = useAuth((s) => s.setSession);
+  const navigate = useNavigate();
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  // HU-01: el apodo debe ser único -> comprobación en vivo
+  useEffect(() => {
+    const nick = form.nickname.trim();
+    if (nick.length < 3) return setNickFree(null);
+    const t = setTimeout(() => {
+      api.get<{ available: boolean }>('/auth/nickname-available', { params: { nickname: nick } })
+        .then((r) => setNickFree(r.data.available))
+        .catch(() => setNickFree(null));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [form.nickname]);
+
+  const canNext = [
+    form.fullName.trim().length >= 2 && form.nickname.trim().length >= 3 && nickFree !== false,
+    CO_PHONE_RE.test(form.phone) && PASSWORD_RE.test(form.password),
+    true,
+  ][step];
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (step < 2) return setStep(step + 1);
+    setError(null);
+    setLoading(true);
+    try {
+      const { data } = await api.post<AuthResponse>('/auth/register', { ...form, email: form.email.trim() || null });
+      setSession(data);
+      navigate('/', { replace: true });
+    } catch (err) {
+      const e2 = apiError(err);
+      setError(e2.message);
+      setFieldErrors(e2.fields ?? {});
+      if (e2.code === 'NICKNAME_TAKEN' || e2.fields?.nickname || e2.fields?.fullName) setStep(0);
+      else if (['PHONE_TAKEN', 'EMAIL_TAKEN'].includes(e2.code) || e2.fields?.phone || e2.fields?.password) setStep(1);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthLayout label="Crea tu cuenta" onBack={step > 0 ? () => setStep(step - 1) : undefined}>
+      <form onSubmit={submit} className="flex flex-1 flex-col">
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-muted">{STEPS[step]}</span>
+          <span className="font-semibold">0{step + 1} / 03</span>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {STEPS.map((s, i) => (
+            <span key={s} className={cx('h-1 rounded-full', i <= step ? 'bg-brand' : 'bg-surface-3')} />
+          ))}
+        </div>
+
+        {step === 0 && (
+          <div key="s0" className="mt-8 space-y-5">
+            <PageTitle title="Elige tu identidad." subtitle="Toda gran historia empieza con un nombre. Esta es la tuya." />
+            <Field label="Nombre" error={fieldErrors.fullName}>
+              <Input icon={<User className="size-5" />} value={form.fullName} onChange={(e) => set('fullName', e.target.value)} placeholder="Alejandro Torres" autoComplete="name" />
+            </Field>
+            <Field
+              label="Apodo público"
+              error={nickFree === false ? 'Ese apodo ya está en uso' : fieldErrors.nickname}
+              hint="Así te verá la comunidad. Puedes cambiarlo después."
+            >
+              <Input
+                icon={<AtSign className="size-5" />}
+                value={form.nickname}
+                onChange={(e) => set('nickname', e.target.value)}
+                placeholder="Alex Berserk"
+                maxLength={40}
+                invalid={nickFree === false}
+                className={nickFree ? 'border-brand/60' : undefined}
+                trailing={nickFree === true ? <Check className="size-5 text-ok" /> : nickFree === false ? <X className="size-5 text-danger" /> : null}
+              />
+            </Field>
+            {form.nickname.trim().length >= 3 && (
+              <div className="card flex items-center gap-4 p-4">
+                <Avatar initials={initials(form.nickname)} size="lg" />
+                <div className="flex-1">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-subtle">Tu nombre en la comunidad</div>
+                  <div className="text-lg font-bold">{form.nickname}</div>
+                </div>
+                {nickFree && <Check className="size-5 text-brand" />}
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 1 && (
+          <div key="s1" className="mt-8 space-y-5">
+            <PageTitle title="Crea tu acceso." subtitle="Tu próximo entrenamiento, a una sesión de distancia." />
+            <Field label="Teléfono" hint="Número colombiano de 10 dígitos, con o sin +57." error={fieldErrors.phone}>
+              <Input icon={<Phone className="size-5" />} type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+57 300 123 4567" autoComplete="tel" />
+            </Field>
+            <Field label="Correo electrónico · Opcional" error={fieldErrors.email}>
+              <Input icon={<Mail className="size-5" />} type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="tu@correo.com" autoComplete="email" />
+            </Field>
+            <Field label="Contraseña" hint="Mínimo 8 caracteres, una letra y un número." error={fieldErrors.password}>
+              <Input
+                icon={<Lock className="size-5" />}
+                type={show ? 'text' : 'password'}
+                value={form.password}
+                onChange={(e) => set('password', e.target.value)}
+                autoComplete="new-password"
+                trailing={
+                  <button type="button" onClick={() => setShow(!show)} className="text-subtle" aria-label="Mostrar contraseña">
+                    {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+                  </button>
+                }
+              />
+            </Field>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div key="s2" className="mt-8 space-y-4">
+            <PageTitle title="Tu punto de partida." subtitle="Cada cuerpo tiene su historia. Empecemos por conocer el tuyo." />
+            <Stepper label="Peso actual" value={form.weightKg} onChange={(v) => set('weightKg', v)} min={40} max={160} unit="kg" />
+            <Stepper label="Altura" value={form.heightCm} onChange={(v) => set('heightCm', v)} min={120} max={220} unit="cm" />
+            <p className="flex items-center gap-2 text-xs text-subtle">
+              <ShieldCheck className="size-4 shrink-0" /> Estos datos son privados. Podrás actualizarlos cuando lo necesites.
+            </p>
+          </div>
+        )}
+
+        <div className="mt-auto space-y-4 pt-10">
+          <ErrorBox message={error} />
+          <Button type="submit" block loading={loading} disabled={!canNext} icon={<ArrowRight className="size-4" />}>
+            {step < 2 ? 'Continuar' : 'Crear mi cuenta'}
+          </Button>
+          {step === 0 ? (
+            <p className="text-center text-sm text-muted">
+              ¿Ya tienes cuenta?{' '}
+              <Link to="/login" className="font-semibold text-[#ff6f61]">
+                Inicia sesión
+              </Link>
+            </p>
+          ) : step === 1 ? (
+            <p className="text-center text-xs text-subtle">Al crear tu cuenta aceptas los Términos de uso y la Política de privacidad de BerserkGym.</p>
+          ) : (
+            <p className="text-center text-xs text-subtle">Tu evolución empieza hoy.</p>
+          )}
+        </div>
+      </form>
+    </AuthLayout>
+  );
+}

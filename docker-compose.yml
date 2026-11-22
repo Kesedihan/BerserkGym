@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: berserkgym-db
+    environment:
+      POSTGRES_DB: berserkgym
+      POSTGRES_USER: berserk
+      POSTGRES_PASSWORD: berserk
+      TZ: UTC
+    ports:
+      - "5433:5432"   # 5433 en el host para no chocar con un PostgreSQL local
+    volumes:
+      - berserkgym-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U berserk -d berserkgym"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Opcional: levanta también la API dentro de Docker -> docker compose --profile full up
+  api:
+    profiles: ["full"]
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: berserkgym
+      DB_USER: berserk
+      DB_PASSWORD: berserk
+    ports:
+      - "8080:8080"
+
+volumes:
+  berserkgym-data:
