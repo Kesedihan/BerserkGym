@@ -4,12 +4,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Avatar, Button, cx, ErrorBox, Field, Input, PageTitle, Stepper } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
+import { isValidColombianNationalPhone, toNationalColombianPhoneInput } from '@/lib/colombian-phone';
 import type { AuthResponse } from '@/types/api';
 import { AuthLayout } from './AuthLayout';
 
 const STEPS = ['Tu identidad', 'Tu cuenta', 'Tu punto de partida'];
 const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
-const CO_PHONE_RE = /^(?:\+?57[\s()-]*)?(?:[0-9][\s()-]*){10}$/;
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -44,7 +44,7 @@ export default function RegisterPage() {
 
   const canNext = [
     form.fullName.trim().length >= 2 && form.nickname.trim().length >= 3 && nickFree !== false,
-    CO_PHONE_RE.test(form.phone) && PASSWORD_RE.test(form.password),
+    isValidColombianNationalPhone(form.phone) && PASSWORD_RE.test(form.password),
     true,
   ][step];
 
@@ -119,8 +119,16 @@ export default function RegisterPage() {
         {step === 1 && (
           <div key="s1" className="mt-8 space-y-5">
             <PageTitle title="Crea tu acceso." subtitle="Tu próximo entrenamiento, a una sesión de distancia." />
-            <Field label="Teléfono" hint="Número colombiano de 10 dígitos, con o sin +57." error={fieldErrors.phone}>
-              <Input icon={<Phone className="size-5" />} type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+57 300 123 4567" autoComplete="tel" />
+            <Field label="Teléfono" hint="Escribe los 10 dígitos; agregaremos +57 automáticamente." error={fieldErrors.phone}>
+              <Input
+                icon={<Phone className="size-5" />}
+                type="tel"
+                inputMode="numeric"
+                value={form.phone}
+                onChange={(e) => set('phone', toNationalColombianPhoneInput(e.target.value))}
+                placeholder="300 123 4567"
+                autoComplete="tel-national"
+              />
             </Field>
             <Field label="Correo electrónico · Opcional" error={fieldErrors.email}>
               <Input icon={<Mail className="size-5" />} type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="tu@correo.com" autoComplete="email" />
