@@ -1,12 +1,14 @@
-# Blueprint de Render: API (Docker) + Web estática. La base de datos está en Supabase.
+# Blueprint de Render: web + API en un único servicio Docker. PostgreSQL está en Supabase.
 # Render → New → Blueprint → selecciona este repositorio.
 # Al crearlo te pedirá los valores marcados con "sync: false" (ver backend/.env.example).
 services:
   - type: web
-    name: berserkgym-api
+    name: berserkgym
     runtime: docker
-    rootDir: backend
+    region: virginia
     plan: free
+    dockerContext: .
+    dockerfilePath: backend/Dockerfile
     healthCheckPath: /actuator/health
     envVars:
       # Supabase → Connect → Session pooler (Render no tiene IPv6: no uses la "Direct connection")
@@ -35,20 +37,6 @@ services:
       - key: GYM_TIMEZONE
         value: America/Bogota
       - key: CORS_ORIGINS
-        value: https://berserkgym-web.onrender.com,capacitor://localhost,https://localhost,http://localhost
+        value: capacitor://localhost,https://localhost,http://localhost,http://localhost:5173,http://localhost:4173
       - key: FRONTEND_URL
-        value: https://berserkgym-web.onrender.com
-
-  - type: web
-    name: berserkgym-web
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    envVars:
-      - key: VITE_API_URL
-        value: https://berserkgym-api.onrender.com
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
+        value: https://berserkgym.onrender.com

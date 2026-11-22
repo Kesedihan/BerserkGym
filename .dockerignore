@@ -1,0 +1,9 @@
+.git
+**/.env*
+**/node_modules
+**/target
+**/dist
+**/build
+**/.gradle
+frontend/android
+frontend/ios

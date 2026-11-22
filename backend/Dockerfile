@@ -1,17 +1,28 @@
-# ---- Build ----
-FROM eclipse-temurin:21-jdk AS build
+# ---- Frontend build ----
+FROM node:20-alpine AS frontend-build
+WORKDIR /workspace/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+ARG VITE_API_URL=
+ENV VITE_API_URL=${VITE_API_URL}
+RUN npm run build
+
+# ---- Backend build ----
+FROM eclipse-temurin:21-jdk AS backend-build
 WORKDIR /app
-COPY .mvn .mvn
-COPY mvnw pom.xml ./
+COPY backend/.mvn .mvn
+COPY backend/mvnw backend/pom.xml ./
 RUN chmod +x mvnw && ./mvnw -q -B dependency:go-offline
-COPY src src
+COPY backend/src src
+COPY --from=frontend-build /workspace/frontend/dist/ src/main/resources/static/
 RUN ./mvnw -q -B -DskipTests package && cp target/berserkgym-api-*.jar app.jar
 
 # ---- Runtime ----
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN useradd --system --uid 1001 berserk
-COPY --from=build /app/app.jar app.jar
+COPY --from=backend-build /app/app.jar app.jar
 USER berserk
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+UseSerialGC"

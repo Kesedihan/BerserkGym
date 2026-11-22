@@ -122,13 +122,19 @@ npm run cap:android
 
 ## Despliegue en Render
 
-1. Sube el repositorio a GitHub.
-2. Render → **New → Blueprint** → elige el repo. Crea la API (Docker) y la web estática; la base de datos es Supabase.
-3. Te pedirá `DB_HOST`, `DB_USER`, `DB_PASSWORD` (Session pooler de Supabase, ver arriba) y `ADMIN_PHONE` /
-   `ADMIN_PASSWORD` (primer administrador). `JWT_SECRET` se genera solo.
-4. Si cambias los nombres de servicio, ajusta `VITE_API_URL`, `CORS_ORIGINS` y `FRONTEND_URL` en `render.yaml`.
+Producción usa **un solo Web Service Docker**: la imagen compila el frontend React y lo incluye en la API
+Spring Boot. Render sirve la web y `/api` desde el mismo dominio; la base de datos permanece en Supabase.
 
-> El plan gratuito de Render "duerme" la API tras 15 min sin uso (el primer acceso tarda ~1 min). Supabase
+1. Sube el repositorio a GitHub.
+2. Render → **New → Blueprint** → elige el repo y sincroniza `render.yaml`; crea un único servicio `berserkgym`.
+   Si lo configuras manualmente: runtime **Docker**, raíz vacía, Docker context `.`, Dockerfile
+   `backend/Dockerfile` y health check `/actuator/health`.
+3. Te pedirá `DB_HOST`, `DB_USER`, `DB_PASSWORD` (Session pooler de Supabase, ver arriba) y `ADMIN_PHONE` /
+   `ADMIN_PASSWORD` (solo se usan si la base no tiene ningún administrador). `JWT_SECRET` se genera solo.
+4. El frontend usa `/api` en el mismo origen, por lo que no necesita `VITE_API_URL` en Render. Para desarrollo
+   local, `frontend/.env` sigue apuntando a `http://localhost:8080`.
+
+> El plan gratuito de Render duerme el servicio tras un periodo sin uso; el primer acceso puede tardar. Supabase
 > gratuito pausa el proyecto tras 7 días sin actividad (se reactiva desde su panel).
 
 ## Variables de entorno (API)

@@ -3,17 +3,16 @@
 ## 1. Visión general
 
 ```
-┌──────────────────────────┐      HTTPS / JSON + JWT      ┌─────────────────────────────┐
-│  Web React (navegador)   │ ───────────────────────────▶ │  API Spring Boot (Render)   │
-│  App Android/iOS         │                              │  monolito modular           │
-│  (misma web + Capacitor) │ ◀─────────────────────────── │                             │
-└──────────────────────────┘                              └──────────────┬──────────────┘
-              ▲  push (FCM)                                              │ JPA / Flyway
-              └──────────────── Firebase Cloud Messaging ◀───────────────┤
-                                                                         ▼
-                                                              ┌─────────────────────┐
-                                                              │   PostgreSQL 16     │
-                                                              └─────────────────────┘
+┌──────────────────────────────┐    HTTPS / JSON + JWT    ┌─────────────────────────────┐
+│ Navegador / PWA              │ ────────────────────────▶ │ Render: Spring Boot + React │
+│ App Android/iOS (Capacitor)  │                           │ un Web Service Docker      │
+└──────────────────────────────┘                           └──────────────┬──────────────┘
+              ▲  push (FCM)                                               │ JPA / Flyway
+              └───────────────── Firebase Cloud Messaging ◀───────────────┤
+                                                                          ▼
+                                                               ┌─────────────────────┐
+                                                               │ PostgreSQL (Supabase)│
+                                                               └─────────────────────┘
 ```
 
 **Decisión clave: un solo frontend.** En lugar de Flutter + React, la web React se empaqueta con Capacitor
@@ -24,6 +23,9 @@ plugins nativos (cámara, push, barra de estado, vibración) se usan solo cuando
 **Backend como monolito modular.** Para un gimnasio, un único servicio desplegable es más barato y simple
 que microservicios. El código se organiza **por funcionalidad** (no por capa técnica), y cada paquete se
 podría extraer a un servicio si algún día hiciera falta.
+
+En Render, el Dockerfile compila React y lo empaqueta en los recursos estáticos de Spring Boot. La web y la
+API `/api` comparten dominio; en desarrollo local se pueden ejecutar por separado con Vite y Spring Boot.
 
 ## 2. Backend (`backend/src/main/java/com/berserkgym`)
 

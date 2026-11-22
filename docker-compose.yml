@@ -20,7 +20,9 @@ services:
   # Opcional: levanta también la API dentro de Docker -> docker compose --profile full up
   api:
     profiles: ["full"]
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     depends_on:
       db:
         condition: service_healthy
