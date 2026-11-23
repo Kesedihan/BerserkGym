@@ -86,6 +86,7 @@ public class AuthService {
         u.setRole(Role.USER);
         u.setWeightKg(req.weightKg());
         u.setHeightCm(req.heightCm());
+        u.setBirthYear(req.birthDate().getYear());
         u.setStrengthReferenceSex(req.strengthReferenceSex());
         u.setPlanName(props.subscription().defaultPlanName());
         u.setMonthlyFee(pricing.findById(1L)

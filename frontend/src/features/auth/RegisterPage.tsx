@@ -22,8 +22,8 @@ export default function RegisterPage() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<{
     fullName: string; nickname: string; phone: string; email: string; password: string;
-    weightKg: number; heightCm: number; strengthReferenceSex: 'M' | 'F' | null;
-  }>({ fullName: '', nickname: '', phone: '', email: '', password: '', weightKg: 75, heightCm: 175, strengthReferenceSex: null });
+    weightKg: number; heightCm: number; birthDate: string; strengthReferenceSex: 'M' | 'F' | null;
+  }>({ fullName: '', nickname: '', phone: '', email: '', password: '', weightKg: 75, heightCm: 175, birthDate: '', strengthReferenceSex: null });
   const [show, setShow] = useState(false);
   const [nickFree, setNickFree] = useState<boolean | null>(null);
   const [phoneAvailability, setPhoneAvailability] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
@@ -33,6 +33,8 @@ export default function RegisterPage() {
   const setSession = useAuth((s) => s.setSession);
   const navigate = useNavigate();
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const today = new Date();
+  const maxBirthDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   // HU-01: el apodo debe ser único -> comprobación en vivo
   useEffect(() => {
@@ -69,7 +71,7 @@ export default function RegisterPage() {
   const canNext = [
     form.fullName.trim().length >= 2 && form.nickname.trim().length >= 3 && nickFree !== false,
     isValidColombianNationalPhone(form.phone) && phoneAvailability !== 'checking' && phoneAvailability !== 'taken' && PASSWORD_RE.test(form.password),
-    form.strengthReferenceSex !== null,
+    form.strengthReferenceSex !== null && !!form.birthDate && form.birthDate <= maxBirthDate,
   ][step];
 
   const submit = async (e: FormEvent) => {
@@ -205,6 +207,9 @@ export default function RegisterPage() {
         {step === 2 && (
           <div key="s2" className="mt-8 space-y-4">
             <PageTitle title="Tu punto de partida." subtitle="Cada cuerpo tiene su historia. Empecemos por conocer el tuyo." />
+            <Field label="Fecha de nacimiento" hint="La usamos para comparar tus rangos por edad." error={fieldErrors.birthDate}>
+              <Input type="date" max={maxBirthDate} value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} autoComplete="bday" />
+            </Field>
             <Field label="Sexo de referencia" hint="Se usa para elegir tu figura y comparar tus rangos con personas de una categoría similar.">
               <div className="grid grid-cols-2 gap-3">
                 {([

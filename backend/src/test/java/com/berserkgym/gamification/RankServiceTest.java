@@ -17,6 +17,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.ArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -109,24 +110,53 @@ class RankServiceTest {
     void ranksMusclesAgainstUsersWithSameSexAndWeightAndIncludesTheOverallPercentile() {
         User user = rankedUser(5L, 80.0);
         User peer = rankedUser(6L, 85.0);
+        List<User> cohort = new ArrayList<>(List.of(user, peer));
+        for (long id = 7; id <= 14; id++) {
+            cohort.add(rankedUser(id, 85.0));
+        }
+        List<Long> cohortIds = cohort.stream().map(User::getId).toList();
         MuscleProgress userChest = muscleProgress(user, MuscleGroup.CHEST, 100.0, 1.25);
         MuscleProgress peerChest = muscleProgress(peer, MuscleGroup.CHEST, 80.0, 80.0 / 85.0);
         when(progress.findByUserId(5L)).thenReturn(List.of(userChest));
-        when(users.findRankCohort(StrengthReferenceSex.M, 80.0, 90.0)).thenReturn(List.of(user, peer));
-        when(progress.findByUserIdsWithUsers(List.of(5L, 6L))).thenReturn(List.of(userChest, peerChest));
-        when(workoutSets.bestMuscleLiftsSince(eq(List.of(5L, 6L)), any()))
+        when(users.findRankCohort(StrengthReferenceSex.M, 80.0, 90.0)).thenReturn(cohort);
+        when(progress.findByUserIdsWithUsers(cohortIds)).thenReturn(List.of(userChest, peerChest));
+        when(workoutSets.bestMuscleLiftsSince(eq(cohortIds), any()))
                 .thenReturn(List.<Object[]>of(new Object[]{5L, MuscleGroup.CHEST, 90.0},
                         new Object[]{6L, MuscleGroup.CHEST, 60.0}));
 
         var profile = ranks.rankProfile(user);
         var chest = profile.muscles().stream().filter(rank -> rank.muscle() == MuscleGroup.CHEST).findFirst().orElseThrow();
 
-        assertThat(chest.percentile()).isEqualTo(50.0);
-        assertThat(chest.rankName()).isEqualTo("Bronce");
-        assertThat(chest.rankSublevel()).isEqualTo("II");
-        assertThat(chest.cohortSize()).isEqualTo(2);
+        assertThat(chest.percentile()).isEqualTo(90.0);
+        assertThat(chest.rankName()).isEqualTo("Rubí");
+        assertThat(chest.rankSublevel()).isEqualTo("I");
+        assertThat(chest.cohortSize()).isEqualTo(10);
         assertThat(profile.overall().status()).isEqualTo("AVAILABLE");
-        assertThat(profile.overall().cohortSize()).isEqualTo(2);
+        assertThat(profile.overall().cohortSize()).isEqualTo(10);
+    }
+
+    @Test
+    void doesNotCallA200KgBenchPressIronWhenThereIsNoReliableLocalCohort() {
+        User user = rankedUser(5L, 80.0);
+        user.setBirthYear(1990);
+        MuscleProgress chestProgress = muscleProgress(user, MuscleGroup.CHEST, 200.0, 2.5);
+        when(progress.findByUserId(5L)).thenReturn(List.of(chestProgress));
+        when(users.findRankCohort(StrengthReferenceSex.M, 80.0, 90.0)).thenReturn(List.of(user));
+
+        var profile = ranks.rankProfile(user);
+        var chest = profile.muscles().stream().filter(rank -> rank.muscle() == MuscleGroup.CHEST).findFirst().orElseThrow();
+
+        assertThat(profile.overall().status()).isEqualTo("NO_COHORT");
+        assertThat(chest.rankName()).isNull();
+
+        when(workoutSets.bestEstimatedLiftsByUserId(5L))
+                .thenReturn(List.<Object[]>of(new Object[]{LiftKey.BENCH, 200.0}));
+        when(strengthStandards.find(StrengthReferenceSex.M, 1990, 80.0, LiftKey.BENCH,
+                LocalDate.of(2026, 1, 1)))
+                .thenReturn(Optional.of(new StrengthStandards.Benchmark(List.of(80.0, 100.0, 120.0, 140.0),
+                        500, "18-39", 80)));
+
+        assertThat(ranks.strengthLifts(user).getFirst().levelName()).isEqualTo("Élite · P95+");
     }
 
     private User rankedUser(Long id, double weightKg) {

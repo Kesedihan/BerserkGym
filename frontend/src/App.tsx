@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { ADMIN_NAV, ATHLETE_NAV, Shell, TRAINER_TOOLS } from './components/layout/Shell';
+import { ADMIN_NAV, ADMIN_TOOLS, ATHLETE_NAV, Shell, TRAINER_TOOLS } from './components/layout/Shell';
 import { Spinner } from './components/ui';
 import { ProfileSetupGate } from './components/ProfileSetupGate';
 import { useAuth } from './lib/auth-store';
@@ -65,7 +65,7 @@ function StaffShell() {
   const role = useAuth((s) => s.user?.role);
   return (
     <ProfileSetupGate>
-      <Shell nav={role === 'TRAINER' ? ATHLETE_NAV : ADMIN_NAV} tools={role === 'TRAINER' ? TRAINER_TOOLS : undefined} />
+      <Shell nav={role === 'TRAINER' ? ATHLETE_NAV : ADMIN_NAV} tools={role === 'TRAINER' ? TRAINER_TOOLS : ADMIN_TOOLS} />
     </ProfileSetupGate>
   );
 }

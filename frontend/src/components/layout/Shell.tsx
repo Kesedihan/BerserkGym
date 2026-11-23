@@ -1,4 +1,4 @@
-import { Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, User, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { Award, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, User, Users, Wrench, type LucideIcon } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -36,6 +36,11 @@ export const TRAINER_TOOLS: NavItem[] = [
   { to: '/admin/users', label: 'Socios', icon: Users },
   { to: '/admin/access', label: 'Accesos', icon: ScanLine },
   { to: '/admin/routines', label: 'Rutinas', icon: Dumbbell },
+  { to: '/admin/medals', label: 'Medallas', icon: Award },
+];
+
+export const ADMIN_TOOLS: NavItem[] = [
+  { to: '/admin/medals', label: 'Medallas', icon: Award },
 ];
 
 /**
@@ -49,7 +54,7 @@ export function Shell({ nav, tools }: { nav: NavItem[]; tools?: NavItem[] }) {
       <main className="safe-top w-full min-w-0 flex-1 px-3 pb-32 pt-5 min-[375px]:px-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
         <div className="mx-auto w-full max-w-2xl lg:max-w-4xl">
           {tools && (
-            <nav aria-label="Herramientas de entrenador" className="mb-5 flex gap-2 overflow-x-auto">
+            <nav aria-label="Accesos rápidos del panel" className="mb-5 flex gap-2 overflow-x-auto">
               {tools.map((item) => (
                 <NavLink
                   key={item.to}

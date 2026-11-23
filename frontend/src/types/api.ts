@@ -475,6 +475,7 @@ export interface ChallengeDetail {
 }
 
 export type LeaderboardType = 'STRENGTH' | 'VOLUME' | 'STREAK' | 'CONSISTENCY';
+export type LeaderboardLift = 'BENCH' | 'SQUAT' | 'DEADLIFT';
 
 export interface LeaderboardEntry {
   rank: number;
@@ -488,6 +489,7 @@ export interface Leaderboard {
   period: 'MONTH' | 'ALL';
   unit: string;
   month: string;
+  lift: LeaderboardLift | null;
   totalAthletes: number;
   top: LeaderboardEntry[];
   me: LeaderboardEntry | null;

@@ -161,6 +161,7 @@ export function RoutineForm({ state, onChange, extra }: { state: RoutineFormStat
       <ExercisePicker
         open={picker}
         onClose={() => setPicker(false)}
+        excludedExerciseIds={state.items.map((item) => item.exerciseId)}
         onPick={(e) =>
           set('items', [
             ...state.items,

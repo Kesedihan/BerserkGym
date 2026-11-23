@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RankService {
 
+    private static final int MIN_RANK_COHORT_SIZE = 10;
+
     private final MuscleProgressRepository progress;
     private final NotificationService notifications;
     private final Clock clock;
@@ -109,7 +111,7 @@ public class RankService {
         Double maxWeight = minWeight >= 150 ? null : minWeight + 10;
         List<User> cohort = users.findRankCohort(user.getStrengthReferenceSex(), minWeight, maxWeight);
         List<Long> cohortIds = cohort.stream().map(User::getId).toList();
-        if (cohortIds.isEmpty()) {
+        if (cohort.size() < MIN_RANK_COHORT_SIZE) {
             return new RankProfile(baseRanks, new OverallRank(null, null, null, null, 0, 0, "NO_COHORT",
                     weightBand(minWeight)));
         }

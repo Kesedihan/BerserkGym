@@ -103,8 +103,17 @@ export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: () =>
 export const useAthleteSearch = (q: string) =>
   useQuery({ queryKey: ['athletes', q], queryFn: () => get<T.AthleteResult[]>('/athletes/search', { q }), enabled: q.trim().length >= 2 });
 
-export const useLeaderboard = (type: T.LeaderboardType, period: 'MONTH' | 'ALL' = 'MONTH', limit = 10) =>
-  useQuery({ queryKey: ['leaderboard', type, period, limit], queryFn: () => get<T.Leaderboard>(`/leaderboards/${type}`, { period, limit }) });
+export const useLeaderboard = (
+  type: T.LeaderboardType,
+  period: 'MONTH' | 'ALL' = 'MONTH',
+  limit = 10,
+  month?: string,
+  lift?: T.LeaderboardLift,
+) =>
+  useQuery({
+    queryKey: ['leaderboard', type, period, limit, month, lift],
+    queryFn: () => get<T.Leaderboard>(`/leaderboards/${type}`, { period, limit, month, lift }),
+  });
 
 export const useChallenges = (scope: 'ALL' | 'OFFICIAL' | 'COMMUNITY' | 'MINE' = 'ALL') =>
   useQuery({ queryKey: ['challenges', scope], queryFn: () => get<T.ChallengeDto[]>('/challenges', { scope }) });

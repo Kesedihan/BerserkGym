@@ -291,6 +291,7 @@ export default function WorkoutSessionPage() {
       <ExercisePicker
         open={picker}
         onClose={() => setPicker(false)}
+        excludedExerciseIds={exerciseIds}
         onPick={(e) => update((d) => ({
           ...d,
           blocks: [...d.blocks, {

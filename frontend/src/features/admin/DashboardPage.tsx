@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, ChevronLeft, ChevronRight, Pin, ScanLine, Trash2, TrendingUp, Users, Wallet, Wrench } from 'lucide-react';
+import { BadgeCheck, ChevronLeft, ChevronRight, Pin, Quote, ScanLine, Trash2, TrendingUp, Users, Wallet, Wrench } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
-import { useDashboard, useNotes } from '@/api/hooks';
+import { useDashboard, useMotivationalMessages, useNotes } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
 import { Button, cx, ErrorBox, Field, Input, PageTitle, Select, Sheet, Spinner, TextArea } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
@@ -27,6 +27,7 @@ function Kpi({ icon, label, value, foot, footTone }: { icon: ReactNode; label: s
 export default function DashboardPage() {
   const [weekStart, setWeekStart] = useState<string>();
   const { data, isLoading, error } = useDashboard(weekStart);
+  const motivation = useMotivationalMessages(0, '', true);
   const navigate = useNavigate();
 
   if (isLoading) return <Spinner />;
@@ -42,6 +43,25 @@ export default function DashboardPage() {
         title="El control, en tus manos."
         subtitle={`${new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })} · Resumen del gimnasio`}
       />
+
+      <section className="card mt-5 border-brand/40 bg-brand-soft p-4">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand">
+          <Quote className="size-4" /> Frase motivacional
+        </div>
+        <p className="mt-2 text-lg font-semibold">
+          {motivation.isLoading
+            ? 'Cargando frase...'
+            : motivation.error
+              ? 'No se pudo cargar la frase motivacional.'
+              : motivation.data?.items[0]?.text ?? 'No hay frases activas. Agrega una desde Ajustes.'}
+        </p>
+        {motivation.error && <div className="mt-3"><ErrorBox message={apiError(motivation.error).message} /></div>}
+        {!motivation.isLoading && !motivation.error && motivation.data?.items.length === 0 && (
+          <button type="button" className="mt-2 text-sm font-semibold text-brand" onClick={() => navigate('/admin/settings')}>
+            Ir a Ajustes
+          </button>
+        )}
+      </section>
 
       <div className="mb-3 mt-7 flex items-center justify-between">
         <span className="font-semibold">{month}</span>

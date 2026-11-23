@@ -3,6 +3,7 @@ package com.berserkgym.auth;
 import com.berserkgym.user.UserSummary;
 import com.berserkgym.user.StrengthReferenceSex;
 import jakarta.validation.constraints.*;
+import java.time.LocalDate;
 
 public final class AuthDtos {
 
@@ -23,6 +24,7 @@ public final class AuthDtos {
             @NotBlank @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MSG) String password,
             @NotNull @DecimalMin("30") @DecimalMax("300") Double weightKg,
             @NotNull @Min(100) @Max(250) Integer heightCm,
+            @NotNull @Past LocalDate birthDate,
             @NotNull StrengthReferenceSex strengthReferenceSex) {}
 
     /** RF-02: login con teléfono o correo. */

@@ -25,6 +25,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
   const [target, setTarget] = useState('10000');
   const [exerciseId, setExerciseId] = useState('');
   const [exerciseSearch, setExerciseSearch] = useState('');
+  const [showExerciseOptions, setShowExerciseOptions] = useState(true);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const { data: exercises } = useExercises();
   const { user } = useAuth();
@@ -42,6 +43,12 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
         ? { start: toIsoDate(today), end: toIsoDate(addDays(today, 30)) }
         : { start, end };
   const days = Math.round((new Date(range.end).getTime() - new Date(range.start).getTime()) / 86_400_000);
+  const matchingExercises = [...(exercises ?? [])]
+    .filter((exercise) => String(exercise.id) !== exerciseId
+      && exercise.name.toLocaleLowerCase('es').includes(exerciseSearch.trim().toLocaleLowerCase('es')))
+    .sort((left, right) => left.name.localeCompare(right.name, 'es'))
+    .slice(0, 100);
+  const selectedExercise = exercises?.find((exercise) => String(exercise.id) === exerciseId);
 
   const create = useMutation({
     mutationFn: () =>
@@ -108,6 +115,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
                   onClick={() => {
                     setGoal(g);
                     if (g !== 'ONE_RM') setExerciseId('');
+                    setShowExerciseOptions(true);
                   }}
                   className={cx('relative rounded-2xl border p-4 text-left transition', active ? 'border-brand bg-brand-soft' : 'border-line bg-surface')}
                 >
@@ -127,45 +135,56 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
           <div className="space-y-3">
             <div>
               <div className="mb-2 text-sm font-medium">Ejercicio</div>
-              <Input
-                icon={<Search className="size-4" />}
-                value={exerciseSearch}
-                onChange={(event) => setExerciseSearch(event.target.value)}
-                placeholder="Buscar ejercicio por nombre"
-                aria-label="Buscar ejercicio"
-              />
-              <div className="mt-2 max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface">
-                <button
-                  type="button"
-                  onClick={() => setExerciseId('')}
-                  className={cx('block w-full px-3 py-2.5 text-left text-sm', !exerciseId ? 'bg-brand-soft text-ink' : 'text-muted')}
-                >
-                  Elige un ejercicio
-                </button>
-                {[...(exercises ?? [])]
-                  .filter((exercise) => exercise.name.toLocaleLowerCase('es').includes(exerciseSearch.trim().toLocaleLowerCase('es')))
-                  .sort((left, right) => left.name.localeCompare(right.name, 'es'))
-                  .slice(0, 100)
-                  .map((exercise) => (
-                    <button
-                      type="button"
-                      key={exercise.id}
-                      onClick={() => setExerciseId(String(exercise.id))}
-                      className={cx(
-                        'block w-full break-words px-3 py-2.5 text-left text-sm',
-                        String(exercise.id) === exerciseId ? 'bg-brand-soft text-ink' : 'text-muted hover:bg-surface-2',
-                      )}
-                    >
-                      {exercise.name}
-                    </button>
-                  ))}
-                {!(exercises ?? []).some((exercise) => exercise.name.toLocaleLowerCase('es').includes(exerciseSearch.trim().toLocaleLowerCase('es'))) && (
-                  <p className="px-3 py-3 text-sm text-muted">No se encontraron ejercicios.</p>
-                )}
-              </div>
+              {selectedExercise && (
+                <div className="card flex items-center gap-3 p-3">
+                  <Dumbbell className="size-4 shrink-0 text-brand" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{selectedExercise.name}</span>
+                  <button type="button" className="text-xs font-semibold text-brand" onClick={() => setShowExerciseOptions((open) => !open)}>
+                    {showExerciseOptions ? 'Ocultar' : 'Cambiar'}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-xs text-muted"
+                    onClick={() => {
+                      setExerciseId('');
+                      setExerciseSearch('');
+                      setShowExerciseOptions(true);
+                    }}
+                  >
+                    Quitar
+                  </button>
+                </div>
+              )}
+              {(!selectedExercise || showExerciseOptions) && (
+                <>
+                  <Input
+                    icon={<Search className="size-4" />}
+                    value={exerciseSearch}
+                    onChange={(event) => setExerciseSearch(event.target.value)}
+                    placeholder="Buscar ejercicio por nombre"
+                    aria-label="Buscar ejercicio"
+                  />
+                  <div className="mt-2 max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface">
+                    {matchingExercises.map((exercise) => (
+                      <button
+                        type="button"
+                        key={exercise.id}
+                        onClick={() => {
+                          setExerciseId(String(exercise.id));
+                          setExerciseSearch('');
+                          setShowExerciseOptions(false);
+                        }}
+                        className="block w-full break-words px-3 py-2.5 text-left text-sm text-muted hover:bg-surface-2"
+                      >
+                        {exercise.name}
+                      </button>
+                    ))}
+                    {!matchingExercises.length && <p className="px-3 py-3 text-sm text-muted">No se encontraron ejercicios.</p>}
+                  </div>
+                </>
+              )}
               <p className="mt-1.5 text-xs text-subtle">
-                {exerciseId ? `Seleccionado: ${exercises?.find((exercise) => String(exercise.id) === exerciseId)?.name ?? ''}. ` : ''}
-                Todos compiten en el mismo movimiento.
+                {exerciseId ? 'El ejercicio elegido ya no aparece en las opciones.' : 'Todos compiten en el mismo movimiento.'}
               </p>
             </div>
             <p className="rounded-xl bg-surface-2 p-3 text-sm text-muted">

@@ -1,5 +1,6 @@
 package com.berserkgym.leaderboard;
 
+import com.berserkgym.exercise.Exercise.LiftKey;
 import com.berserkgym.gamification.ActivityDayRepository;
 import com.berserkgym.gamification.StreakRepository;
 import com.berserkgym.gamification.StreakService;
@@ -43,21 +44,27 @@ public class LeaderboardService {
 
     public record Entry(int rank, UserSummary user, double value, boolean me) {}
 
-    public record Leaderboard(Type type, Period period, String unit, YearMonth month, int totalAthletes,
+    public record Leaderboard(Type type, Period period, String unit, YearMonth month, LiftKey lift, int totalAthletes,
                               List<Entry> top, Entry me, Entry leader) {}
 
     @Transactional(readOnly = true)
-    public Leaderboard get(Long meId, Type type, Period period, int limit) {
+    public Leaderboard get(Long meId, Type type, Period period, int limit, YearMonth requestedMonth, LiftKey lift) {
         ZoneId zone = clock.getZone();
         LocalDate today = LocalDate.now(clock);
-        YearMonth month = YearMonth.from(today);
+        YearMonth month = requestedMonth == null ? YearMonth.from(today) : requestedMonth;
         LocalDate fromDay = period == Period.MONTH ? month.atDay(1) : LocalDate.of(2000, 1, 1);
+        LocalDate endDay = period == Period.MONTH
+                ? (month.plusMonths(1).atDay(1).isBefore(today.plusDays(1))
+                        ? month.plusMonths(1).atDay(1) : today.plusDays(1))
+                : today.plusDays(1);
         Instant from = fromDay.atStartOfDay(zone).toInstant();
-        Instant to = today.plusDays(1).atStartOfDay(zone).toInstant();
+        Instant to = endDay.atStartOfDay(zone).toInstant();
 
         Map<Long, Double> values = switch (type) {
             case STRENGTH -> sets.bestLiftsBetween(from, to).stream()
-                    .collect(Collectors.groupingBy(r -> (Long) r[0], Collectors.summingDouble(r -> ((Number) r[2]).doubleValue())));
+                    .filter(r -> lift == null || lift == liftKey(r[1]))
+                    .collect(Collectors.groupingBy(r -> (Long) r[0],
+                            Collectors.summingDouble(r -> ((Number) r[2]).doubleValue())));
             case VOLUME -> sessions.volumeByUserBetween(from, to).stream()
                     .collect(Collectors.toMap(r -> (Long) r[0], r -> ((Number) r[1]).doubleValue()));
             case STREAK -> streaks.findByCurrentStreakGreaterThan(0).stream()
@@ -84,8 +91,12 @@ public class LeaderboardService {
             case STRENGTH, VOLUME -> "kg";
             case STREAK, CONSISTENCY -> "días";
         };
-        return new Leaderboard(type, period, unit, month, athletes.size(),
+        return new Leaderboard(type, period, unit, month, type == Type.STRENGTH ? lift : null, athletes.size(),
                 ranked.stream().limit(Math.max(1, Math.min(limit, 100))).toList(), mine,
                 ranked.isEmpty() ? null : ranked.getFirst());
+    }
+
+    private LiftKey liftKey(Object value) {
+        return value instanceof LiftKey key ? key : LiftKey.valueOf(value.toString());
     }
 }

@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Flame, MapPin, ShieldCheck, Snowflake, Sword
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useChallenges, useLeaderboard, useStreak } from '@/api/hooks';
-import { Avatar, Badge, cx, ProgressBar, Segmented, Select, Spinner } from '@/components/ui';
+import { Avatar, Badge, cx, Input, ProgressBar, Segmented, Select, Spinner } from '@/components/ui';
 import { fmtDate, fmtMonthYear, fmtNumber, LOCALE, pad2, parseDate } from '@/lib/format';
 import type { Leaderboard, LeaderboardEntry, LeaderboardType } from '@/types/api';
 
@@ -10,15 +10,31 @@ type Board = 'STRENGTH' | 'VOLUME' | 'STREAK';
 
 const BOARD_META: Record<Board, { title: string; subtitle: string }> = {
   STRENGTH: { title: 'El muro de fuerza', subtitle: 'Suma de tus mejores marcas: banca + sentadilla + peso muerto.' },
-  VOLUME: { title: 'Toneladas movidas', subtitle: 'Volumen total levantado (series × reps × peso).' },
+  VOLUME: { title: 'Toneladas movidas', subtitle: 'Volumen total levantado. Los meses anteriores quedan guardados en el historial.' },
   STREAK: { title: 'En llamas', subtitle: 'Días seguidos entrenando.' },
 };
+
+const LIFT_LABELS = {
+  TOTAL: 'Total de los 3 levantamientos',
+  BENCH: 'Press de banca',
+  SQUAT: 'Sentadilla',
+  DEADLIFT: 'Peso muerto',
+} as const;
+
+function currentMonthValue() {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
+}
 
 export function CompetitionTab() {
   const [params, setParams] = useSearchParams();
   const board = (params.get('board') as Board) || 'STRENGTH';
   const [period, setPeriod] = useState<'MONTH' | 'ALL'>('MONTH');
-  const monthName = new Date().toLocaleDateString(LOCALE, { month: 'long' }).toUpperCase();
+  const [month, setMonth] = useState(currentMonthValue);
+  const [lift, setLift] = useState<'' | 'BENCH' | 'SQUAT' | 'DEADLIFT'>('');
+  const selectedMonth = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1);
+  const monthName = (board === 'VOLUME' && period === 'MONTH' ? selectedMonth : new Date())
+    .toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }).toUpperCase();
 
   return (
     <div>
@@ -31,8 +47,8 @@ export function CompetitionTab() {
           value={period}
           onChange={(v) => setPeriod(v as 'MONTH' | 'ALL')}
           options={[
-            { value: 'MONTH', label: 'Este mes' },
-            { value: 'ALL', label: 'Histórico' },
+            { value: 'MONTH', label: 'Por mes' },
+            { value: 'ALL', label: 'Histórico total' },
           ]}
         />
       </div>
@@ -46,7 +62,31 @@ export function CompetitionTab() {
           { value: 'STREAK', label: 'Racha' },
         ]}
       />
-      {board === 'STREAK' ? <StreakBoard /> : <RankingBoard type={board} period={period} />}
+      {board === 'STRENGTH' && (
+        <label className="mt-4 block">
+          <span className="mb-1.5 block text-xs font-semibold text-muted">Mejores marcas</span>
+          <Select
+            className="w-full"
+            value={lift}
+            onChange={(value) => setLift(value as typeof lift)}
+            options={[
+              { value: '', label: LIFT_LABELS.TOTAL },
+              { value: 'BENCH', label: LIFT_LABELS.BENCH },
+              { value: 'SQUAT', label: LIFT_LABELS.SQUAT },
+              { value: 'DEADLIFT', label: LIFT_LABELS.DEADLIFT },
+            ]}
+          />
+        </label>
+      )}
+      {board === 'VOLUME' && period === 'MONTH' && (
+        <label className="mt-4 block">
+          <span className="mb-1.5 block text-xs font-semibold text-muted">Volumen del mes</span>
+          <Input type="month" max={currentMonthValue()} value={month} onChange={(event) => {
+            if (event.target.value) setMonth(event.target.value);
+          }} />
+        </label>
+      )}
+      {board === 'STREAK' ? <StreakBoard /> : <RankingBoard type={board} period={period} month={month} lift={lift || undefined} />}
     </div>
   );
 }
@@ -80,13 +120,26 @@ function RankingList({ data }: { data: Leaderboard }) {
           <RankRow e={data.me!} unit={data.unit} />
         </>
       )}
-      {!data.me && <p className="pt-2 text-center text-xs text-muted">Entrena este mes para entrar en la clasificación.</p>}
+      {!data.me && (
+        <p className="pt-2 text-center text-xs text-muted">
+          {data.period === 'MONTH'
+            ? 'Aún no tienes registros en el mes seleccionado.'
+            : 'Aún no tienes registros para aparecer en el histórico.'}
+        </p>
+      )}
     </div>
   );
 }
 
-function RankingBoard({ type, period }: { type: LeaderboardType; period: 'MONTH' | 'ALL' }) {
-  const { data, isLoading } = useLeaderboard(type, period);
+function RankingBoard({
+  type, period, month, lift,
+}: {
+  type: LeaderboardType;
+  period: 'MONTH' | 'ALL';
+  month: string;
+  lift?: 'BENCH' | 'SQUAT' | 'DEADLIFT';
+}) {
+  const { data, isLoading } = useLeaderboard(type, period, 10, month, lift);
   const streak = useLeaderboard('STREAK', 'MONTH');
   const { data: challenges } = useChallenges('MINE');
   const navigate = useNavigate();
@@ -99,7 +152,9 @@ function RankingBoard({ type, period }: { type: LeaderboardType; period: 'MONTH'
         <h2 className="display text-[26px]">{meta.title}</h2>
         <span className="pb-1 text-xs text-muted">{data?.totalAthletes ?? '—'} atletas</span>
       </div>
-      <p className="mb-4 text-xs text-muted">{meta.subtitle}</p>
+      <p className="mb-4 text-xs text-muted">
+        {type === 'STRENGTH' && lift ? `${LIFT_LABELS[lift]} · ${period === 'MONTH' ? 'mejor marca del mes' : 'mejor marca histórica'}` : meta.subtitle}
+      </p>
       {isLoading || !data ? <Spinner /> : <RankingList data={data} />}
 
       {streak.data && (

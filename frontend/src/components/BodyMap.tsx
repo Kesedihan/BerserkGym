@@ -23,8 +23,15 @@ export function BodyMap({ ranks, side, sex = 'M' }: { ranks: MuscleRank[]; side:
     return RANK_COLORS[rankIndex]?.[Math.max(0, sublevelIndex)] ?? '#3b3b41';
   };
   const glow = (m: MuscleGroup) => (byMuscle[m]?.rankName === 'Simétrico' ? 'url(#glow)' : undefined);
-  const muscle = (m: MuscleGroup) => ({ fill: fill(m), filter: glow(m), 'data-muscle': m, className: 'transition-colors duration-700' });
-  const skin = '#2a2a2f';
+  const muscle = (m: MuscleGroup) => ({
+    fill: fill(m),
+    filter: glow(m),
+    stroke: 'rgba(255,255,255,0.12)',
+    strokeWidth: 0.8,
+    'data-muscle': m,
+    className: 'transition-colors duration-700',
+  });
+  const skin = 'url(#skin)';
 
   return (
     <svg viewBox="0 0 200 400" className="h-full w-full" role="img" aria-label={`Mapa muscular ${side === 'front' ? 'frontal' : 'posterior'}`}>
@@ -40,6 +47,11 @@ export function BodyMap({ ranks, side, sex = 'M' }: { ranks: MuscleRank[]; side:
           <stop offset="0" stopColor="#ffffff" stopOpacity="0.08" />
           <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
+        <linearGradient id="skin" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stopColor="#3a3a41" />
+          <stop offset="0.5" stopColor="#2a2a2f" />
+          <stop offset="1" stopColor="#202024" />
+        </linearGradient>
       </defs>
       <ellipse cx="100" cy="388" rx="60" ry="8" fill="url(#floor)" />
 
@@ -56,6 +68,10 @@ export function BodyMap({ ranks, side, sex = 'M' }: { ranks: MuscleRank[]; side:
         d={sex === 'F' ? 'M63 193 Q100 208 137 193 L139 223 Q100 241 61 223 Z' : 'M70 196 Q100 214 130 196 L128 222 Q100 232 72 222 Z'}
         fill={skin}
       />
+      <path d="M65 76 C57 78 52 85 50 96 L42 157 C40 168 42 184 47 200 L51 210 Q55 211 59 204 L63 190 L59 177 L73 116 Z" fill={skin} />
+      <path d="M135 76 C143 78 148 85 150 96 L158 157 C160 168 158 184 153 200 L149 210 Q145 211 141 204 L137 190 L141 177 L127 116 Z" fill={skin} />
+      <path d="M72 216 Q84 222 99 226 L97 344 Q97 356 88 366 L80 372 Q75 372 74 365 L76 342 L68 286 Z" fill={skin} />
+      <path d="M128 216 Q116 222 101 226 L103 344 Q103 356 112 366 L120 372 Q125 372 126 365 L124 342 L132 286 Z" fill={skin} />
       <ellipse cx="45" cy="207" rx="7" ry="9" fill={skin} />
       <ellipse cx="155" cy="207" rx="7" ry="9" fill={skin} />
       <ellipse cx="85" cy="378" rx="11" ry="6" fill={skin} />
