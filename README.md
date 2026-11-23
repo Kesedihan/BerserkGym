@@ -165,7 +165,8 @@ Web (`frontend/.env`): `VITE_API_URL`, `VITE_CURRENCY` (`COP`), `VITE_LOCALE` (`
 
 En el primer arranque, la API carga 1.324 ejercicios del conjunto de datos
 [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), fijado a la revisión
-`7455efae41b330c265e7cd4b78dfa848e7ce5ebd`. Se importan los metadatos y las instrucciones en español; se excluyen
+`7455efae41b330c265e7cd4b78dfa848e7ce5ebd`. Los nombres y las instrucciones del catálogo se muestran en español;
+al iniciar, la API también actualiza los nombres de ejercicios de ese catálogo que ya existían en la base. Se excluyen
 los GIF e imágenes de ese repositorio porque tienen una licencia independiente de Gym visual. Para 134 ejercicios
 con nombre coincidente, se muestran 266 fotos JPG del conjunto de datos
 [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db), bajo Unlicense y fijado a

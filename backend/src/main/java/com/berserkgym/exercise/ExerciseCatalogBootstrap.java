@@ -36,6 +36,10 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             UPDATE exercises SET image_url = COALESCE(image_url, ?), image_urls = COALESCE(image_urls, ?)
             WHERE source_id = ? AND (image_url IS NULL OR image_urls IS NULL)
             """;
+    private static final String UPDATE_NAMES_SQL = """
+            UPDATE exercises SET name = ?
+            WHERE source_id = ? AND name IS DISTINCT FROM ?
+            """;
 
     private final ExerciseRepository exercises;
     private final JdbcTemplate jdbc;
@@ -62,6 +66,7 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
         } else {
             log.info("Catálogo externo ya presente: {} ejercicios", imported);
         }
+        updateNames(dataset);
         updateMissingImages(dataset);
     }
 
@@ -73,7 +78,7 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
                 MuscleGroup group = ExerciseCatalogMapper.muscleGroup(item.category(), item.target());
                 List<String> imageUrls = imageUrls(item);
                 ps.setString(1, item.sourceId());
-                ps.setString(2, item.name());
+                ps.setString(2, item.nameEs());
                 ps.setString(3, group.name());
                 ps.setString(4, Mechanic.UNKNOWN.name());
                 ps.setString(5, ExerciseCatalogMapper.equipment(item.equipment()));
@@ -116,6 +121,23 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
         });
     }
 
+    private void updateNames(List<DatasetExercise> dataset) {
+        jdbc.batchUpdate(UPDATE_NAMES_SQL, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int index) throws SQLException {
+                DatasetExercise item = dataset.get(index);
+                ps.setString(1, item.nameEs());
+                ps.setString(2, item.sourceId());
+                ps.setString(3, item.nameEs());
+            }
+
+            @Override
+            public int getBatchSize() {
+                return dataset.size();
+            }
+        });
+    }
+
     private static List<String> imageUrls(DatasetExercise item) {
         return item.imageUrls() == null ? List.of() : item.imageUrls();
     }
@@ -135,9 +157,12 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             throw new IllegalStateException("El catálogo de ejercicios está incompleto: "
                     + dataset.size() + " de " + EXPECTED_COUNT);
         }
+        if (dataset.stream().anyMatch(item -> item.nameEs() == null || item.nameEs().isBlank())) {
+            throw new IllegalStateException("El catálogo contiene ejercicios sin nombre en español");
+        }
         return dataset;
     }
 
-    private record DatasetExercise(String sourceId, String name, String category, String equipment, String target,
+    private record DatasetExercise(String sourceId, String name, String nameEs, String category, String equipment, String target,
                                    List<String> secondaryMuscles, List<String> instructions, List<String> imageUrls) {}
 }

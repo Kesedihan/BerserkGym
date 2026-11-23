@@ -25,7 +25,7 @@ class ExerciseCatalogBootstrapTest {
     @Mock JdbcTemplate jdbc;
 
     @Test
-    void importsSpanishInstructionsAndMappedCatalogRowsOnFirstStart() throws Exception {
+    void importsSpanishNamesAndInstructionsWithMappedCatalogRowsOnFirstStart() throws Exception {
         when(exercises.countBySourceIdIsNotNull()).thenReturn(0L, 1324L);
         when(jdbc.batchUpdate(anyString(), any(BatchPreparedStatementSetter.class))).thenAnswer(invocation -> {
             String sql = invocation.getArgument(0);
@@ -37,6 +37,7 @@ class ExerciseCatalogBootstrapTest {
                 assertThat(batch.getBatchSize()).isEqualTo(1324);
                 assertThat(sql).contains("lift_key");
                 verify(statement).setString(1, "0001");
+                verify(statement).setString(2, "Abdominales 3/4");
                 verify(statement).setString(3, "CORE");
                 verify(statement).setString(4, "UNKNOWN");
                 verify(statement).setString(5, "Peso corporal");
@@ -48,6 +49,11 @@ class ExerciseCatalogBootstrapTest {
                 verify(statement).setBoolean(13, true);
                 assertThat(catalogLiftKeys(batch)).containsEntry("0025", "BENCH")
                         .containsEntry("1436", "SQUAT").containsEntry("0032", "DEADLIFT");
+            } else if (sql.contains("SET name =")) {
+                assertThat(batch.getBatchSize()).isEqualTo(1324);
+                verify(statement).setString(1, "Abdominales 3/4");
+                verify(statement).setString(2, "0001");
+                verify(statement).setString(3, "Abdominales 3/4");
             } else {
                 assertThat(batch.getBatchSize()).isEqualTo(134);
                 verify(statement).setString(eq(1), contains("/exercises/3_4_Sit-Up/0.jpg"));
@@ -59,7 +65,7 @@ class ExerciseCatalogBootstrapTest {
 
         new ExerciseCatalogBootstrap(exercises, jdbc, JsonMapper.builder().build()).run(mock(ApplicationArguments.class));
 
-        verify(jdbc, times(2)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
+        verify(jdbc, times(3)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
         verify(exercises, times(2)).countBySourceIdIsNotNull();
     }
 
@@ -87,7 +93,7 @@ class ExerciseCatalogBootstrapTest {
 
         new ExerciseCatalogBootstrap(exercises, jdbc, JsonMapper.builder().build()).run(mock(ApplicationArguments.class));
 
-        verify(jdbc, times(2)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
+        verify(jdbc, times(3)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
         verify(exercises, times(2)).countBySourceIdIsNotNull();
     }
 
@@ -95,16 +101,24 @@ class ExerciseCatalogBootstrapTest {
     void updatesMissingImagesWithoutReimportingAnExistingCatalog() throws Exception {
         when(exercises.countBySourceIdIsNotNull()).thenReturn(1324L);
         when(jdbc.batchUpdate(anyString(), any(BatchPreparedStatementSetter.class))).thenAnswer(invocation -> {
+            String sql = invocation.getArgument(0);
             BatchPreparedStatementSetter batch = invocation.getArgument(1);
-            assertThat(batch.getBatchSize()).isEqualTo(134);
             PreparedStatement statement = mock(PreparedStatement.class);
             batch.setValues(statement, 0);
-            verify(statement).setString(3, "0001");
+            if (sql.contains("SET name =")) {
+                assertThat(batch.getBatchSize()).isEqualTo(1324);
+                verify(statement).setString(1, "Abdominales 3/4");
+                verify(statement).setString(2, "0001");
+                verify(statement).setString(3, "Abdominales 3/4");
+            } else {
+                assertThat(batch.getBatchSize()).isEqualTo(134);
+                verify(statement).setString(3, "0001");
+            }
             return new int[batch.getBatchSize()];
         });
 
         new ExerciseCatalogBootstrap(exercises, jdbc, JsonMapper.builder().build()).run(mock(ApplicationArguments.class));
 
-        verify(jdbc).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
+        verify(jdbc, times(2)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
     }
 }
