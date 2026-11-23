@@ -264,6 +264,16 @@ export interface RankUp {
   to: number;
 }
 
+export interface ProgressionAdvice {
+  exerciseId: number;
+  exerciseName: string;
+  previousAt: string;
+  previousSets: { setNumber: number; reps: number; weightKg: number }[];
+  suggestedWeightKg: number;
+  suggestedReps: number;
+  recommendation: string;
+}
+
 export interface WorkoutCompleted {
   sessionId: number;
   totalVolumeKg: number;
@@ -308,6 +318,22 @@ export interface MuscleRank {
   nextLevelAt: number | null;
   remainingKg: number | null;
   progressPct: number;
+  rankName: string | null;
+  rankSublevel: string | null;
+  percentile: number | null;
+  cohortSize: number;
+  rankProgressPct: number;
+}
+
+export interface OverallRank {
+  name: string | null;
+  sublevel: string | null;
+  percentile: number | null;
+  topPercent: number | null;
+  cohortSize: number;
+  progressPct: number;
+  status: 'AVAILABLE' | 'MISSING_REFERENCE_PROFILE' | 'NO_COHORT';
+  weightBand: string | null;
 }
 
 export interface StrengthLiftRank {
@@ -333,14 +359,37 @@ export interface Medal {
   progress: number;
   target: number;
   earned: boolean;
+  criterion: string;
+  custom: boolean;
+}
+
+export type MedalMetric = 'WORKOUTS' | 'MONTHLY_WORKOUTS' | 'STREAK' | 'VOLUME_KG' | 'CHALLENGES' | 'FRIENDS';
+
+export interface MedalDefinition {
+  id: number;
+  name: string;
+  description: string;
+  icon: string;
+  metric: MedalMetric;
+  metricLabel: string;
+  target: number;
+  active: boolean;
 }
 
 export interface RanksView {
   level: LevelInfo;
   muscles: MuscleRank[];
+  overallRank: OverallRank;
   strengthLifts: StrengthLiftRank[];
   medals: Medal[];
   medalsEarned: number;
+}
+
+export interface RankComparison {
+  mine: OverallRank;
+  friend: OverallRank;
+  myMuscles: MuscleRank[];
+  friendMuscles: MuscleRank[];
 }
 
 export interface StreakPage {
@@ -377,6 +426,7 @@ export interface FeedItem {
   title: string;
   note: string | null;
   photoUrls: string[];
+  routine: { name: string; exercises: { name: string; sets: number; reps: number; weightKg: number | null }[] } | null;
   finishedAt: string;
   durationMin: number;
   totalVolumeKg: number;

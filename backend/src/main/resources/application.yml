@@ -63,8 +63,8 @@ berserk:
     # Se crea al arrancar si no existe ningún administrador
     phone: ${ADMIN_PHONE:+573009876543}
     password: ${ADMIN_PASSWORD:Admin12345}
-    full-name: ${ADMIN_NAME:Diego Ramírez}
-    nickname: ${ADMIN_NICKNAME:CoachDiego}
+    full-name: ${ADMIN_NAME:Administrador BerserkGym}
+    nickname: ${ADMIN_NICKNAME:AdminBerserkGym}
   push:
     fcm-credentials-path: ${FCM_CREDENTIALS_PATH:}
   # Recuperación de contraseña. Sin configurar, el código se escribe en el log de la API

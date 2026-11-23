@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, CalendarCheck, CalendarDays, Dumbbell, Flame, Users, Weight } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck, CalendarDays, Dumbbell, Flame, Search, Users, Weight } from 'lucide-react';
 import { useState } from 'react';
-import { Button, cx, ErrorBox, Field, Input, Segmented, Select, Sheet, Toggle } from '@/components/ui';
+import { ImageUploadField } from '@/components/ImageUpload';
+import { Button, cx, ErrorBox, Field, Input, Segmented, Sheet, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { addDays, fmtDate, toIsoDate } from '@/lib/format';
+import { useAuth } from '@/lib/auth-store';
 import { useExercises } from '@/api/hooks';
 import { GOAL_LABEL } from '@/lib/labels';
 import type { GoalType } from '@/types/api';
@@ -22,7 +24,11 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
   const [goal, setGoal] = useState<GoalType>('VOLUME_KG');
   const [target, setTarget] = useState('10000');
   const [exerciseId, setExerciseId] = useState('');
+  const [exerciseSearch, setExerciseSearch] = useState('');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const { data: exercises } = useExercises();
+  const { user } = useAuth();
+  const canCreateOfficial = user?.role === 'ADMIN' || user?.role === 'TRAINER';
   const [duration, setDuration] = useState<'WEEK' | 'MONTH' | 'CUSTOM'>('WEEK');
   const [start, setStart] = useState(toIsoDate(today));
   const [end, setEnd] = useState(toIsoDate(addDays(today, 7)));
@@ -44,6 +50,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
         goalType: goal,
         targetValue: goal === 'ONE_RM' ? null : Number(target),
         exerciseId: goal === 'ONE_RM' ? Number(exerciseId) : null,
+        imageUrl,
         startDate: range.start,
         endDate: range.end,
         visibility: isPublic ? 'PUBLIC' : 'FRIENDS',
@@ -51,6 +58,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['challenges'] });
       setName('');
+      setImageUrl(null);
       onCreated?.();
       onClose();
     },
@@ -62,7 +70,9 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
       onClose={onClose}
       eyebrow="Tu gimnasio. Tus reglas."
       title="Crear Nuevo Reto"
-      subtitle={goal === 'ONE_RM' ? 'Compite por la marca más alta.' : 'Pon la meta. Despierta a tu comunidad.'}
+      subtitle={canCreateOfficial
+        ? 'Publica un reto oficial para todo el gimnasio.'
+        : goal === 'ONE_RM' ? 'Compite por la marca más alta.' : 'Pon la meta. Despierta a tu comunidad.'}
       footer={
         <>
           <ErrorBox message={create.error ? apiError(create.error).message : null} />
@@ -115,18 +125,49 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
 
         {goal === 'ONE_RM' ? (
           <div className="space-y-3">
-            <Field label="Ejercicio" hint="El creador elige el ejercicio del catálogo; todos compiten en el mismo movimiento.">
-              <Select
-                value={exerciseId}
-                onChange={setExerciseId}
-                options={[
-                  { value: '', label: 'Elige un ejercicio' },
-                  ...[...(exercises ?? [])]
-                    .sort((left, right) => left.name.localeCompare(right.name, 'es'))
-                    .map((exercise) => ({ value: String(exercise.id), label: exercise.name })),
-                ]}
+            <div>
+              <div className="mb-2 text-sm font-medium">Ejercicio</div>
+              <Input
+                icon={<Search className="size-4" />}
+                value={exerciseSearch}
+                onChange={(event) => setExerciseSearch(event.target.value)}
+                placeholder="Buscar ejercicio por nombre"
+                aria-label="Buscar ejercicio"
               />
-            </Field>
+              <div className="mt-2 max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface">
+                <button
+                  type="button"
+                  onClick={() => setExerciseId('')}
+                  className={cx('block w-full px-3 py-2.5 text-left text-sm', !exerciseId ? 'bg-brand-soft text-ink' : 'text-muted')}
+                >
+                  Elige un ejercicio
+                </button>
+                {[...(exercises ?? [])]
+                  .filter((exercise) => exercise.name.toLocaleLowerCase('es').includes(exerciseSearch.trim().toLocaleLowerCase('es')))
+                  .sort((left, right) => left.name.localeCompare(right.name, 'es'))
+                  .slice(0, 100)
+                  .map((exercise) => (
+                    <button
+                      type="button"
+                      key={exercise.id}
+                      onClick={() => setExerciseId(String(exercise.id))}
+                      className={cx(
+                        'block w-full break-words px-3 py-2.5 text-left text-sm',
+                        String(exercise.id) === exerciseId ? 'bg-brand-soft text-ink' : 'text-muted hover:bg-surface-2',
+                      )}
+                    >
+                      {exercise.name}
+                    </button>
+                  ))}
+                {!(exercises ?? []).some((exercise) => exercise.name.toLocaleLowerCase('es').includes(exerciseSearch.trim().toLocaleLowerCase('es'))) && (
+                  <p className="px-3 py-3 text-sm text-muted">No se encontraron ejercicios.</p>
+                )}
+              </div>
+              <p className="mt-1.5 text-xs text-subtle">
+                {exerciseId ? `Seleccionado: ${exercises?.find((exercise) => String(exercise.id) === exerciseId)?.name ?? ''}. ` : ''}
+                Todos compiten en el mismo movimiento.
+              </p>
+            </div>
             <p className="rounded-xl bg-surface-2 p-3 text-sm text-muted">
               No hay una meta fija: gana quien registre el 1RM estimado más alto de este ejercicio.
             </p>
@@ -144,6 +185,12 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
             />
           </Field>
         )}
+
+        <ImageUploadField
+          label="Imagen del reto (opcional)"
+          value={imageUrl}
+          onChange={setImageUrl}
+        />
 
         <div>
           <div className="mb-2 text-sm font-medium">Duración</div>

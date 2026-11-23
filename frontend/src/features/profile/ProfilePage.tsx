@@ -324,7 +324,6 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
                 value={form.strengthReferenceSex}
                 onChange={(value) => setForm({ ...form, strengthReferenceSex: value })}
                 options={[
-                  { value: '', label: 'No comparar por categoría' },
                   { value: 'M', label: 'Masculina (M)' },
                   { value: 'F', label: 'Femenina (F)' },
                 ]}

@@ -1,5 +1,7 @@
 package com.berserkgym.gamification;
 
+import java.util.Collection;
+
 /**
  * Reglas puras (sin estado) de la gamificación, aisladas para poder testearlas y ajustarlas fácilmente.
  */
@@ -27,6 +29,47 @@ public final class RankRules {
     }
 
     public record RelativeStrengthGrade(int level, String label, Double nextThresholdKg, int progressPct) {}
+
+    public record PercentileRank(String name, String sublevel, int level, double lowerBound, double upperBound,
+                                 int progressPct) {
+        public String title() {
+            return sublevel == null ? name : name + " " + sublevel;
+        }
+    }
+
+    private static final String[] PERCENTILE_NAMES = {
+            "Hierro", "Bronce", "Plata", "Oro", "Rubí", "Esmeralda", "Diamante", "Campeón", "Simétrico"
+    };
+    private static final double[] PERCENTILE_BOUNDS = {0, 40, 65, 80, 90, 95, 98, 99.5, 99.9, 100};
+    private static final String[] SUBLEVELS = {"I", "II", "III"};
+
+    public static double percentileRank(Collection<Double> cohortScores, double score) {
+        if (cohortScores.isEmpty() || score <= 0) return 0;
+        long lowerScores = cohortScores.stream().filter(value -> value < score).count();
+        return lowerScores * 100.0 / cohortScores.size();
+    }
+
+    public static PercentileRank percentileRank(double percentile) {
+        double normalized = Math.max(0, Math.min(100, percentile));
+        for (int i = 0; i < PERCENTILE_NAMES.length; i++) {
+            double rankStart = PERCENTILE_BOUNDS[i];
+            double rankEnd = PERCENTILE_BOUNDS[i + 1];
+            if (normalized < rankEnd || i == PERCENTILE_NAMES.length - 1) {
+                if (i == PERCENTILE_NAMES.length - 1) {
+                    return new PercentileRank(PERCENTILE_NAMES[i], null, i * 3 + 1, rankStart, rankEnd, 100);
+                }
+                double sublevelWidth = (rankEnd - rankStart) / SUBLEVELS.length;
+                int sublevel = Math.min(SUBLEVELS.length - 1,
+                        (int) ((normalized - rankStart) / sublevelWidth));
+                double lower = rankStart + sublevel * sublevelWidth;
+                double upper = lower + sublevelWidth;
+                int progress = (int) Math.round((normalized - lower) * 100 / sublevelWidth);
+                return new PercentileRank(PERCENTILE_NAMES[i], SUBLEVELS[sublevel], i * 3 + sublevel + 1,
+                        lower, upper, Math.max(0, Math.min(100, progress)));
+            }
+        }
+        throw new IllegalStateException("Percentil fuera de rango");
+    }
 
     public static RelativeStrengthGrade relativeStrengthGrade(double estimatedOneRm, double[] percentileThresholdsKg) {
         if (percentileThresholdsKg.length != 4) {

@@ -44,6 +44,21 @@ class RankRulesTest {
     }
 
     @Test
+    void mapsApprovedPercentileBandsAndSublevels() {
+        assertThat(RankRules.percentileRank(10).title()).isEqualTo("Hierro I");
+        assertThat(RankRules.percentileRank(39).title()).isEqualTo("Hierro III");
+        assertThat(RankRules.percentileRank(40).title()).isEqualTo("Bronce I");
+        assertThat(RankRules.percentileRank(99.5).title()).isEqualTo("Campeón I");
+        assertThat(RankRules.percentileRank(99.9).title()).isEqualTo("Simétrico");
+    }
+
+    @Test
+    void calculatesPercentileAsTheShareOfTheCohortWithLowerScores() {
+        assertThat(RankRules.percentileRank(java.util.List.of(0.0, 1.0, 2.0, 3.0), 3.0)).isEqualTo(75.0);
+        assertThat(RankRules.percentileRank(java.util.List.of(0.0, 1.0, 2.0, 3.0), 0.0)).isZero();
+    }
+
+    @Test
     void globalLevelAndTitle() {
         assertThat(RankRules.globalLevel(640)).isEqualTo(1);
         assertThat(RankRules.globalLevel(3_640)).isEqualTo(4);

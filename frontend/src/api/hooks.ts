@@ -9,7 +9,7 @@ const get = <R>(url: string, params?: object) => api.get<R>(url, { params }).the
 export const useHome = () =>
   useQuery({ queryKey: ['home'], queryFn: () => get<T.HomeView>('/me/home'), refetchInterval: 60_000 });
 
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => get<T.Me>('/me') });
+export const useMe = (enabled = true) => useQuery({ queryKey: ['me'], queryFn: () => get<T.Me>('/me'), enabled });
 
 export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: () => get<T.ProfileView>('/me/profile') });
 
@@ -26,6 +26,13 @@ export const useQrPass = () =>
   });
 
 export const useRanks = () => useQuery({ queryKey: ['ranks'], queryFn: () => get<T.RanksView>('/ranks/me') });
+
+export const useFriendRankComparison = (friendId: number | null) =>
+  useQuery({
+    queryKey: ['rank-comparison', friendId],
+    queryFn: () => get<T.RankComparison>(`/ranks/friends/${friendId}`),
+    enabled: friendId !== null,
+  });
 
 export const useStreak = (month?: string) =>
   useQuery({ queryKey: ['streak', month], queryFn: () => get<T.StreakPage>('/streak/me', month ? { month } : undefined), placeholderData: keepPreviousData });
@@ -79,6 +86,13 @@ export const useStrength = (exerciseId: number | undefined, months: number) =>
     placeholderData: keepPreviousData,
   });
 
+export const useWorkoutProgression = (exerciseIds: number[]) =>
+  useQuery({
+    queryKey: ['workout-progression', exerciseIds],
+    queryFn: () => get<T.ProgressionAdvice[]>('/workouts/progression', { exerciseIds: exerciseIds.join(',') }),
+    enabled: exerciseIds.length > 0,
+  });
+
 export const useWorkoutHistory = () => useQuery({ queryKey: ['workouts', 'mine'], queryFn: () => get<T.WorkoutSummary[]>('/workouts/mine', { size: 10 }) });
 
 // Comunidad
@@ -102,7 +116,7 @@ export const useChallenge = (id: number | undefined) =>
 export function useInvalidateAfterWorkout() {
   const qc = useQueryClient();
   return () =>
-    ['home', 'profile', 'ranks', 'streak', 'challenges', 'feed', 'leaderboard', 'workouts', 'strength', 'trained-exercises', 'coach', 'routines', 'notifications'].forEach(
+    ['home', 'profile', 'ranks', 'streak', 'challenges', 'feed', 'leaderboard', 'workouts', 'workout-progression', 'strength', 'trained-exercises', 'coach', 'routines', 'notifications'].forEach(
       (k) => qc.invalidateQueries({ queryKey: [k] }),
     );
 }
@@ -156,6 +170,9 @@ export const useMotivationalMessages = (page: number, q: string, active?: boolea
       }),
     placeholderData: keepPreviousData,
   });
+
+export const useAdminMedals = () =>
+  useQuery({ queryKey: ['admin', 'medals'], queryFn: () => get<T.MedalDefinition[]>('/admin/medals') });
 
 export const useAdminRoutines = (kind: T.RoutineKind) =>
   useQuery({ queryKey: ['admin', 'routines', kind], queryFn: () => get<T.RoutineSummary[]>('/admin/routines', { kind }) });

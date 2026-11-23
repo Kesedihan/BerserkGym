@@ -3,6 +3,7 @@ import { BadgeCheck, Check, Plus, Timer, Users, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChallenges } from '@/api/hooks';
+import { useAuth } from '@/lib/auth-store';
 import { Avatar, cx, EmptyState, PhotoBackdrop, ProgressBar, Segmented, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { fmtNumber, timeLeft } from '@/lib/format';
@@ -10,6 +11,8 @@ import type { ChallengeDto } from '@/types/api';
 import { CreateChallengeSheet } from './CreateChallengeSheet';
 
 export function ChallengesTab() {
+  const { user } = useAuth();
+  const canCreateOfficial = user?.role === 'ADMIN' || user?.role === 'TRAINER';
   const [scope, setScope] = useState<'OFFICIAL' | 'COMMUNITY'>('OFFICIAL');
   const { data, isLoading } = useChallenges(scope);
   const [creating, setCreating] = useState(false);
@@ -50,10 +53,14 @@ export function ChallengesTab() {
           onClick={() => setCreating(true)}
           className="pointer-events-auto flex h-14 items-center gap-2 rounded-full bg-brand px-6 font-semibold shadow-[var(--shadow-glow)] ring-1 ring-gold/70 transition active:scale-95"
         >
-          <Plus className="size-5 text-gold" /> Crear Reto
+          <Plus className="size-5 text-gold" /> {canCreateOfficial ? 'Crear Reto Oficial' : 'Crear Reto'}
         </button>
       </div>
-      <CreateChallengeSheet open={creating} onClose={() => setCreating(false)} onCreated={() => setScope('COMMUNITY')} />
+      <CreateChallengeSheet
+        open={creating}
+        onClose={() => setCreating(false)}
+        onCreated={() => setScope(canCreateOfficial ? 'OFFICIAL' : 'COMMUNITY')}
+      />
     </div>
   );
 }

@@ -60,7 +60,7 @@ public class Challenge {
     @Column(name = "xp_reward", nullable = false)
     private int xpReward;
 
-    @Column(name = "image_url")
+    @Column(name = "image_url", columnDefinition = "TEXT")
     private String imageUrl;
 
     /** Solo retos colectivos: momento en que la barra compartida llegó a la meta. */

@@ -3,6 +3,7 @@ package com.berserkgym.challenge;
 import com.berserkgym.challenge.Challenge.ChallengeVisibility;
 import com.berserkgym.challenge.ChallengeDtos.*;
 import com.berserkgym.common.ApiException;
+import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.exercise.ExerciseRepository;
 import com.berserkgym.gamification.XpService;
 import com.berserkgym.notification.NotificationService;
@@ -110,6 +111,7 @@ public class ChallengeService {
         if (req.endDate().isBefore(req.startDate())) {
             throw ApiException.badRequest("INVALID_DATES", "La fecha de fin debe ser posterior al inicio");
         }
+        ImageDataUrls.validateReference(req.imageUrl());
         if (ChronoUnit.DAYS.between(req.startDate(), req.endDate()) > 365) {
             throw ApiException.badRequest("INVALID_DATES", "Un reto puede durar como máximo un año");
         }
@@ -129,19 +131,19 @@ public class ChallengeService {
         c.setStartDate(req.startDate());
         c.setEndDate(req.endDate());
         c.setVisibility(req.visibility());
-        c.setOfficial(me.isAdmin());
+        c.setOfficial(me.isAdmin() || me.isTrainer());
         c.setCreator(creator);
         c.setImageUrl(req.imageUrl());
         c.setCreatedAt(clock.instant());
         c.setXpReward(me.isAdmin() && req.xpReward() != null ? req.xpReward()
-                : me.isAdmin() ? DEFAULT_OFFICIAL_XP : DEFAULT_COMMUNITY_XP);
+                : c.isOfficial() ? DEFAULT_OFFICIAL_XP : DEFAULT_COMMUNITY_XP);
         if (req.exerciseId() != null) {
             var exercise = exercises.findById(req.exerciseId()).orElseThrow(() -> ApiException.notFound("Ejercicio"));
             c.setExercise(exercise);
         }
         challenges.save(c);
         ChallengeParticipant p = null;
-        if (!me.isAdmin()) {
+        if (!c.isOfficial()) {
             p = participants.save(new ChallengeParticipant(c, creator, clock.instant()));
         }
         return toDto(c, null, p, today);

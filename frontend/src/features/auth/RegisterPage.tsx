@@ -20,7 +20,10 @@ function initials(name: string) {
 /** RF-01 / HU-01: registro en 3 pasos. */
 export default function RegisterPage() {
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState({ fullName: '', nickname: '', phone: '', email: '', password: '', weightKg: 75, heightCm: 175 });
+  const [form, setForm] = useState<{
+    fullName: string; nickname: string; phone: string; email: string; password: string;
+    weightKg: number; heightCm: number; strengthReferenceSex: 'M' | 'F' | null;
+  }>({ fullName: '', nickname: '', phone: '', email: '', password: '', weightKg: 75, heightCm: 175, strengthReferenceSex: null });
   const [show, setShow] = useState(false);
   const [nickFree, setNickFree] = useState<boolean | null>(null);
   const [phoneAvailability, setPhoneAvailability] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
@@ -66,7 +69,7 @@ export default function RegisterPage() {
   const canNext = [
     form.fullName.trim().length >= 2 && form.nickname.trim().length >= 3 && nickFree !== false,
     isValidColombianNationalPhone(form.phone) && phoneAvailability !== 'checking' && phoneAvailability !== 'taken' && PASSWORD_RE.test(form.password),
-    true,
+    form.strengthReferenceSex !== null,
   ][step];
 
   const submit = async (e: FormEvent) => {
@@ -202,6 +205,28 @@ export default function RegisterPage() {
         {step === 2 && (
           <div key="s2" className="mt-8 space-y-4">
             <PageTitle title="Tu punto de partida." subtitle="Cada cuerpo tiene su historia. Empecemos por conocer el tuyo." />
+            <Field label="Sexo de referencia" hint="Se usa para elegir tu figura y comparar tus rangos con personas de una categoría similar.">
+              <div className="grid grid-cols-2 gap-3">
+                {([
+                  { value: 'M', label: 'Masculino', figure: '♂' },
+                  { value: 'F', label: 'Femenino', figure: '♀' },
+                ] as const).map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={form.strengthReferenceSex === option.value}
+                    onClick={() => set('strengthReferenceSex', option.value)}
+                    className={cx(
+                      'card flex min-h-24 flex-col items-center justify-center gap-1 border p-3 transition',
+                      form.strengthReferenceSex === option.value ? 'border-brand bg-brand-soft text-ink' : 'border-line text-muted',
+                    )}
+                  >
+                    <span className="text-2xl" aria-hidden="true">{option.figure}</span>
+                    <span className="text-sm font-semibold">{option.label}</span>
+                  </button>
+                ))}
+              </div>
+            </Field>
             <Stepper label="Peso actual" value={form.weightKg} onChange={(v) => set('weightKg', v)} min={40} max={160} unit="kg" />
             <Stepper label="Altura" value={form.heightCm} onChange={(v) => set('heightCm', v)} min={120} max={220} unit="cm" />
             <p className="flex items-center gap-2 text-xs text-subtle">

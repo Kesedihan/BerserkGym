@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ADMIN_NAV, ATHLETE_NAV, Shell, TRAINER_TOOLS } from './components/layout/Shell';
 import { Spinner } from './components/ui';
+import { ProfileSetupGate } from './components/ProfileSetupGate';
 import { useAuth } from './lib/auth-store';
 import { isNative, registerPush } from './lib/native';
 import { PwaManager } from './components/PwaManager';
@@ -35,6 +36,7 @@ const AdminRoutineEditorPage = lazy(() => import('./features/admin/AdminRoutineE
 const EquipmentPage = lazy(() => import('./features/admin/EquipmentPage'));
 const ExercisesAdminPage = lazy(() => import('./features/admin/ExercisesAdminPage'));
 const AdminSettingsPage = lazy(() => import('./features/admin/AdminSettingsPage'));
+const AdminMedalsPage = lazy(() => import('./features/admin/AdminMedalsPage'));
 
 function homeForRole(role: Role) {
   return role === 'ADMIN' ? '/admin' : role === 'TRAINER' ? '/admin/users' : '/';
@@ -56,12 +58,16 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 function AthleteShell() {
   const isTrainer = useAuth((s) => s.user?.role === 'TRAINER');
-  return <Shell nav={ATHLETE_NAV} tools={isTrainer ? TRAINER_TOOLS : undefined} />;
+  return <ProfileSetupGate><Shell nav={ATHLETE_NAV} tools={isTrainer ? TRAINER_TOOLS : undefined} /></ProfileSetupGate>;
 }
 
 function StaffShell() {
   const role = useAuth((s) => s.user?.role);
-  return <Shell nav={role === 'TRAINER' ? ATHLETE_NAV : ADMIN_NAV} tools={role === 'TRAINER' ? TRAINER_TOOLS : undefined} />;
+  return (
+    <ProfileSetupGate>
+      <Shell nav={role === 'TRAINER' ? ATHLETE_NAV : ADMIN_NAV} tools={role === 'TRAINER' ? TRAINER_TOOLS : undefined} />
+    </ProfileSetupGate>
+  );
 }
 
 function StaffLanding() {
@@ -112,6 +118,7 @@ export function App() {
             <Route path="equipment" element={<RequireRoles roles={['ADMIN']}><EquipmentPage /></RequireRoles>} />
             <Route path="exercises" element={<RequireRoles roles={['ADMIN']}><ExercisesAdminPage /></RequireRoles>} />
             <Route path="settings" element={<RequireRoles roles={['ADMIN']}><AdminSettingsPage /></RequireRoles>} />
+            <Route path="medals" element={<AdminMedalsPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -70,4 +70,13 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     List<User> findByRoleAndEnabledTrue(Role role);
 
     List<User> findByRoleInAndEnabledTrue(List<Role> roles);
+
+    @Query("""
+            select u from User u
+            where u.role in (com.berserkgym.user.Role.USER, com.berserkgym.user.Role.TRAINER)
+              and u.enabled = true and u.strengthReferenceSex = :sex
+              and u.weightKg >= :minWeight and (:maxWeight is null or u.weightKg < :maxWeight)
+            """)
+    List<User> findRankCohort(@Param("sex") StrengthReferenceSex sex, @Param("minWeight") double minWeight,
+                              @Param("maxWeight") Double maxWeight);
 }

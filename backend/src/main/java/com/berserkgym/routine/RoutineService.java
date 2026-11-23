@@ -59,7 +59,7 @@ public class RoutineService {
     public List<RoutineSummary> templates(Long userId, TemplateSource source) {
         List<Routine> admin = source == TemplateSource.COMMUNITY ? List.of()
                 : routines.findByKindAndDraftFalseOrderByCreatedAtDesc(RoutineKind.TEMPLATE);
-        List<Routine> community = source == TemplateSource.ADMIN ? List.of() : routines.findCommunityTemplates(userId);
+        List<Routine> community = source == TemplateSource.ADMIN ? List.of() : routines.findCommunityTemplates();
         return java.util.stream.Stream.concat(admin.stream(), community.stream()).map(RoutineSummary::of).toList();
     }
 

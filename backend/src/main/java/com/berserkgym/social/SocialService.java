@@ -4,6 +4,8 @@ import com.berserkgym.common.ApiException;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
+import com.berserkgym.routine.Routine;
+import com.berserkgym.routine.RoutineRepository;
 import com.berserkgym.social.SocialDtos.*;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
@@ -12,6 +14,7 @@ import com.berserkgym.workout.WorkoutSession;
 import com.berserkgym.workout.WorkoutSessionRepository;
 import java.time.Clock;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -24,6 +27,7 @@ public class SocialService {
     private final FriendshipRepository friendships;
     private final UserRepository users;
     private final WorkoutSessionRepository sessions;
+    private final RoutineRepository routines;
     private final WorkoutLikeRepository likes;
     private final WorkoutCommentRepository comments;
     private final StreakService streaks;
@@ -31,11 +35,12 @@ public class SocialService {
     private final Clock clock;
 
     public SocialService(FriendshipRepository friendships, UserRepository users, WorkoutSessionRepository sessions,
-                         WorkoutLikeRepository likes, WorkoutCommentRepository comments, StreakService streaks,
+                         RoutineRepository routines, WorkoutLikeRepository likes, WorkoutCommentRepository comments, StreakService streaks,
                          NotificationService notifications, Clock clock) {
         this.friendships = friendships;
         this.users = users;
         this.sessions = sessions;
+        this.routines = routines;
         this.likes = likes;
         this.comments = comments;
         this.streaks = streaks;
@@ -141,6 +146,11 @@ public class SocialService {
             return List.of();
         }
         List<Long> ids = list.stream().map(WorkoutSession::getId).toList();
+        List<Long> routineIds = list.stream().map(WorkoutSession::getRoutine).filter(Objects::nonNull)
+                .map(Routine::getId).distinct().toList();
+        Map<Long, Routine> routinesById = routineIds.isEmpty() ? Map.of()
+                : routines.findAllWithExercisesByIdIn(routineIds).stream()
+                        .collect(Collectors.toMap(Routine::getId, Function.identity()));
         Map<Long, Long> likeCounts = toCountMap(likes.countBySessionIds(ids));
         Set<Long> liked = new HashSet<>(likes.likedByUser(me, ids));
         Map<Long, List<WorkoutComment>> commentsBySession = comments.findBySessions(ids).stream()
@@ -150,7 +160,13 @@ public class SocialService {
             List<CommentDto> latest = cs.stream().limit(2).map(CommentDto::of).toList().reversed();
             List<String> photoUrls = s.getPhotos() == null || s.getPhotos().isBlank()
                     ? List.of() : List.of(s.getPhotos().split("\\n"));
-            return new FeedItem(s.getId(), UserSummary.of(s.getUser()), s.getTitle(), s.getNote(), photoUrls, s.getFinishedAt(),
+            Routine routine = s.getRoutine() == null ? null : routinesById.get(s.getRoutine().getId());
+            FeedRoutine routineDto = routine == null ? null : new FeedRoutine(routine.getName(),
+                    routine.getExercises().stream()
+                            .map(item -> new FeedRoutineExercise(item.getExercise().getName(), item.getSets(),
+                                    item.getReps(), item.getWeightKg()))
+                            .toList());
+            return new FeedItem(s.getId(), UserSummary.of(s.getUser()), s.getTitle(), s.getNote(), photoUrls, routineDto, s.getFinishedAt(),
                     s.getDurationMin(), s.getTotalVolumeKg(), s.getExerciseCount(),
                     s.getPrExercise() == null ? null : s.getPrExercise().getName(), s.getPrWeightKg(),
                     likeCounts.getOrDefault(s.getId(), 0L), liked.contains(s.getId()), cs.size(), latest,

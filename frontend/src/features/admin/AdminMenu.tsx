@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Dumbbell, LogOut, ShieldCheck } from 'lucide-react';
+import { Dumbbell, LogOut, ShieldCheck, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ImageUploadField } from '@/components/ImageUpload';
@@ -74,6 +74,34 @@ export function AdminMenu() {
             }}
           >
             Catálogo de ejercicios
+          </Button>
+        )}
+        {(user?.role === 'ADMIN' || user?.role === 'TRAINER') && (
+          <Button
+            variant="secondary"
+            block
+            className="mt-3"
+            icon={<Trophy className="size-4" />}
+            onClick={() => {
+              setOpen(false);
+              navigate('/community?tab=challenges');
+            }}
+          >
+            Retos oficiales
+          </Button>
+        )}
+        {(user?.role === 'ADMIN' || user?.role === 'TRAINER') && (
+          <Button
+            variant="secondary"
+            block
+            className="mt-3"
+            icon={<Trophy className="size-4" />}
+            onClick={() => {
+              setOpen(false);
+              navigate('/admin/medals');
+            }}
+          >
+            Gestionar medallas
           </Button>
         )}
         <Button variant="danger" block className="mt-3" icon={<LogOut className="size-4" />} onClick={logout}>

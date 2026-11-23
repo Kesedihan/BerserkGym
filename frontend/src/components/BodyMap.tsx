@@ -1,16 +1,28 @@
 import type { MuscleGroup, MuscleRank } from '@/types/api';
 
-/**
- * Mapa de calor anatómico estilizado (SVG). Cada grupo muscular se colorea según su tier:
- * Base (gris) · Fuerza (rojo) · Élite (dorado con brillo). Puedes sustituir las formas por
- * un SVG anatómico exportado de Figma manteniendo los mismos data-muscle.
- */
-const TIER_FILL = { BASE: '#3b3b41', STRENGTH: '#c62828', ELITE: '#ffd54f' } as const;
+const RANK_NAMES = ['Hierro', 'Bronce', 'Plata', 'Oro', 'Rubí', 'Esmeralda', 'Diamante', 'Campeón', 'Simétrico'];
+const RANK_COLORS = [
+  ['#5b5148', '#716252', '#88745c'],
+  ['#70482f', '#895635', '#a7653a'],
+  ['#66727a', '#7f8e98', '#9cabb4'],
+  ['#a88728', '#c19c2e', '#e0b83b'],
+  ['#8e3439', '#ad3e45', '#d05058'],
+  ['#267655', '#2e9868', '#3cba7c'],
+  ['#3556a1', '#456cc4', '#6087e0'],
+  ['#7443a2', '#9257c4', '#b472e6'],
+  ['#b2a7d5', '#d2c8f0', '#f0e9ff'],
+];
 
-export function BodyMap({ ranks, side }: { ranks: MuscleRank[]; side: 'front' | 'back' }) {
+export function BodyMap({ ranks, side, sex = 'M' }: { ranks: MuscleRank[]; side: 'front' | 'back'; sex?: 'M' | 'F' }) {
   const byMuscle = Object.fromEntries(ranks.map((r) => [r.muscle, r])) as Record<MuscleGroup, MuscleRank | undefined>;
-  const fill = (m: MuscleGroup) => TIER_FILL[byMuscle[m]?.tier ?? 'BASE'];
-  const glow = (m: MuscleGroup) => (byMuscle[m]?.tier === 'ELITE' ? 'url(#glow)' : undefined);
+  const fill = (m: MuscleGroup) => {
+    const rank = byMuscle[m];
+    if (!rank?.rankName) return '#3b3b41';
+    const rankIndex = RANK_NAMES.indexOf(rank.rankName);
+    const sublevelIndex = ['I', 'II', 'III'].indexOf(rank.rankSublevel ?? 'III');
+    return RANK_COLORS[rankIndex]?.[Math.max(0, sublevelIndex)] ?? '#3b3b41';
+  };
+  const glow = (m: MuscleGroup) => (byMuscle[m]?.rankName === 'Simétrico' ? 'url(#glow)' : undefined);
   const muscle = (m: MuscleGroup) => ({ fill: fill(m), filter: glow(m), 'data-muscle': m, className: 'transition-colors duration-700' });
   const skin = '#2a2a2f';
 
@@ -34,8 +46,16 @@ export function BodyMap({ ranks, side }: { ranks: MuscleRank[]; side: 'front' | 
       {/* Silueta base */}
       <circle cx="100" cy="34" r="19" fill={skin} />
       <rect x="91" y="50" width="18" height="16" rx="6" fill={skin} />
-      <path d="M66 74 Q100 64 134 74 L132 196 Q100 212 68 196 Z" fill={skin} />
-      <path d="M70 196 Q100 214 130 196 L128 222 Q100 232 72 222 Z" fill={skin} />
+      <path
+        d={sex === 'F'
+          ? 'M73 74 Q100 66 127 74 L121 120 Q118 145 108 158 L137 198 Q100 218 63 198 L92 158 Q82 145 79 120 Z'
+          : 'M66 74 Q100 64 134 74 L132 196 Q100 212 68 196 Z'}
+        fill={skin}
+      />
+      <path
+        d={sex === 'F' ? 'M63 193 Q100 208 137 193 L139 223 Q100 241 61 223 Z' : 'M70 196 Q100 214 130 196 L128 222 Q100 232 72 222 Z'}
+        fill={skin}
+      />
       <ellipse cx="45" cy="207" rx="7" ry="9" fill={skin} />
       <ellipse cx="155" cy="207" rx="7" ry="9" fill={skin} />
       <ellipse cx="85" cy="378" rx="11" ry="6" fill={skin} />

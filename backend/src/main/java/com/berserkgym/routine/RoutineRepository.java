@@ -16,11 +16,19 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
 
     @Query("""
             select r from Routine r where r.kind = com.berserkgym.routine.RoutineKind.PERSONAL
-              and r.visibility = com.berserkgym.routine.Visibility.PUBLIC and r.owner.id <> :userId
+              and r.visibility = com.berserkgym.routine.Visibility.PUBLIC
               and r.sourceRoutine is null
             order by r.saveCount desc, r.createdAt desc
             """)
-    List<Routine> findCommunityTemplates(@Param("userId") Long userId);
+    List<Routine> findCommunityTemplates();
+
+    @Query("""
+            select distinct r from Routine r
+            left join fetch r.exercises re
+            left join fetch re.exercise
+            where r.id in :ids
+            """)
+    List<Routine> findAllWithExercisesByIdIn(@Param("ids") Collection<Long> ids);
 
     List<Routine> findByAssignedToIdAndKindAndDraftFalseOrderByCreatedAtDesc(Long userId, RoutineKind kind);
 

@@ -6,8 +6,11 @@ import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
 import com.berserkgym.user.StrengthReferenceSex;
 import com.berserkgym.user.User;
+import com.berserkgym.user.UserRepository;
 import com.berserkgym.workout.WorkoutSetRepository;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
@@ -24,20 +27,28 @@ public class RankService {
     private final Clock clock;
     private final WorkoutSetRepository workoutSets;
     private final StrengthStandards strengthStandards;
+    private final UserRepository users;
 
     public RankService(MuscleProgressRepository progress, NotificationService notifications, Clock clock,
-                       WorkoutSetRepository workoutSets, StrengthStandards strengthStandards) {
+                       WorkoutSetRepository workoutSets, StrengthStandards strengthStandards, UserRepository users) {
         this.progress = progress;
         this.notifications = notifications;
         this.clock = clock;
         this.workoutSets = workoutSets;
         this.strengthStandards = strengthStandards;
+        this.users = users;
     }
 
     public record RankUp(MuscleGroup muscle, int from, int to) {}
 
     public record MuscleRank(MuscleGroup muscle, int level, String tier, double totalVolumeKg, double bestOneRm,
-                             Double nextLevelAt, Double remainingKg, int progressPct) {}
+                             Double nextLevelAt, Double remainingKg, int progressPct, String rankName,
+                             String rankSublevel, Double percentile, int cohortSize, int rankProgressPct) {}
+
+    public record OverallRank(String name, String sublevel, Double percentile, Double topPercent,
+                              int cohortSize, int progressPct, String status, String weightBand) {}
+
+    public record RankProfile(List<MuscleRank> muscles, OverallRank overall) {}
 
     public record StrengthLiftRank(LiftKey lift, String name, Double estimatedOneRmKg, Double relativeToBodyweight,
                                    Integer level, String levelName, Double nextLevelAtKg, Double remainingKg,
@@ -56,6 +67,10 @@ public class RankService {
             MuscleProgress mp = current.computeIfAbsent(m, k -> new MuscleProgress(user, k));
             mp.setTotalVolumeKg(mp.getTotalVolumeKg() + volumeByMuscle.getOrDefault(m, 0.0));
             mp.setBestOneRm(Math.max(mp.getBestOneRm(), best1RmByMuscle.getOrDefault(m, 0.0)));
+            if (user.getWeightKg() != null && user.getWeightKg() > 0) {
+                double relative = best1RmByMuscle.getOrDefault(m, 0.0) / user.getWeightKg();
+                mp.setBestRelativeStrength(Math.max(mp.getBestRelativeStrength(), relative));
+            }
             int before = mp.getLevel();
             int after = RankRules.muscleLevel(mp.getTotalVolumeKg());
             mp.setLevel(after);
@@ -75,18 +90,110 @@ public class RankService {
 
     @Transactional(readOnly = true)
     public List<MuscleRank> ranks(User user) {
-        Map<MuscleGroup, MuscleProgress> byMuscle = progress.findByUserId(user.getId()).stream()
+        return rankProfile(user).muscles();
+    }
+
+    @Transactional(readOnly = true)
+    public RankProfile rankProfile(User user) {
+        Map<MuscleGroup, MuscleProgress> ownProgress = progress.findByUserId(user.getId()).stream()
                 .collect(Collectors.toMap(MuscleProgress::getMuscleGroup, Function.identity()));
-        return Arrays.stream(MuscleGroup.values()).filter(m -> m != MuscleGroup.CARDIO).map(m -> {
-            MuscleProgress mp = byMuscle.get(m);
-            double vol = mp == null ? 0 : mp.getTotalVolumeKg();
-            int level = RankRules.muscleLevel(vol);
-            Double next = RankRules.nextMuscleThreshold(level);
-            double base = RankRules.MUSCLE_THRESHOLDS[level - 1];
-            int pct = next == null ? 100 : (int) Math.round((vol - base) * 100 / (next - base));
-            return new MuscleRank(m, level, RankRules.tier(level), vol, mp == null ? 0 : mp.getBestOneRm(), next,
-                    next == null ? null : Math.max(0, next - vol), pct);
-        }).toList();
+        List<MuscleRank> baseRanks = Arrays.stream(MuscleGroup.values()).filter(m -> m != MuscleGroup.CARDIO)
+                .map(m -> muscleRank(m, ownProgress.get(m), null, 0)).toList();
+
+        if (user.getWeightKg() == null || user.getWeightKg() <= 0 || user.getStrengthReferenceSex() == null) {
+            return new RankProfile(baseRanks, new OverallRank(null, null, null, null, 0, 0,
+                    "MISSING_REFERENCE_PROFILE", null));
+        }
+
+        double minWeight = Math.min(150, Math.floor(user.getWeightKg() / 10) * 10);
+        Double maxWeight = minWeight >= 150 ? null : minWeight + 10;
+        List<User> cohort = users.findRankCohort(user.getStrengthReferenceSex(), minWeight, maxWeight);
+        List<Long> cohortIds = cohort.stream().map(User::getId).toList();
+        if (cohortIds.isEmpty()) {
+            return new RankProfile(baseRanks, new OverallRank(null, null, null, null, 0, 0, "NO_COHORT",
+                    weightBand(minWeight)));
+        }
+
+        Map<Long, Double> bodyweights = cohort.stream().collect(Collectors.toMap(User::getId, User::getWeightKg));
+        Map<Long, EnumMap<MuscleGroup, Double>> peakScores = new HashMap<>();
+        Map<Long, EnumMap<MuscleGroup, Double>> recentScores = new HashMap<>();
+        for (Long id : cohortIds) {
+            peakScores.put(id, new EnumMap<>(MuscleGroup.class));
+            recentScores.put(id, new EnumMap<>(MuscleGroup.class));
+        }
+        for (MuscleProgress mp : progress.findByUserIdsWithUsers(cohortIds)) {
+            Long id = mp.getUser().getId();
+            Double bodyweight = bodyweights.get(id);
+            if (bodyweight != null && bodyweight > 0) {
+                double peak = Math.max(mp.getBestRelativeStrength(), mp.getBestOneRm() / bodyweight);
+                peakScores.get(id).put(mp.getMuscleGroup(), peak);
+            }
+        }
+        Instant recentFrom = clock.instant().minus(Duration.ofDays(90));
+        for (Object[] row : workoutSets.bestMuscleLiftsSince(cohortIds, recentFrom)) {
+            Long id = ((Number) row[0]).longValue();
+            MuscleGroup muscle = row[1] instanceof MuscleGroup group
+                    ? group : MuscleGroup.valueOf(row[1].toString());
+            double relative = ((Number) row[2]).doubleValue() / bodyweights.get(id);
+            recentScores.get(id).put(muscle, relative);
+        }
+
+        Map<Long, EnumMap<MuscleGroup, Double>> scores = new HashMap<>();
+        for (Long id : cohortIds) {
+            EnumMap<MuscleGroup, Double> groupScores = new EnumMap<>(MuscleGroup.class);
+            for (MuscleGroup muscle : MuscleGroup.values()) {
+                if (muscle == MuscleGroup.CARDIO) continue;
+                double peak = peakScores.get(id).getOrDefault(muscle, 0.0);
+                double recent = recentScores.get(id).getOrDefault(muscle, 0.0);
+                groupScores.put(muscle, Math.max(peak * 0.85, peak * 0.4 + recent * 0.6));
+            }
+            scores.put(id, groupScores);
+        }
+
+        EnumMap<MuscleGroup, List<Double>> cohortScores = new EnumMap<>(MuscleGroup.class);
+        for (MuscleGroup muscle : MuscleGroup.values()) {
+            if (muscle != MuscleGroup.CARDIO) {
+                cohortScores.put(muscle, scores.values().stream().map(s -> s.get(muscle)).toList());
+            }
+        }
+        EnumMap<MuscleGroup, Double> percentilesByUser = new EnumMap<>(MuscleGroup.class);
+        for (MuscleGroup muscle : cohortScores.keySet()) {
+            percentilesByUser.put(muscle, RankRules.percentileRank(cohortScores.get(muscle),
+                    scores.get(user.getId()).get(muscle)));
+        }
+
+        List<MuscleRank> rankedMuscles = Arrays.stream(MuscleGroup.values()).filter(m -> m != MuscleGroup.CARDIO)
+                .map(m -> muscleRank(m, ownProgress.get(m), percentilesByUser.get(m), cohort.size())).toList();
+        double legPercentile = (percentilesByUser.get(MuscleGroup.LEGS)
+                + percentilesByUser.get(MuscleGroup.GLUTES)
+                + percentilesByUser.get(MuscleGroup.CALVES)) / 3;
+        double overallPercentile = (percentilesByUser.get(MuscleGroup.CHEST)
+                + percentilesByUser.get(MuscleGroup.BACK)
+                + legPercentile
+                + percentilesByUser.get(MuscleGroup.SHOULDERS)
+                + percentilesByUser.get(MuscleGroup.ARMS)
+                + percentilesByUser.get(MuscleGroup.CORE)) / 6;
+        RankRules.PercentileRank overall = RankRules.percentileRank(overallPercentile);
+        OverallRank global = new OverallRank(overall.name(), overall.sublevel(), overallPercentile,
+                Math.max(0, 100 - overallPercentile), cohort.size(), overall.progressPct(), "AVAILABLE",
+                weightBand(minWeight));
+        return new RankProfile(rankedMuscles, global);
+    }
+
+    private MuscleRank muscleRank(MuscleGroup muscle, MuscleProgress mp, Double percentile, int cohortSize) {
+        double volume = mp == null ? 0 : mp.getTotalVolumeKg();
+        int level = RankRules.muscleLevel(volume);
+        Double next = RankRules.nextMuscleThreshold(level);
+        double base = RankRules.MUSCLE_THRESHOLDS[level - 1];
+        int progressPct = next == null ? 100 : (int) Math.round((volume - base) * 100 / (next - base));
+        RankRules.PercentileRank rank = percentile == null ? null : RankRules.percentileRank(percentile);
+        return new MuscleRank(muscle, level, RankRules.tier(level), volume, mp == null ? 0 : mp.getBestOneRm(), next,
+                next == null ? null : Math.max(0, next - volume), progressPct, rank == null ? null : rank.name(),
+                rank == null ? null : rank.sublevel(), percentile, cohortSize, rank == null ? 0 : rank.progressPct());
+    }
+
+    private String weightBand(double minWeight) {
+        return minWeight >= 150 ? "150+ kg" : (int) minWeight + "–" + ((int) minWeight + 9) + " kg";
     }
 
     @Transactional(readOnly = true)

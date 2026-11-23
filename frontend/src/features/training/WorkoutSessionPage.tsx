@@ -1,7 +1,7 @@
 import { Check, Flame, Plus, Repeat, Sparkles, Trophy, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useCompleteWorkout, useMe, useRoutine } from '@/api/hooks';
+import { useCompleteWorkout, useMe, useRoutine, useWorkoutProgression } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
 import { ImageGalleryUpload } from '@/components/ImageUpload';
 import { Button, cx, ErrorBox, Input, Sheet, Spinner, TextArea } from '@/components/ui';
@@ -59,6 +59,12 @@ export default function WorkoutSessionPage() {
   const [result, setResult] = useState<WorkoutCompleted | null>(null);
   const complete = useCompleteWorkout();
   const navigate = useNavigate();
+  const exerciseIds = useMemo(() => [...new Set(draft?.blocks.map((block) => block.exercise.id) ?? [])], [draft]);
+  const progressionQuery = useWorkoutProgression(exerciseIds);
+  const progressionById = useMemo(
+    () => new Map((progressionQuery.data ?? []).map((advice) => [advice.exerciseId, advice])),
+    [progressionQuery.data],
+  );
 
   // Inicializar desde la rutina (o sesión libre) si no hay borrador
   useEffect(() => {
@@ -145,7 +151,9 @@ export default function WorkoutSessionPage() {
       </div>
 
       <div className="mt-6 space-y-4">
-        {draft.blocks.map((b, bi) => (
+        {draft.blocks.map((b, bi) => {
+          const advice = progressionById.get(b.exercise.id);
+          return (
           <div key={b.key} className="card p-4">
             <div className="flex items-center gap-3">
               <ExerciseThumb exercise={b.exercise} size="sm" />
@@ -214,6 +222,32 @@ export default function WorkoutSessionPage() {
             {isBodyweight(b.exercise) && (
               <p className="mt-2 text-[11px] text-subtle">Se propone tu peso corporal. Ajusta los kg si usas asistencia o carga externa.</p>
             )}
+            {advice && (
+              <div className="mt-3 rounded-xl border border-brand/30 bg-brand-soft/30 p-3">
+                <div className="text-xs font-semibold text-[#ff8a80]">Sobrecarga progresiva</div>
+                <p className="mt-1 text-xs text-muted">
+                  Última vez ({new Date(advice.previousAt).toLocaleDateString('es-CO')}):{' '}
+                  {advice.previousSets.map((set) => `${fmtKg(set.weightKg, 1)} × ${set.reps}`).join(' · ')}
+                </p>
+                <p className="mt-1 text-xs text-subtle">{advice.recommendation}</p>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">
+                    Objetivo: {fmtKg(advice.suggestedWeightKg, 1)} × {advice.suggestedReps}
+                  </span>
+                  <button
+                    className="shrink-0 rounded-lg bg-surface-3 px-3 py-2 text-xs font-semibold"
+                    onClick={() => update((d) => {
+                      d.blocks[bi].sets = d.blocks[bi].sets.map((set) => ({
+                        ...set, weightKg: advice.suggestedWeightKg, reps: advice.suggestedReps,
+                      }));
+                      return d;
+                    })}
+                  >
+                    Usar objetivo
+                  </button>
+                </div>
+              </div>
+            )}
             <button
               onClick={() =>
                 update((d) => {
@@ -227,7 +261,8 @@ export default function WorkoutSessionPage() {
               <Plus className="size-4" /> Añadir serie
             </button>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <Button variant="secondary" block className="mt-4" icon={<Plus className="size-4" />} onClick={() => setPicker(true)}>
@@ -245,6 +280,7 @@ export default function WorkoutSessionPage() {
       </div>
 
       <div className="mt-6 space-y-3">
+        <ErrorBox message={progressionQuery.error ? `No se pudo cargar la sugerencia: ${apiError(progressionQuery.error).message}` : null} />
         <ErrorBox message={complete.error ? apiError(complete.error).message : null} />
         <Button block loading={complete.isPending} disabled={stats.sets === 0} onClick={finish} icon={<Check className="size-4" />}>
           Completar entrenamiento

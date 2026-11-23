@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
-import { useAthleteSearch, useFeed, useFriends } from '@/api/hooks';
-import { Avatar, Button, cx, EmptyState, Input, Spinner } from '@/components/ui';
-import { api } from '@/lib/api';
+import { useAthleteSearch, useFeed, useFriendRankComparison, useFriends } from '@/api/hooks';
+import { Avatar, Button, cx, EmptyState, ErrorBox, Input, Spinner } from '@/components/ui';
+import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
-import { fmtKg, timeAgo } from '@/lib/format';
-import type { AthleteResult, CommentDto, FeedItem } from '@/types/api';
+import { fmtKg, fmtNumber, timeAgo } from '@/lib/format';
+import { MUSCLE_LABEL } from '@/lib/labels';
+import type { AthleteResult, CommentDto, FeedItem, OverallRank, RankComparison } from '@/types/api';
 
 export function FriendsTab() {
   const [q, setQ] = useState('');
@@ -14,6 +15,9 @@ export function FriendsTab() {
   const search = useAthleteSearch(deferred);
   const { data: friends } = useFriends();
   const { data: feed, isLoading } = useFeed();
+  const [compareFriendId, setCompareFriendId] = useState<number | null>(null);
+  const comparison = useFriendRankComparison(compareFriendId);
+  const compareFriend = friends?.friends.find((f) => f.user.id === compareFriendId)?.user;
   const qc = useQueryClient();
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['friends'] });
@@ -69,10 +73,15 @@ export function FriendsTab() {
         <>
           <div className="no-scrollbar mt-5 flex gap-4 overflow-x-auto pb-1">
             {friends?.friends.map((f) => (
-              <div key={f.friendshipId} className="flex w-14 shrink-0 flex-col items-center gap-1.5">
+              <button
+                key={f.friendshipId}
+                onClick={() => setCompareFriendId(f.user.id)}
+                className="flex w-20 shrink-0 flex-col items-center gap-1.5"
+              >
                 <Avatar initials={f.user.initials} url={f.user.avatarUrl} />
                 <span className="w-full truncate text-center text-xs text-muted">{f.user.nickname.split(' ')[0]}</span>
-              </div>
+                <span className="text-[10px] text-brand">Comparar</span>
+              </button>
             ))}
             <button onClick={invite} className="flex w-14 shrink-0 flex-col items-center gap-1.5 ml-auto">
               <span className="grid size-11 place-items-center rounded-xl border border-line bg-surface text-[#ff6f61]">
@@ -81,6 +90,21 @@ export function FriendsTab() {
               <span className="text-xs text-muted">Invitar</span>
             </button>
           </div>
+
+          {compareFriendId !== null && (
+            <section className="card mt-4 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold">Comparar rangos{compareFriend ? ` con ${compareFriend.nickname}` : ''}</h2>
+                  <p className="mt-0.5 text-xs text-subtle">Comparación privada entre amistades aceptadas.</p>
+                </div>
+                <button onClick={() => setCompareFriendId(null)} className="text-xs text-muted">Cerrar</button>
+              </div>
+              {comparison.isLoading ? <Spinner className="py-4" /> : null}
+              {comparison.error && <ErrorBox message={apiError(comparison.error).message} />}
+              {comparison.data && <RankComparisonPanel comparison={comparison.data} friendName={compareFriend?.nickname ?? 'Amigo'} />}
+            </section>
+          )}
 
           {!!friends?.incoming.length && (
             <div className="card mt-4 divide-y divide-line border-brand/30">
@@ -118,6 +142,43 @@ export function FriendsTab() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function RankComparisonPanel({ comparison, friendName }: { comparison: RankComparison; friendName: string }) {
+  const rankLabel = (rank: OverallRank) => rank.name
+    ? `${rank.name}${rank.sublevel ? ` ${rank.sublevel}` : ''}`
+    : 'Sin rango';
+  const friendMuscles = new Map(comparison.friendMuscles.map((rank) => [rank.muscle, rank]));
+
+  return (
+    <div className="mt-3">
+      <div className="grid grid-cols-2 gap-2">
+        {[{ name: 'Tú', rank: comparison.mine }, { name: friendName, rank: comparison.friend }].map(({ name, rank }) => (
+          <div key={name} className="rounded-xl bg-surface-2 p-3">
+            <div className="truncate text-xs text-muted">{name}</div>
+            <div className="display mt-1 text-xl text-gold">{rankLabel(rank)}</div>
+            <div className="mt-0.5 text-[11px] text-subtle">
+              {rank.status === 'AVAILABLE' && rank.topPercent != null
+                ? `Top ${fmtNumber(rank.topPercent, 1)}% · ${rank.cohortSize} en cohorte`
+                : 'Completa sexo y peso para comparar'}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 divide-y divide-line">
+        {comparison.myMuscles.map((mine) => {
+          const theirs = friendMuscles.get(mine.muscle);
+          return (
+            <div key={mine.muscle} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-2 text-sm">
+              <span className="text-left">{mine.rankName ? `${mine.rankName} ${mine.rankSublevel ?? ''}` : '—'}</span>
+              <span className="text-center text-xs text-muted">{MUSCLE_LABEL[mine.muscle]}</span>
+              <span className="text-right">{theirs?.rankName ? `${theirs.rankName} ${theirs.rankSublevel ?? ''}` : '—'}</span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -169,6 +230,21 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
       </header>
       <h3 className={cx('display mt-4', expanded ? 'text-[30px]' : 'text-xl')}>{item.title}</h3>
       {item.note && <p className="mt-1 text-sm text-muted">{item.note}</p>}
+      {item.routine && (
+        <details className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Rutina realizada: {item.routine.name} · {item.routine.exercises.length} ejercicios
+          </summary>
+          <ul className="mt-2 space-y-1 border-t border-line pt-2 text-sm text-muted">
+            {item.routine.exercises.map((exercise, index) => (
+              <li key={`${exercise.name}-${index}`} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate">{exercise.name}</span>
+                <span className="shrink-0">{exercise.sets} × {exercise.reps}{exercise.weightKg ? ` · ${fmtKg(exercise.weightKg)}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {!!item.photoUrls?.length && (
         <div className={cx('mt-3 grid gap-2', item.photoUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
           {item.photoUrls.map((url, index) => (

@@ -33,6 +33,9 @@ public class MuscleProgress {
     @Column(name = "best_one_rm", nullable = false)
     private double bestOneRm;
 
+    @Column(name = "best_relative_strength", nullable = false)
+    private double bestRelativeStrength;
+
     @Column(nullable = false)
     private int level = 1;
 

@@ -51,6 +51,8 @@ public class SecurityConfig {
                         .hasAnyRole("ADMIN", "TRAINER")
                         .requestMatchers("/api/admin/access/**")
                         .hasAnyRole("ADMIN", "TRAINER")
+                        .requestMatchers("/api/admin/medals/**")
+                        .hasAnyRole("ADMIN", "TRAINER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e

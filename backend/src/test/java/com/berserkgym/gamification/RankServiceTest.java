@@ -8,6 +8,7 @@ import com.berserkgym.exercise.MuscleGroup;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.user.StrengthReferenceSex;
 import com.berserkgym.user.User;
+import com.berserkgym.user.UserRepository;
 import com.berserkgym.workout.WorkoutSetRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -30,13 +31,14 @@ class RankServiceTest {
     @Mock NotificationService notifications;
     @Mock WorkoutSetRepository workoutSets;
     @Mock StrengthStandards strengthStandards;
+    @Mock UserRepository users;
 
     private RankService ranks;
 
     @BeforeEach
     void setUp() {
         ranks = new RankService(progress, notifications, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC),
-                workoutSets, strengthStandards);
+                workoutSets, strengthStandards, users);
     }
 
     @Test
@@ -101,5 +103,44 @@ class RankServiceTest {
         assertThat(bench.remainingKg()).isEqualTo(10.0);
         assertThat(bench.progressPct()).isEqualTo(50);
         assertThat(bench.sampleSize()).isEqualTo(500);
+    }
+
+    @Test
+    void ranksMusclesAgainstUsersWithSameSexAndWeightAndIncludesTheOverallPercentile() {
+        User user = rankedUser(5L, 80.0);
+        User peer = rankedUser(6L, 85.0);
+        MuscleProgress userChest = muscleProgress(user, MuscleGroup.CHEST, 100.0, 1.25);
+        MuscleProgress peerChest = muscleProgress(peer, MuscleGroup.CHEST, 80.0, 80.0 / 85.0);
+        when(progress.findByUserId(5L)).thenReturn(List.of(userChest));
+        when(users.findRankCohort(StrengthReferenceSex.M, 80.0, 90.0)).thenReturn(List.of(user, peer));
+        when(progress.findByUserIdsWithUsers(List.of(5L, 6L))).thenReturn(List.of(userChest, peerChest));
+        when(workoutSets.bestMuscleLiftsSince(eq(List.of(5L, 6L)), any()))
+                .thenReturn(List.<Object[]>of(new Object[]{5L, MuscleGroup.CHEST, 90.0},
+                        new Object[]{6L, MuscleGroup.CHEST, 60.0}));
+
+        var profile = ranks.rankProfile(user);
+        var chest = profile.muscles().stream().filter(rank -> rank.muscle() == MuscleGroup.CHEST).findFirst().orElseThrow();
+
+        assertThat(chest.percentile()).isEqualTo(50.0);
+        assertThat(chest.rankName()).isEqualTo("Bronce");
+        assertThat(chest.rankSublevel()).isEqualTo("II");
+        assertThat(chest.cohortSize()).isEqualTo(2);
+        assertThat(profile.overall().status()).isEqualTo("AVAILABLE");
+        assertThat(profile.overall().cohortSize()).isEqualTo(2);
+    }
+
+    private User rankedUser(Long id, double weightKg) {
+        User user = new User();
+        user.setId(id);
+        user.setWeightKg(weightKg);
+        user.setStrengthReferenceSex(StrengthReferenceSex.M);
+        return user;
+    }
+
+    private MuscleProgress muscleProgress(User user, MuscleGroup muscle, double bestOneRm, double relativeStrength) {
+        MuscleProgress progress = new MuscleProgress(user, muscle);
+        progress.setBestOneRm(bestOneRm);
+        progress.setBestRelativeStrength(relativeStrength);
+        return progress;
     }
 }

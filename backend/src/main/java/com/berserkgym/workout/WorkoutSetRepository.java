@@ -1,6 +1,7 @@
 package com.berserkgym.workout;
 
 import com.berserkgym.exercise.Exercise;
+import com.berserkgym.exercise.MuscleGroup;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -31,6 +32,43 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             group by e.liftKey
             """)
     List<Object[]> bestEstimatedLiftsByUserId(@Param("userId") Long userId);
+
+    @Query("""
+            select ws.user.id, e.muscleGroup, max(s.weightKg * (1.0 + s.reps / 30.0))
+            from WorkoutSet s join s.session ws join s.exercise e
+            where ws.user.id in :userIds and ws.finishedAt >= :from and e.rankable = true
+              and e.muscleGroup <> com.berserkgym.exercise.MuscleGroup.CARDIO
+              and s.reps between 1 and 10 and s.weightKg > 0
+            group by ws.user.id, e.muscleGroup
+            """)
+    List<Object[]> bestMuscleLiftsSince(@Param("userIds") List<Long> userIds, @Param("from") Instant from);
+
+    interface PreviousExerciseSet {
+        Long getExerciseId();
+        String getExerciseName();
+        Instant getFinishedAt();
+        Integer getSetNumber();
+        Integer getReps();
+        Double getWeightKg();
+    }
+
+    @Query("""
+            select e.id as exerciseId, e.name as exerciseName, ws.finishedAt as finishedAt,
+                   s.setNumber as setNumber, s.reps as reps, s.weightKg as weightKg
+            from WorkoutSet s join s.session ws join s.exercise e
+            where ws.user.id = :userId and e.id in :exerciseIds
+              and ws.finishedAt = (
+                  select max(ws2.finishedAt) from WorkoutSet s2 join s2.session ws2
+                  where ws2.user.id = :userId and s2.exercise.id = e.id
+              )
+              and ws.id = (
+                  select max(ws3.id) from WorkoutSet s3 join s3.session ws3
+                  where ws3.user.id = :userId and s3.exercise.id = e.id and ws3.finishedAt = ws.finishedAt
+              )
+            order by e.id, s.setNumber
+            """)
+    List<PreviousExerciseSet> previousSetsByExercise(@Param("userId") Long userId,
+                                                     @Param("exerciseIds") List<Long> exerciseIds);
 
     /**
      * "El muro de fuerza": mejor marca por levantamiento clave (banca, sentadilla, peso muerto).

@@ -123,6 +123,9 @@ public class MeController {
             u.setAvatarUrl(req.avatarUrl().isBlank() ? null : req.avatarUrl());
         }
         if (req.strengthReference() != null) {
+            if (u.getRole() != Role.ADMIN && req.strengthReference().sex() == null) {
+                throw ApiException.badRequest("SEX_REQUIRED", "Elige masculino o femenino para continuar");
+            }
             Integer birthYear = req.strengthReference().birthYear();
             if (birthYear != null && birthYear > LocalDate.now(clock).getYear()) {
                 throw ApiException.badRequest("INVALID_BIRTH_YEAR", "El año de nacimiento no puede ser futuro");

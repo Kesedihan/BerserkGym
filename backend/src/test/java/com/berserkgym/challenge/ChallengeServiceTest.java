@@ -72,6 +72,32 @@ class ChallengeServiceTest {
     }
 
     @Test
+    void trainerCreatesAnOfficialChallengeVisibleToEveryoneWithoutJoiningIt() {
+        ChallengeRepository challenges = mock(ChallengeRepository.class);
+        ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
+        ChallengeService service = new ChallengeService(
+                challenges, participants, mock(ExerciseRepository.class), users, mock(FriendshipRepository.class),
+                mock(XpService.class), mock(NotificationService.class), clock);
+        LocalDate today = LocalDate.now(clock);
+        User creator = new User();
+        creator.setId(5L);
+        creator.setFullName("Entrenador");
+        creator.setNickname("coach");
+        when(users.findById(5L)).thenReturn(Optional.of(creator));
+        when(challenges.save(any(Challenge.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        CreateChallengeRequest request = new CreateChallengeRequest("Reto del equipo", null, GoalType.VOLUME_KG, 1000.0,
+                today, today.plusDays(7), ChallengeVisibility.PUBLIC, null, null, null);
+
+        ChallengeDto created = service.create(new AuthUser(5L, Role.TRAINER), request);
+
+        assertThat(created.official()).isTrue();
+        assertThat(created.xpReward()).isEqualTo(200);
+        org.mockito.Mockito.verifyNoInteractions(participants);
+    }
+
+    @Test
     void tracksTheBestOneRmWithoutCompletingAgainstAFixedTarget() {
         ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
         ChallengeService service = service(participants);

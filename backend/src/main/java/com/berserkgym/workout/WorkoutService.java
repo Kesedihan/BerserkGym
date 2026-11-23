@@ -189,6 +189,29 @@ public class WorkoutService {
     }
 
     @Transactional(readOnly = true)
+    public List<ProgressionAdvice> progression(Long userId, List<Long> requestedExerciseIds) {
+        List<Long> exerciseIds = requestedExerciseIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (exerciseIds.size() > 100) {
+            throw ApiException.badRequest("TOO_MANY_EXERCISES", "Solo puedes consultar la progresión de hasta 100 ejercicios");
+        }
+        if (exerciseIds.isEmpty()) return List.of();
+
+        Map<Long, List<WorkoutSetRepository.PreviousExerciseSet>> previousByExercise =
+                sets.previousSetsByExercise(userId, exerciseIds).stream()
+                        .collect(Collectors.groupingBy(WorkoutSetRepository.PreviousExerciseSet::getExerciseId));
+        return previousByExercise.entrySet().stream().map(entry -> {
+            List<WorkoutSetRepository.PreviousExerciseSet> rows = entry.getValue();
+            List<SetDto> previousSets = rows.stream()
+                    .map(row -> new SetDto(row.getSetNumber(), row.getReps(), row.getWeightKg())).toList();
+            SetDto lastSet = previousSets.getLast();
+            ProgressionRules.Goal goal = ProgressionRules.next(lastSet);
+            WorkoutSetRepository.PreviousExerciseSet first = rows.getFirst();
+            return new ProgressionAdvice(entry.getKey(), first.getExerciseName(), first.getFinishedAt(),
+                    previousSets, goal.weightKg(), goal.reps(), goal.recommendation());
+        }).toList();
+    }
+
+    @Transactional(readOnly = true)
     public WorkoutDetail detail(Long userId, Long sessionId, boolean isAdmin) {
         WorkoutSession s = sessions.findById(sessionId).orElseThrow(() -> ApiException.notFound("Entrenamiento"));
         if (!isAdmin && !s.getUser().getId().equals(userId)) {

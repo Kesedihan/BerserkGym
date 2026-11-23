@@ -23,7 +23,7 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
 
     long countByUserIdAndFinishedAtGreaterThanEqualAndFinishedAtLessThan(Long userId, Instant from, Instant to);
 
-    @Query("select s from WorkoutSession s join fetch s.user left join fetch s.prExercise where s.user.id in :userIds order by s.finishedAt desc")
+    @Query("select s from WorkoutSession s join fetch s.user left join fetch s.prExercise left join fetch s.routine where s.user.id in :userIds order by s.finishedAt desc")
     List<WorkoutSession> findFeed(@Param("userIds") Collection<Long> userIds, Pageable pageable);
 
     @Query("select coalesce(sum(s.totalVolumeKg), 0) from WorkoutSession s where s.user.id = :userId")

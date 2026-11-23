@@ -1,6 +1,7 @@
 package com.berserkgym.challenge;
 
 import com.berserkgym.challenge.Challenge.ChallengeVisibility;
+import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.user.UserSummary;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -22,7 +23,7 @@ public final class ChallengeDtos {
             @NotNull ChallengeVisibility visibility,
             Long exerciseId,
             @Min(0) @Max(5000) Integer xpReward,
-            @Size(max = 500) String imageUrl) {}
+            @Size(max = ImageDataUrls.MAX_DATA_URL_CHARS) String imageUrl) {}
 
     public record ChallengeDto(Long id, String name, String description, GoalType goalType, String unit,
                                Double targetValue, LocalDate startDate, LocalDate endDate, Instant endsAt,

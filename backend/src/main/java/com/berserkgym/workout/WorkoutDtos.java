@@ -50,4 +50,7 @@ public final class WorkoutDtos {
     public record StrengthSeries(Long exerciseId, String exerciseName, List<StrengthPoint> points, Double first, Double last) {}
 
     public record TrainedExercise(Long id, String name) {}
+
+    public record ProgressionAdvice(Long exerciseId, String exerciseName, Instant previousAt, List<SetDto> previousSets,
+                                    double suggestedWeightKg, int suggestedReps, String recommendation) {}
 }

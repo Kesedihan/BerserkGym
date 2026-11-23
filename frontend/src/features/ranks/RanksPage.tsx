@@ -1,15 +1,15 @@
 import { Calendar, Crown, Dumbbell, Flame, Lock, Mountain, Scale, Shield, Star, Swords, Users, Weight, type LucideIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useRanks } from '@/api/hooks';
+import { useMe, useRanks } from '@/api/hooks';
 import { BodyMap } from '@/components/BodyMap';
 import { LevelCard } from '@/components/gamification';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsButton } from '@/components/NotificationsButton';
-import { cx, ErrorBox, PageTitle, ProgressBar, Segmented, Spinner } from '@/components/ui';
+import { cx, ErrorBox, PageTitle, ProgressBar, Segmented, Sheet, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtKg, fmtNumber, pad2 } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
-import type { MuscleGroup, MuscleRank, StrengthLiftRank } from '@/types/api';
+import type { Medal, MuscleGroup, MuscleRank, OverallRank, StrengthLiftRank } from '@/types/api';
 
 const MEDAL_ICON: Record<string, LucideIcon> = {
   dumbbell: Dumbbell, flame: Flame, shield: Shield, calendar: Calendar, crown: Crown, weight: Weight,
@@ -23,11 +23,47 @@ const SIDE_LABELS: Record<'front' | 'back', { left: MuscleGroup[]; right: Muscle
 
 function LevelTag({ rank, align }: { rank?: MuscleRank; align: 'left' | 'right' }) {
   if (!rank) return null;
-  const tone = rank.tier === 'ELITE' ? 'text-gold border-gold' : rank.tier === 'STRENGTH' ? 'text-[#ff6f61] border-brand' : 'text-muted border-subtle';
+  const tone = rank.rankName === 'Simétrico' || rank.rankName === 'Campeón'
+    ? 'text-gold border-gold' : rank.rankName ? 'text-[#ff8a80] border-brand' : 'text-muted border-subtle';
   return (
     <div className={cx('w-full', align === 'right' && 'text-right')}>
       <div className="text-sm text-muted">{MUSCLE_LABEL[rank.muscle]}</div>
-      <div className={cx('display border-b pb-1 text-[26px]', tone)}>Niv. {pad2(rank.level)}</div>
+      <div className={cx('display border-b pb-1 text-[22px]', tone)}>
+        {rank.rankName ? `${rank.rankName} ${rank.rankSublevel ?? ''}` : 'Sin rango'}
+      </div>
+    </div>
+  );
+}
+
+function PercentileRankCard({ rank }: { rank: OverallRank }) {
+  if (rank.status !== 'AVAILABLE') {
+    return (
+      <div className="card mt-4 p-4">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Rango global por percentil</div>
+        <div className="mt-2 font-semibold">{rank.status === 'MISSING_REFERENCE_PROFILE' ? 'Completa tu perfil para calcular tu rango' : 'Aún no hay cohorte para comparar'}</div>
+        <p className="mt-1 text-xs text-subtle">
+          Se requiere sexo y peso corporal para compararte con personas de la misma categoría.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="card mt-4 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Rango global por percentil</div>
+          <div className="display mt-1 text-3xl text-gold">{rank.name}{rank.sublevel ? ` ${rank.sublevel}` : ''}</div>
+        </div>
+        <div className="text-right">
+          <div className="font-semibold">{rank.topPercent != null ? `Top ${fmtNumber(rank.topPercent, 1)}%` : 'Sin percentil'}</div>
+          <div className="mt-0.5 text-xs text-muted">{fmtNumber(rank.cohortSize)} personas</div>
+        </div>
+      </div>
+      <ProgressBar className="mt-3" value={rank.progressPct} tone="gold" />
+      <p className="mt-2 text-xs text-subtle">
+        Comparación por sexo y peso ({rank.weightBand}). Promedio de seis grupos; piernas integra piernas, glúteos y pantorrillas.
+        La fuerza reciente aporta más peso, con un piso del 85% de tu mejor marca histórica.
+      </p>
     </div>
   );
 }
@@ -35,8 +71,10 @@ function LevelTag({ rank, align }: { rank?: MuscleRank; align: 'left' | 'right' 
 /** RF-09 / HU-07: "Forja tu leyenda" — mapa de calor muscular, nivel global y medallas. */
 export default function RanksPage() {
   const { data, isLoading, error } = useRanks();
+  const { data: me } = useMe();
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [selected, setSelected] = useState<MuscleGroup | null>(null);
+  const [selectedMedal, setSelectedMedal] = useState<Medal | null>(null);
 
   const byMuscle = useMemo(() => Object.fromEntries((data?.muscles ?? []).map((m) => [m.muscle, m])) as Record<MuscleGroup, MuscleRank>, [data]);
   // Destacado: el seleccionado o el músculo más cerca de subir de nivel
@@ -50,19 +88,21 @@ export default function RanksPage() {
   if (error || !data) return <ErrorBox message={apiError(error).message} />;
 
   const labels = SIDE_LABELS[side];
+  const SelectedMedalIcon = selectedMedal ? MEDAL_ICON[selectedMedal.icon] ?? Star : Star;
 
   return (
     <div>
       <AppHeader action={<NotificationsButton />} />
-      <PageTitle title="Forja tu leyenda." subtitle="Volumen muscular y fuerza relativa, medidos por separado." />
+      <PageTitle title="Forja tu leyenda." subtitle="Rangos por percentil, volumen y fuerza relativa." />
       <div className="mt-6">
         <LevelCard level={data.level} />
       </div>
+      <PercentileRankCard rank={data.overallRank} />
       <StrengthRanks lifts={data.strengthLifts} />
 
       <div className="card mt-4 p-4">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tu mapa de volumen muscular</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tu mapa de rangos musculares</span>
           <Segmented
             size="sm"
             className="w-44 rounded-xl"
@@ -83,7 +123,7 @@ export default function RanksPage() {
             ))}
           </div>
           <div className="aspect-[1/2] w-full rounded-2xl bg-[radial-gradient(ellipse_at_center,#232327,#161618)]">
-            <BodyMap ranks={data.muscles} side={side} />
+            <BodyMap ranks={data.muscles} side={side} sex={me?.strengthReferenceSex ?? 'M'} />
           </div>
           <div className="flex h-full flex-col justify-around gap-6 py-4">
             {labels.right.map((m) => (
@@ -94,13 +134,13 @@ export default function RanksPage() {
           </div>
         </div>
         <div className="mt-3 flex justify-between text-[11px] text-muted">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#5a5a60]" /> Base · 01–02</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand" /> Fuerza · 03</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-gold" /> Élite · 04+</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#88745c]" /> Hierro</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#c19c2e]" /> Oro</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#f0e9ff]" /> Simétrico</span>
         </div>
         <p className="mt-2 text-[11px] text-subtle">
-          8 grupos musculares · 10 niveles por grupo. Cada serie suma carga × repeticiones históricas al grupo principal;
-          este mapa refleja trabajo acumulado, no fuerza máxima. Cardio no tiene rango de fuerza.
+          Percentiles calculados por cada grupo; los tres subniveles (I, II, III) ocupan partes iguales de cada rango.
+          Cardio no tiene rango de fuerza.
         </p>
       </div>
 
@@ -130,18 +170,42 @@ export default function RanksPage() {
         {[...data.medals].sort((a, b) => Number(b.earned) - Number(a.earned)).map((m) => {
           const Icon = m.earned ? MEDAL_ICON[m.icon] ?? Star : Lock;
           return (
-            <div key={m.code} className="card flex flex-col items-center p-3 text-center">
+            <button key={m.code} onClick={() => setSelectedMedal(m)} className="card flex flex-col items-center p-3 text-center">
               <div className={cx('grid size-12 place-items-center rounded-2xl', m.earned ? 'bg-gold-soft text-gold ring-1 ring-gold/50' : 'bg-surface-2 text-subtle')}>
                 <Icon className="size-5" />
               </div>
               <div className="mt-2 text-sm font-semibold leading-tight">{m.name}</div>
-              <div className="mt-0.5 text-[11px] leading-tight text-subtle">
-                {m.earned ? m.description : `${fmtNumber(m.progress)} / ${fmtNumber(m.target)}`}
+              <div className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-subtle">
+                {m.description}
               </div>
-            </div>
+              <div className="mt-1 text-[10px] font-semibold text-muted">
+                {fmtNumber(m.progress)} / {fmtNumber(m.target)}
+              </div>
+            </button>
           );
         })}
       </div>
+      <Sheet open={!!selectedMedal} onClose={() => setSelectedMedal(null)}>
+        {selectedMedal && (
+          <div className="py-2">
+            <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-gold-soft text-gold">
+              <SelectedMedalIcon className="size-7" />
+            </div>
+            <h2 className="display mt-3 text-center text-3xl">{selectedMedal.name}</h2>
+            <p className="mt-2 text-center text-sm text-muted">{selectedMedal.description}</p>
+            <div className="card mt-4 p-4">
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted">{selectedMedal.criterion}</span>
+                <span className="font-semibold">{fmtNumber(selectedMedal.progress)} / {fmtNumber(selectedMedal.target)}</span>
+              </div>
+              <ProgressBar className="mt-3" value={selectedMedal.progress / selectedMedal.target * 100} tone={selectedMedal.earned ? 'gold' : 'brand'} />
+              <p className="mt-2 text-xs text-subtle">
+                {selectedMedal.earned ? 'Medalla obtenida.' : 'El progreso se actualiza automáticamente con tu actividad.'}
+              </p>
+            </div>
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }

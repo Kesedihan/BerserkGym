@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth-store';
 /** Cabecera de página: logo + acción a la derecha (campana, QR, ajustes...). */
 export function AppHeader({ action }: { action?: ReactNode }) {
   return (
-    <header className="mb-6 flex items-center justify-between lg:hidden">
+    <header className="mb-6 flex items-center justify-between">
       <Logo />
       {action}
     </header>
