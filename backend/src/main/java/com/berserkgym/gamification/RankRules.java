@@ -26,6 +26,35 @@ public final class RankRules {
         return level;
     }
 
+    public record RelativeStrengthGrade(int level, String label, Double nextThresholdKg, int progressPct) {}
+
+    public static RelativeStrengthGrade relativeStrengthGrade(double estimatedOneRm, double[] percentileThresholdsKg) {
+        if (percentileThresholdsKg.length != 4) {
+            throw new IllegalArgumentException("Se requieren los percentiles 20, 50, 80 y 95");
+        }
+        int level = 1;
+        for (double threshold : percentileThresholdsKg) {
+            if (estimatedOneRm >= threshold) {
+                level++;
+            }
+        }
+        Double next = level == 5 ? null : percentileThresholdsKg[level - 1];
+        double lower = level == 1 ? 0 : percentileThresholdsKg[level - 2];
+        int progress = next == null || next <= lower ? 100
+                : (int) Math.round((estimatedOneRm - lower) * 100 / (next - lower));
+        return new RelativeStrengthGrade(level, strengthLabel(level), next, Math.max(0, Math.min(100, progress)));
+    }
+
+    private static String strengthLabel(int level) {
+        return switch (level) {
+            case 1 -> "Base · bajo P20";
+            case 2 -> "P20–P50";
+            case 3 -> "P50–P80";
+            case 4 -> "P80–P95";
+            default -> "Élite · P95+";
+        };
+    }
+
     /** Volumen necesario para el siguiente nivel, o null si ya está en el máximo. */
     public static Double nextMuscleThreshold(int level) {
         return level >= MUSCLE_THRESHOLDS.length ? null : MUSCLE_THRESHOLDS[level];

@@ -1,5 +1,6 @@
 package com.berserkgym.exercise;
 
+import com.berserkgym.exercise.Exercise.LiftKey;
 import java.util.Locale;
 import java.util.Map;
 
@@ -86,6 +87,11 @@ final class ExerciseCatalogMapper {
             Map.entry("abductors", "abductores"),
             Map.entry("levator scapulae", "elevador de la escápula"));
 
+    private static final Map<String, LiftKey> BENCHMARK_LIFTS = Map.of(
+            "0025", LiftKey.BENCH,
+            "1436", LiftKey.SQUAT,
+            "0032", LiftKey.DEADLIFT);
+
     private ExerciseCatalogMapper() {}
 
     static MuscleGroup muscleGroup(String category) {
@@ -102,6 +108,13 @@ final class ExerciseCatalogMapper {
         };
     }
 
+    static MuscleGroup muscleGroup(String category, String target) {
+        if ("upper legs".equalsIgnoreCase(category) && "glutes".equalsIgnoreCase(target)) {
+            return MuscleGroup.GLUTES;
+        }
+        return muscleGroup(category);
+    }
+
     static String equipment(String source) {
         return EQUIPMENT.getOrDefault(source.toLowerCase(Locale.ROOT), source);
     }
@@ -109,5 +122,9 @@ final class ExerciseCatalogMapper {
     static String muscle(String source) {
         String normalized = source.toLowerCase(Locale.ROOT);
         return MUSCLES.getOrDefault(normalized, source);
+    }
+
+    static LiftKey liftKey(String sourceId) {
+        return BENCHMARK_LIFTS.get(sourceId);
     }
 }

@@ -85,6 +85,8 @@ export interface Me {
   email: string | null;
   weightKg: number | null;
   heightCm: number | null;
+  birthYear: number | null;
+  strengthReferenceSex: 'M' | 'F' | null;
   memberSince: string;
   level: LevelInfo;
   subscription: SubscriptionView;
@@ -308,6 +310,21 @@ export interface MuscleRank {
   progressPct: number;
 }
 
+export interface StrengthLiftRank {
+  lift: 'BENCH' | 'SQUAT' | 'DEADLIFT';
+  name: string;
+  estimatedOneRmKg: number | null;
+  relativeToBodyweight: number | null;
+  level: number | null;
+  levelName: string | null;
+  nextLevelAtKg: number | null;
+  remainingKg: number | null;
+  progressPct: number;
+  sampleSize: number | null;
+  referenceBand: string | null;
+  status: 'NO_LIFT_DATA' | 'MISSING_WEIGHT' | 'MISSING_REFERENCE_PROFILE' | 'NO_COHORT' | 'AVAILABLE';
+}
+
 export interface Medal {
   code: string;
   name: string;
@@ -321,6 +338,7 @@ export interface Medal {
 export interface RanksView {
   level: LevelInfo;
   muscles: MuscleRank[];
+  strengthLifts: StrengthLiftRank[];
   medals: Medal[];
   medalsEarned: number;
 }

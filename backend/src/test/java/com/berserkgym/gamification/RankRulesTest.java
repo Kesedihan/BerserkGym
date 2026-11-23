@@ -32,6 +32,18 @@ class RankRulesTest {
     }
 
     @Test
+    void relativeStrengthLevelsFollowTheCompetitionPercentiles() {
+        double[] thresholds = {80, 100, 120, 140};
+        assertThat(RankRules.relativeStrengthGrade(79, thresholds).level()).isEqualTo(1);
+        assertThat(RankRules.relativeStrengthGrade(80, thresholds).level()).isEqualTo(2);
+        assertThat(RankRules.relativeStrengthGrade(100, thresholds).level()).isEqualTo(3);
+        assertThat(RankRules.relativeStrengthGrade(120, thresholds).level()).isEqualTo(4);
+        assertThat(RankRules.relativeStrengthGrade(140, thresholds).level()).isEqualTo(5);
+        assertThat(RankRules.relativeStrengthGrade(110, thresholds).progressPct()).isEqualTo(50);
+        assertThat(RankRules.relativeStrengthGrade(140, thresholds).nextThresholdKg()).isNull();
+    }
+
+    @Test
     void globalLevelAndTitle() {
         assertThat(RankRules.globalLevel(640)).isEqualTo(1);
         assertThat(RankRules.globalLevel(3_640)).isEqualTo(4);

@@ -33,7 +33,8 @@ public class GamificationController {
         this.clock = clock;
     }
 
-    public record RanksView(LevelInfo level, List<MuscleRank> muscles, List<Medal> medals, long medalsEarned) {}
+    public record RanksView(LevelInfo level, List<MuscleRank> muscles, List<RankService.StrengthLiftRank> strengthLifts,
+                            List<Medal> medals, long medalsEarned) {}
 
     public record StreakPage(StreakView streak, YearMonth month, List<LocalDate> activeDays, LocalDate today) {}
 
@@ -42,9 +43,11 @@ public class GamificationController {
     @Transactional(readOnly = true)
     public RanksView ranks(@AuthenticationPrincipal AuthUser me) {
         var user = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("Usuario"));
-        List<MuscleRank> muscles = ranks.ranks(me.id());
+        List<MuscleRank> muscles = ranks.ranks(user);
+        List<RankService.StrengthLiftRank> strengthLifts = ranks.strengthLifts(user);
         List<Medal> list = medals.medals(me.id(), muscles);
-        return new RanksView(LevelInfo.of(user.getXp()), muscles, list, list.stream().filter(Medal::earned).count());
+        return new RanksView(LevelInfo.of(user.getXp()), muscles, strengthLifts, list,
+                list.stream().filter(Medal::earned).count());
     }
 
     /** RF-10: racha actual, récord, congelador y calendario del mes. */

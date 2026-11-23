@@ -7,6 +7,9 @@ import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.PreparedStatement;
+import java.util.HashMap;
+import java.util.Map;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -32,15 +35,19 @@ class ExerciseCatalogBootstrapTest {
 
             if (sql.startsWith("INSERT")) {
                 assertThat(batch.getBatchSize()).isEqualTo(1324);
+                assertThat(sql).contains("lift_key");
                 verify(statement).setString(1, "0001");
                 verify(statement).setString(3, "CORE");
                 verify(statement).setString(4, "UNKNOWN");
                 verify(statement).setString(5, "Peso corporal");
-                verify(statement).setString(6, "abdominales");
-                verify(statement).setString(eq(9), contains("Túmbate"));
-                verify(statement).setString(eq(10), contains("/exercises/3_4_Sit-Up/0.jpg"));
-                verify(statement).setString(eq(11), contains("/exercises/3_4_Sit-Up/1.jpg"));
-                verify(statement).setBoolean(12, true);
+                verify(statement).setString(6, null);
+                verify(statement).setString(7, "abdominales");
+                verify(statement).setString(eq(10), contains("Túmbate"));
+                verify(statement).setString(eq(11), contains("/exercises/3_4_Sit-Up/0.jpg"));
+                verify(statement).setString(eq(12), contains("/exercises/3_4_Sit-Up/1.jpg"));
+                verify(statement).setBoolean(13, true);
+                assertThat(catalogLiftKeys(batch)).containsEntry("0025", "BENCH")
+                        .containsEntry("1436", "SQUAT").containsEntry("0032", "DEADLIFT");
             } else {
                 assertThat(batch.getBatchSize()).isEqualTo(134);
                 verify(statement).setString(eq(1), contains("/exercises/3_4_Sit-Up/0.jpg"));
@@ -54,6 +61,22 @@ class ExerciseCatalogBootstrapTest {
 
         verify(jdbc, times(2)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
         verify(exercises, times(2)).countBySourceIdIsNotNull();
+    }
+
+    private static Map<String, String> catalogLiftKeys(BatchPreparedStatementSetter batch) throws Exception {
+        Map<String, String> liftKeys = new HashMap<>();
+        for (int i = 0; i < batch.getBatchSize(); i++) {
+            PreparedStatement row = mock(PreparedStatement.class);
+            batch.setValues(row, i);
+            ArgumentCaptor<String> sourceId = ArgumentCaptor.forClass(String.class);
+            ArgumentCaptor<String> liftKey = ArgumentCaptor.forClass(String.class);
+            verify(row).setString(eq(1), sourceId.capture());
+            verify(row).setString(eq(6), liftKey.capture());
+            if (liftKey.getValue() != null) {
+                liftKeys.put(sourceId.getValue(), liftKey.getValue());
+            }
+        }
+        return liftKeys;
     }
 
     @Test

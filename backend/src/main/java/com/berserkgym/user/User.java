@@ -46,6 +46,13 @@ public class User {
     @Column(name = "height_cm")
     private Integer heightCm;
 
+    @Column(name = "birth_year")
+    private Integer birthYear;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "strength_reference_sex", length = 1)
+    private StrengthReferenceSex strengthReferenceSex;
+
     @Column(name = "avatar_url")
     private String avatarUrl;
 

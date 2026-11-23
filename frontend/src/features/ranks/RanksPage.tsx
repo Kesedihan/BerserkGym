@@ -9,7 +9,7 @@ import { cx, ErrorBox, PageTitle, ProgressBar, Segmented, Spinner } from '@/comp
 import { apiError } from '@/lib/api';
 import { fmtKg, fmtNumber, pad2 } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
-import type { MuscleGroup, MuscleRank } from '@/types/api';
+import type { MuscleGroup, MuscleRank, StrengthLiftRank } from '@/types/api';
 
 const MEDAL_ICON: Record<string, LucideIcon> = {
   dumbbell: Dumbbell, flame: Flame, shield: Shield, calendar: Calendar, crown: Crown, weight: Weight,
@@ -54,14 +54,15 @@ export default function RanksPage() {
   return (
     <div>
       <AppHeader action={<NotificationsButton />} />
-      <PageTitle title="Forja tu leyenda." subtitle="Cada kilo cuenta en la historia de tu cuerpo." />
+      <PageTitle title="Forja tu leyenda." subtitle="Volumen muscular y fuerza relativa, medidos por separado." />
       <div className="mt-6">
         <LevelCard level={data.level} />
       </div>
+      <StrengthRanks lifts={data.strengthLifts} />
 
       <div className="card mt-4 p-4">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tu mapa de fuerza</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tu mapa de volumen muscular</span>
           <Segmented
             size="sm"
             className="w-44 rounded-xl"
@@ -97,7 +98,10 @@ export default function RanksPage() {
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand" /> Fuerza · 03</span>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-gold" /> Élite · 04+</span>
         </div>
-        <p className="mt-2 text-[11px] text-subtle">Color según el volumen acumulado de tus entrenamientos, no la recuperación muscular.</p>
+        <p className="mt-2 text-[11px] text-subtle">
+          8 grupos musculares · 10 niveles por grupo. Cada serie suma carga × repeticiones históricas al grupo principal;
+          este mapa refleja trabajo acumulado, no fuerza máxima. Cardio no tiene rango de fuerza.
+        </p>
       </div>
 
       {highlight && (
@@ -111,7 +115,7 @@ export default function RanksPage() {
           <ProgressBar className="mt-3" value={highlight.progressPct} tone={highlight.tier === 'ELITE' ? 'gold' : 'brand'} />
           <div className="mt-2 text-xs text-muted">
             {highlight.bestOneRm > 0 ? `1RM estimado: ${fmtKg(highlight.bestOneRm, 1)} · ` : ''}
-            {highlight.remainingKg != null ? `${fmtKg(highlight.remainingKg)} para el nivel ${pad2(highlight.level + 1)}` : 'Nivel máximo alcanzado'}
+            {highlight.remainingKg != null ? `${fmtKg(highlight.remainingKg)} de volumen para el nivel ${pad2(highlight.level + 1)}` : 'Nivel máximo alcanzado'}
           </div>
         </div>
       )}
@@ -137,6 +141,57 @@ export default function RanksPage() {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+function StrengthRanks({ lifts }: { lifts: StrengthLiftRank[] }) {
+  const statusText: Record<StrengthLiftRank['status'], string> = {
+    NO_LIFT_DATA: 'Registra una serie de 1 a 10 repeticiones en este ejercicio.',
+    MISSING_WEIGHT: 'Actualiza tu peso corporal para calcular la fuerza relativa.',
+    MISSING_REFERENCE_PROFILE: 'Configura tu año de nacimiento y categoría en Perfil > Ajustes para ver el percentil.',
+    NO_COHORT: 'No hay una muestra competitiva suficiente para tu grupo; se muestra solo tu relación fuerza/peso.',
+    AVAILABLE: '',
+  };
+
+  return (
+    <div className="card mt-4 p-4">
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Fuerza relativa · levantamientos patrón</div>
+      <p className="mt-1 text-xs text-subtle">
+        Mejor 1RM estimado con series de hasta 10 repeticiones, dividido por tu peso corporal. El nivel compara contra
+        resultados Raw de <a className="text-brand underline" href="https://www.openpowerlifting.org" target="_blank" rel="noreferrer">OpenPowerlifting</a>;
+        es orientativo y no una norma para la población general.
+      </p>
+      <div className="mt-3 space-y-3">
+        {lifts.map((lift) => (
+          <div key={lift.lift} className="rounded-xl bg-surface-2 p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="font-semibold">{lift.name}</div>
+                <div className="mt-0.5 text-xs text-muted">
+                  {lift.estimatedOneRmKg != null ? `1RM estimado: ${fmtKg(lift.estimatedOneRmKg, 1)}` : 'Sin marca todavía'}
+                  {lift.relativeToBodyweight != null ? ` · ${fmtNumber(lift.relativeToBodyweight, 2)}× tu peso` : ''}
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="font-semibold text-[#ff8a80]">{lift.levelName ?? 'Sin nivel'}</div>
+                {lift.level != null && <div className="text-xs text-muted">Nivel {pad2(lift.level)} / 05</div>}
+              </div>
+            </div>
+            {lift.status === 'AVAILABLE' ? (
+              <>
+                <ProgressBar className="mt-2" value={lift.progressPct} tone={lift.level === 5 ? 'gold' : 'brand'} />
+                <div className="mt-1 text-[11px] text-muted">
+                  {lift.remainingKg != null ? `${fmtKg(lift.remainingKg, 1)} para el siguiente percentil` : 'En el 5 % superior de esta cohorte'}
+                  {lift.sampleSize != null && lift.referenceBand ? ` · ${lift.referenceBand} · ${fmtNumber(lift.sampleSize)} resultados` : ''}
+                </div>
+              </>
+            ) : (
+              <div className="mt-2 text-[11px] text-muted">{statusText[lift.status]}</div>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

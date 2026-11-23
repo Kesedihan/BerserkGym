@@ -1,0 +1,2275 @@
+{
+  "updated": "2026-11-21",
+  "revision": "fb43e52f",
+  "percentiles": [
+    20,
+    50,
+    80,
+    95
+  ],
+  "minimumSampleSize": 100,
+  "rows": [
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 40,
+      "sampleSize": 6061,
+      "thresholdsKg": {
+        "SQUAT": [
+          72.5,
+          90.0,
+          110.0,
+          127.5
+        ],
+        "BENCH": [
+          40.0,
+          52.5,
+          65.0,
+          77.5
+        ],
+        "DEADLIFT": [
+          95.0,
+          115.0,
+          135.0,
+          152.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 50,
+      "sampleSize": 30098,
+      "thresholdsKg": {
+        "SQUAT": [
+          87.5,
+          107.5,
+          127.5,
+          147.5
+        ],
+        "BENCH": [
+          47.5,
+          60.0,
+          72.5,
+          87.5
+        ],
+        "DEADLIFT": [
+          110.0,
+          130.0,
+          150.0,
+          170.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 60,
+      "sampleSize": 41717,
+      "thresholdsKg": {
+        "SQUAT": [
+          100.0,
+          120.0,
+          140.0,
+          162.5
+        ],
+        "BENCH": [
+          55.0,
+          65.0,
+          80.0,
+          95.0
+        ],
+        "DEADLIFT": [
+          120.0,
+          142.5,
+          165.0,
+          187.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 70,
+      "sampleSize": 21753,
+      "thresholdsKg": {
+        "SQUAT": [
+          105.0,
+          127.5,
+          150.0,
+          175.0
+        ],
+        "BENCH": [
+          55.0,
+          70.0,
+          85.0,
+          102.5
+        ],
+        "DEADLIFT": [
+          127.5,
+          150.0,
+          172.5,
+          197.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 80,
+      "sampleSize": 11201,
+      "thresholdsKg": {
+        "SQUAT": [
+          110.0,
+          135.0,
+          160.0,
+          187.5
+        ],
+        "BENCH": [
+          57.5,
+          72.5,
+          87.5,
+          107.5
+        ],
+        "DEADLIFT": [
+          130.0,
+          155.0,
+          180.0,
+          205.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 90,
+      "sampleSize": 3833,
+      "thresholdsKg": {
+        "SQUAT": [
+          110.0,
+          137.5,
+          162.5,
+          185.0
+        ],
+        "BENCH": [
+          57.5,
+          72.5,
+          87.5,
+          105.0
+        ],
+        "DEADLIFT": [
+          130.0,
+          155.0,
+          177.5,
+          200.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 100,
+      "sampleSize": 2584,
+      "thresholdsKg": {
+        "SQUAT": [
+          115.0,
+          142.5,
+          172.5,
+          200.0
+        ],
+        "BENCH": [
+          60.0,
+          75.0,
+          90.7,
+          110.0
+        ],
+        "DEADLIFT": [
+          135.0,
+          157.5,
+          182.5,
+          207.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 110,
+      "sampleSize": 1446,
+      "thresholdsKg": {
+        "SQUAT": [
+          120.0,
+          150.0,
+          182.5,
+          215.0
+        ],
+        "BENCH": [
+          65.0,
+          80.0,
+          95.0,
+          117.5
+        ],
+        "DEADLIFT": [
+          137.5,
+          162.5,
+          190.0,
+          212.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 120,
+      "sampleSize": 814,
+      "thresholdsKg": {
+        "SQUAT": [
+          130.0,
+          165.0,
+          195.0,
+          240.0
+        ],
+        "BENCH": [
+          70.0,
+          87.0,
+          105.0,
+          128.38
+        ],
+        "DEADLIFT": [
+          150.0,
+          170.0,
+          195.0,
+          225.88
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 130,
+      "sampleSize": 479,
+      "thresholdsKg": {
+        "SQUAT": [
+          132.5,
+          170.0,
+          220.0,
+          262.75
+        ],
+        "BENCH": [
+          72.5,
+          95.0,
+          120.0,
+          151.05
+        ],
+        "DEADLIFT": [
+          150.0,
+          177.5,
+          210.0,
+          255.25
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 140,
+      "sampleSize": 210,
+      "thresholdsKg": {
+        "SQUAT": [
+          145.0,
+          185.0,
+          227.5,
+          267.5
+        ],
+        "BENCH": [
+          75.0,
+          100.0,
+          125.0,
+          155.0
+        ],
+        "DEADLIFT": [
+          155.0,
+          187.5,
+          220.1,
+          243.88
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 150,
+      "sampleSize": 149,
+      "thresholdsKg": {
+        "SQUAT": [
+          120.0,
+          172.5,
+          215.0,
+          254.0
+        ],
+        "BENCH": [
+          69.0,
+          95.0,
+          116.6,
+          141.9
+        ],
+        "DEADLIFT": [
+          141.5,
+          170.0,
+          221.3,
+          240.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 40,
+      "sampleSize": 732,
+      "thresholdsKg": {
+        "SQUAT": [
+          70.0,
+          90.0,
+          105.0,
+          120.0
+        ],
+        "BENCH": [
+          40.0,
+          50.0,
+          62.5,
+          75.0
+        ],
+        "DEADLIFT": [
+          97.5,
+          112.5,
+          132.5,
+          147.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 50,
+      "sampleSize": 4211,
+      "thresholdsKg": {
+        "SQUAT": [
+          80.0,
+          97.5,
+          117.5,
+          137.5
+        ],
+        "BENCH": [
+          47.5,
+          57.5,
+          68.5,
+          80.75
+        ],
+        "DEADLIFT": [
+          105.0,
+          125.0,
+          145.0,
+          165.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 60,
+      "sampleSize": 6336,
+      "thresholdsKg": {
+        "SQUAT": [
+          87.5,
+          107.5,
+          130.0,
+          150.0
+        ],
+        "BENCH": [
+          50.0,
+          61.0,
+          75.0,
+          90.0
+        ],
+        "DEADLIFT": [
+          112.5,
+          135.0,
+          155.0,
+          177.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 70,
+      "sampleSize": 4136,
+      "thresholdsKg": {
+        "SQUAT": [
+          92.5,
+          115.0,
+          136.0,
+          159.25
+        ],
+        "BENCH": [
+          52.5,
+          65.0,
+          77.5,
+          92.5
+        ],
+        "DEADLIFT": [
+          117.5,
+          140.0,
+          160.0,
+          185.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 80,
+      "sampleSize": 2985,
+      "thresholdsKg": {
+        "SQUAT": [
+          100.0,
+          120.0,
+          145.0,
+          170.0
+        ],
+        "BENCH": [
+          55.0,
+          67.5,
+          82.5,
+          100.0
+        ],
+        "DEADLIFT": [
+          125.0,
+          145.0,
+          167.5,
+          190.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 90,
+      "sampleSize": 1240,
+      "thresholdsKg": {
+        "SQUAT": [
+          100.0,
+          122.5,
+          150.0,
+          180.0
+        ],
+        "BENCH": [
+          57.5,
+          67.5,
+          82.5,
+          105.0
+        ],
+        "DEADLIFT": [
+          125.0,
+          147.5,
+          170.0,
+          197.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 100,
+      "sampleSize": 855,
+      "thresholdsKg": {
+        "SQUAT": [
+          100.0,
+          127.5,
+          152.5,
+          180.0
+        ],
+        "BENCH": [
+          57.5,
+          72.5,
+          85.0,
+          100.75
+        ],
+        "DEADLIFT": [
+          127.5,
+          150.0,
+          175.0,
+          195.15
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 110,
+      "sampleSize": 560,
+      "thresholdsKg": {
+        "SQUAT": [
+          102.5,
+          127.5,
+          165.0,
+          195.0
+        ],
+        "BENCH": [
+          62.5,
+          75.0,
+          90.0,
+          115.02
+        ],
+        "DEADLIFT": [
+          129.5,
+          150.0,
+          177.6,
+          205.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 120,
+      "sampleSize": 276,
+      "thresholdsKg": {
+        "SQUAT": [
+          105.0,
+          136.25,
+          170.0,
+          190.12
+        ],
+        "BENCH": [
+          62.5,
+          77.5,
+          95.0,
+          107.5
+        ],
+        "DEADLIFT": [
+          130.0,
+          157.5,
+          180.0,
+          202.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 130,
+      "sampleSize": 124,
+      "thresholdsKg": {
+        "SQUAT": [
+          110.0,
+          150.0,
+          175.0,
+          200.0
+        ],
+        "BENCH": [
+          70.0,
+          86.25,
+          100.0,
+          129.25
+        ],
+        "DEADLIFT": [
+          140.0,
+          162.5,
+          190.0,
+          205.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 40,
+      "sampleSize": 419,
+      "thresholdsKg": {
+        "SQUAT": [
+          65.0,
+          80.0,
+          97.5,
+          110.0
+        ],
+        "BENCH": [
+          37.5,
+          50.0,
+          57.5,
+          65.0
+        ],
+        "DEADLIFT": [
+          90.0,
+          107.5,
+          120.0,
+          142.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 50,
+      "sampleSize": 2220,
+      "thresholdsKg": {
+        "SQUAT": [
+          72.5,
+          87.75,
+          105.0,
+          120.0
+        ],
+        "BENCH": [
+          42.5,
+          52.5,
+          62.5,
+          72.5
+        ],
+        "DEADLIFT": [
+          100.0,
+          117.5,
+          135.0,
+          150.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 60,
+      "sampleSize": 2962,
+      "thresholdsKg": {
+        "SQUAT": [
+          77.5,
+          97.5,
+          117.5,
+          135.0
+        ],
+        "BENCH": [
+          47.5,
+          56.6,
+          70.0,
+          80.0
+        ],
+        "DEADLIFT": [
+          105.0,
+          122.5,
+          142.5,
+          165.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 70,
+      "sampleSize": 1928,
+      "thresholdsKg": {
+        "SQUAT": [
+          82.5,
+          100.0,
+          125.0,
+          145.0
+        ],
+        "BENCH": [
+          47.5,
+          60.0,
+          72.5,
+          85.0
+        ],
+        "DEADLIFT": [
+          110.0,
+          130.0,
+          150.0,
+          170.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 80,
+      "sampleSize": 1332,
+      "thresholdsKg": {
+        "SQUAT": [
+          85.0,
+          110.0,
+          132.1,
+          156.95
+        ],
+        "BENCH": [
+          50.0,
+          60.0,
+          75.0,
+          90.0
+        ],
+        "DEADLIFT": [
+          115.0,
+          135.0,
+          160.0,
+          185.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 90,
+      "sampleSize": 535,
+      "thresholdsKg": {
+        "SQUAT": [
+          77.5,
+          107.5,
+          130.0,
+          155.0
+        ],
+        "BENCH": [
+          50.0,
+          62.5,
+          75.0,
+          85.75
+        ],
+        "DEADLIFT": [
+          110.0,
+          132.5,
+          157.5,
+          177.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 100,
+      "sampleSize": 327,
+      "thresholdsKg": {
+        "SQUAT": [
+          95.0,
+          122.5,
+          150.0,
+          171.75
+        ],
+        "BENCH": [
+          57.5,
+          70.0,
+          85.8,
+          105.0
+        ],
+        "DEADLIFT": [
+          125.5,
+          147.5,
+          175.0,
+          190.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 110,
+      "sampleSize": 215,
+      "thresholdsKg": {
+        "SQUAT": [
+          90.0,
+          125.0,
+          148.0,
+          166.1
+        ],
+        "BENCH": [
+          64.5,
+          72.5,
+          82.5,
+          105.75
+        ],
+        "DEADLIFT": [
+          120.0,
+          150.0,
+          170.0,
+          190.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 40,
+      "sampleSize": 261,
+      "thresholdsKg": {
+        "SQUAT": [
+          60.0,
+          73.0,
+          85.0,
+          100.0
+        ],
+        "BENCH": [
+          35.0,
+          45.0,
+          53.5,
+          62.5
+        ],
+        "DEADLIFT": [
+          90.0,
+          105.0,
+          120.0,
+          133.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 50,
+      "sampleSize": 847,
+      "thresholdsKg": {
+        "SQUAT": [
+          62.5,
+          80.0,
+          95.0,
+          107.5
+        ],
+        "BENCH": [
+          40.0,
+          47.5,
+          55.0,
+          62.5
+        ],
+        "DEADLIFT": [
+          90.0,
+          110.0,
+          125.0,
+          140.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 60,
+      "sampleSize": 1235,
+      "thresholdsKg": {
+        "SQUAT": [
+          67.5,
+          83.0,
+          100.0,
+          117.5
+        ],
+        "BENCH": [
+          40.0,
+          47.5,
+          61.1,
+          70.0
+        ],
+        "DEADLIFT": [
+          97.5,
+          115.0,
+          132.5,
+          150.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 70,
+      "sampleSize": 622,
+      "thresholdsKg": {
+        "SQUAT": [
+          70.0,
+          91.75,
+          110.0,
+          130.0
+        ],
+        "BENCH": [
+          42.5,
+          55.0,
+          65.0,
+          75.0
+        ],
+        "DEADLIFT": [
+          100.0,
+          120.0,
+          139.6,
+          160.48
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 80,
+      "sampleSize": 414,
+      "thresholdsKg": {
+        "SQUAT": [
+          70.0,
+          95.0,
+          120.0,
+          131.68
+        ],
+        "BENCH": [
+          43.0,
+          57.5,
+          65.0,
+          85.88
+        ],
+        "DEADLIFT": [
+          105.0,
+          125.0,
+          146.0,
+          160.0
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 90,
+      "sampleSize": 222,
+      "thresholdsKg": {
+        "SQUAT": [
+          80.0,
+          100.0,
+          117.9,
+          134.87
+        ],
+        "BENCH": [
+          47.5,
+          55.0,
+          65.0,
+          80.0
+        ],
+        "DEADLIFT": [
+          110.0,
+          125.0,
+          145.0,
+          166.9
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "70+",
+      "bodyweightFromKg": 50,
+      "sampleSize": 206,
+      "thresholdsKg": {
+        "SQUAT": [
+          47.5,
+          58.75,
+          77.5,
+          85.38
+        ],
+        "BENCH": [
+          32.5,
+          40.0,
+          45.0,
+          54.38
+        ],
+        "DEADLIFT": [
+          75.0,
+          92.5,
+          110.5,
+          122.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "70+",
+      "bodyweightFromKg": 60,
+      "sampleSize": 233,
+      "thresholdsKg": {
+        "SQUAT": [
+          50.0,
+          72.5,
+          95.0,
+          124.5
+        ],
+        "BENCH": [
+          35.0,
+          44.0,
+          60.0,
+          70.2
+        ],
+        "DEADLIFT": [
+          85.0,
+          110.0,
+          130.0,
+          148.5
+        ]
+      }
+    },
+    {
+      "sex": "F",
+      "ageBand": "70+",
+      "bodyweightFromKg": 70,
+      "sampleSize": 118,
+      "thresholdsKg": {
+        "SQUAT": [
+          46.0,
+          67.5,
+          85.0,
+          102.5
+        ],
+        "BENCH": [
+          35.0,
+          45.0,
+          50.0,
+          56.75
+        ],
+        "DEADLIFT": [
+          82.5,
+          105.0,
+          117.5,
+          122.88
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 40,
+      "sampleSize": 102,
+      "thresholdsKg": {
+        "SQUAT": [
+          80.0,
+          105.0,
+          139.5,
+          214.88
+        ],
+        "BENCH": [
+          47.5,
+          70.0,
+          97.0,
+          152.88
+        ],
+        "DEADLIFT": [
+          92.5,
+          125.0,
+          150.0,
+          162.38
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 50,
+      "sampleSize": 7760,
+      "thresholdsKg": {
+        "SQUAT": [
+          120.0,
+          145.0,
+          172.5,
+          197.5
+        ],
+        "BENCH": [
+          79.1,
+          95.0,
+          115.0,
+          132.5
+        ],
+        "DEADLIFT": [
+          150.0,
+          180.0,
+          205.0,
+          232.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 60,
+      "sampleSize": 20880,
+      "thresholdsKg": {
+        "SQUAT": [
+          140.0,
+          165.0,
+          190.0,
+          217.5
+        ],
+        "BENCH": [
+          90.0,
+          107.5,
+          125.0,
+          145.0
+        ],
+        "DEADLIFT": [
+          170.0,
+          200.0,
+          225.0,
+          250.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 70,
+      "sampleSize": 47910,
+      "thresholdsKg": {
+        "SQUAT": [
+          155.0,
+          180.0,
+          207.5,
+          235.0
+        ],
+        "BENCH": [
+          100.0,
+          117.5,
+          137.5,
+          157.5
+        ],
+        "DEADLIFT": [
+          187.5,
+          215.0,
+          240.0,
+          270.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 80,
+      "sampleSize": 64158,
+      "thresholdsKg": {
+        "SQUAT": [
+          170.0,
+          200.0,
+          227.5,
+          255.0
+        ],
+        "BENCH": [
+          110.0,
+          130.0,
+          150.0,
+          170.0
+        ],
+        "DEADLIFT": [
+          200.0,
+          230.0,
+          260.0,
+          287.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 90,
+      "sampleSize": 52252,
+      "thresholdsKg": {
+        "SQUAT": [
+          185.0,
+          215.0,
+          245.0,
+          275.0
+        ],
+        "BENCH": [
+          120.0,
+          140.0,
+          160.0,
+          182.5
+        ],
+        "DEADLIFT": [
+          215.0,
+          242.5,
+          272.5,
+          302.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 100,
+      "sampleSize": 33809,
+      "thresholdsKg": {
+        "SQUAT": [
+          197.42,
+          230.0,
+          262.5,
+          295.0
+        ],
+        "BENCH": [
+          127.5,
+          150.0,
+          172.5,
+          195.0
+        ],
+        "DEADLIFT": [
+          225.0,
+          255.0,
+          285.0,
+          317.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 110,
+      "sampleSize": 17242,
+      "thresholdsKg": {
+        "SQUAT": [
+          207.5,
+          242.5,
+          280.0,
+          315.0
+        ],
+        "BENCH": [
+          135.0,
+          160.0,
+          185.0,
+          210.0
+        ],
+        "DEADLIFT": [
+          230.0,
+          265.0,
+          300.0,
+          330.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 120,
+      "sampleSize": 4561,
+      "thresholdsKg": {
+        "SQUAT": [
+          200.0,
+          237.5,
+          275.0,
+          305.0
+        ],
+        "BENCH": [
+          130.0,
+          157.5,
+          185.0,
+          207.5
+        ],
+        "DEADLIFT": [
+          225.0,
+          260.0,
+          290.0,
+          320.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 130,
+      "sampleSize": 3145,
+      "thresholdsKg": {
+        "SQUAT": [
+          212.5,
+          250.0,
+          290.5,
+          325.0
+        ],
+        "BENCH": [
+          137.5,
+          165.0,
+          192.5,
+          217.5
+        ],
+        "DEADLIFT": [
+          230.0,
+          265.0,
+          300.0,
+          332.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 140,
+      "sampleSize": 2089,
+      "thresholdsKg": {
+        "SQUAT": [
+          225.0,
+          272.5,
+          312.5,
+          345.0
+        ],
+        "BENCH": [
+          147.5,
+          177.5,
+          205.0,
+          227.5
+        ],
+        "DEADLIFT": [
+          237.5,
+          275.0,
+          315.0,
+          345.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "18-39",
+      "bodyweightFromKg": 150,
+      "sampleSize": 2418,
+      "thresholdsKg": {
+        "SQUAT": [
+          236.0,
+          287.5,
+          337.5,
+          395.0
+        ],
+        "BENCH": [
+          150.0,
+          187.5,
+          220.0,
+          245.0
+        ],
+        "DEADLIFT": [
+          240.0,
+          280.0,
+          322.5,
+          352.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 50,
+      "sampleSize": 600,
+      "thresholdsKg": {
+        "SQUAT": [
+          112.5,
+          142.5,
+          170.0,
+          200.0
+        ],
+        "BENCH": [
+          80.0,
+          95.0,
+          113.1,
+          135.02
+        ],
+        "DEADLIFT": [
+          147.0,
+          177.5,
+          202.5,
+          232.62
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 60,
+      "sampleSize": 1491,
+      "thresholdsKg": {
+        "SQUAT": [
+          130.0,
+          155.0,
+          180.0,
+          207.5
+        ],
+        "BENCH": [
+          90.0,
+          105.0,
+          122.5,
+          140.0
+        ],
+        "DEADLIFT": [
+          160.0,
+          190.0,
+          217.5,
+          242.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 70,
+      "sampleSize": 3509,
+      "thresholdsKg": {
+        "SQUAT": [
+          140.0,
+          167.5,
+          193.2,
+          220.0
+        ],
+        "BENCH": [
+          100.0,
+          115.0,
+          132.5,
+          152.5
+        ],
+        "DEADLIFT": [
+          175.0,
+          202.5,
+          227.5,
+          257.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 80,
+      "sampleSize": 5660,
+      "thresholdsKg": {
+        "SQUAT": [
+          155.0,
+          182.5,
+          210.0,
+          237.5
+        ],
+        "BENCH": [
+          107.5,
+          125.0,
+          142.58,
+          161.08
+        ],
+        "DEADLIFT": [
+          185.0,
+          215.0,
+          242.5,
+          270.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 90,
+      "sampleSize": 6129,
+      "thresholdsKg": {
+        "SQUAT": [
+          165.0,
+          195.0,
+          227.5,
+          255.0
+        ],
+        "BENCH": [
+          115.0,
+          135.0,
+          155.0,
+          175.0
+        ],
+        "DEADLIFT": [
+          195.0,
+          225.0,
+          255.0,
+          280.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 100,
+      "sampleSize": 4965,
+      "thresholdsKg": {
+        "SQUAT": [
+          175.0,
+          210.0,
+          240.0,
+          270.0
+        ],
+        "BENCH": [
+          122.5,
+          145.0,
+          165.0,
+          190.0
+        ],
+        "DEADLIFT": [
+          205.0,
+          235.0,
+          270.0,
+          297.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 110,
+      "sampleSize": 3207,
+      "thresholdsKg": {
+        "SQUAT": [
+          190.0,
+          225.0,
+          257.5,
+          290.0
+        ],
+        "BENCH": [
+          130.0,
+          155.0,
+          180.0,
+          202.5
+        ],
+        "DEADLIFT": [
+          215.0,
+          247.5,
+          277.5,
+          305.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 120,
+      "sampleSize": 1102,
+      "thresholdsKg": {
+        "SQUAT": [
+          182.5,
+          222.5,
+          257.5,
+          280.0
+        ],
+        "BENCH": [
+          130.0,
+          155.75,
+          182.5,
+          207.5
+        ],
+        "DEADLIFT": [
+          210.0,
+          250.0,
+          275.0,
+          304.88
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 130,
+      "sampleSize": 733,
+      "thresholdsKg": {
+        "SQUAT": [
+          200.0,
+          235.0,
+          275.0,
+          310.0
+        ],
+        "BENCH": [
+          140.0,
+          170.0,
+          195.0,
+          215.0
+        ],
+        "DEADLIFT": [
+          225.0,
+          255.0,
+          292.5,
+          320.2
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 140,
+      "sampleSize": 486,
+      "thresholdsKg": {
+        "SQUAT": [
+          205.0,
+          242.5,
+          285.5,
+          323.75
+        ],
+        "BENCH": [
+          140.0,
+          170.0,
+          192.5,
+          226.88
+        ],
+        "DEADLIFT": [
+          230.0,
+          260.0,
+          292.5,
+          325.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "40-49",
+      "bodyweightFromKg": 150,
+      "sampleSize": 456,
+      "thresholdsKg": {
+        "SQUAT": [
+          200.0,
+          255.25,
+          302.5,
+          346.25
+        ],
+        "BENCH": [
+          140.0,
+          177.5,
+          205.0,
+          237.5
+        ],
+        "DEADLIFT": [
+          220.0,
+          260.0,
+          300.0,
+          337.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 50,
+      "sampleSize": 411,
+      "thresholdsKg": {
+        "SQUAT": [
+          100.0,
+          125.0,
+          145.0,
+          175.0
+        ],
+        "BENCH": [
+          70.0,
+          87.5,
+          102.5,
+          114.0
+        ],
+        "DEADLIFT": [
+          130.0,
+          155.0,
+          180.0,
+          215.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 60,
+      "sampleSize": 1164,
+      "thresholdsKg": {
+        "SQUAT": [
+          115.0,
+          140.0,
+          165.0,
+          182.5
+        ],
+        "BENCH": [
+          80.0,
+          97.5,
+          112.5,
+          127.5
+        ],
+        "DEADLIFT": [
+          150.0,
+          175.0,
+          200.0,
+          227.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 70,
+      "sampleSize": 2310,
+      "thresholdsKg": {
+        "SQUAT": [
+          130.0,
+          155.0,
+          180.0,
+          200.0
+        ],
+        "BENCH": [
+          90.0,
+          105.0,
+          122.5,
+          138.17
+        ],
+        "DEADLIFT": [
+          160.0,
+          185.0,
+          210.0,
+          235.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 80,
+      "sampleSize": 3466,
+      "thresholdsKg": {
+        "SQUAT": [
+          140.0,
+          170.0,
+          195.0,
+          220.0
+        ],
+        "BENCH": [
+          100.0,
+          115.0,
+          132.5,
+          150.0
+        ],
+        "DEADLIFT": [
+          172.5,
+          200.0,
+          227.5,
+          250.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 90,
+      "sampleSize": 3303,
+      "thresholdsKg": {
+        "SQUAT": [
+          150.0,
+          180.0,
+          208.39,
+          235.0
+        ],
+        "BENCH": [
+          105.0,
+          125.0,
+          145.0,
+          162.5
+        ],
+        "DEADLIFT": [
+          180.0,
+          210.0,
+          240.0,
+          265.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 100,
+      "sampleSize": 2596,
+      "thresholdsKg": {
+        "SQUAT": [
+          162.5,
+          195.0,
+          225.0,
+          250.0
+        ],
+        "BENCH": [
+          115.0,
+          137.5,
+          155.0,
+          175.0
+        ],
+        "DEADLIFT": [
+          195.0,
+          220.0,
+          250.0,
+          276.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 110,
+      "sampleSize": 1571,
+      "thresholdsKg": {
+        "SQUAT": [
+          177.5,
+          205.0,
+          235.0,
+          265.0
+        ],
+        "BENCH": [
+          120.0,
+          145.0,
+          167.5,
+          187.5
+        ],
+        "DEADLIFT": [
+          200.0,
+          230.0,
+          260.0,
+          285.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 120,
+      "sampleSize": 591,
+      "thresholdsKg": {
+        "SQUAT": [
+          175.0,
+          210.0,
+          240.0,
+          270.0
+        ],
+        "BENCH": [
+          125.0,
+          150.0,
+          170.0,
+          190.0
+        ],
+        "DEADLIFT": [
+          200.0,
+          232.5,
+          262.5,
+          285.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 130,
+      "sampleSize": 266,
+      "thresholdsKg": {
+        "SQUAT": [
+          175.0,
+          217.5,
+          250.0,
+          278.75
+        ],
+        "BENCH": [
+          120.0,
+          150.0,
+          175.0,
+          190.0
+        ],
+        "DEADLIFT": [
+          192.5,
+          237.5,
+          265.0,
+          292.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 140,
+      "sampleSize": 180,
+      "thresholdsKg": {
+        "SQUAT": [
+          181.12,
+          227.5,
+          257.5,
+          272.5
+        ],
+        "BENCH": [
+          129.5,
+          157.75,
+          175.0,
+          205.0
+        ],
+        "DEADLIFT": [
+          206.4,
+          248.75,
+          270.5,
+          293.1
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "50-59",
+      "bodyweightFromKg": 150,
+      "sampleSize": 111,
+      "thresholdsKg": {
+        "SQUAT": [
+          175.0,
+          232.5,
+          260.0,
+          318.75
+        ],
+        "BENCH": [
+          125.0,
+          170.0,
+          182.5,
+          217.75
+        ],
+        "DEADLIFT": [
+          190.0,
+          250.0,
+          280.0,
+          305.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 50,
+      "sampleSize": 321,
+      "thresholdsKg": {
+        "SQUAT": [
+          88.0,
+          110.0,
+          132.5,
+          150.0
+        ],
+        "BENCH": [
+          60.0,
+          75.0,
+          90.0,
+          105.0
+        ],
+        "DEADLIFT": [
+          122.5,
+          142.5,
+          165.0,
+          190.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 60,
+      "sampleSize": 725,
+      "thresholdsKg": {
+        "SQUAT": [
+          95.0,
+          120.0,
+          150.0,
+          174.5
+        ],
+        "BENCH": [
+          65.0,
+          82.5,
+          100.0,
+          120.0
+        ],
+        "DEADLIFT": [
+          130.0,
+          160.0,
+          183.0,
+          205.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 70,
+      "sampleSize": 1547,
+      "thresholdsKg": {
+        "SQUAT": [
+          105.0,
+          132.5,
+          160.0,
+          192.5
+        ],
+        "BENCH": [
+          77.5,
+          90.0,
+          107.5,
+          125.0
+        ],
+        "DEADLIFT": [
+          142.44,
+          170.0,
+          192.5,
+          220.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 80,
+      "sampleSize": 1870,
+      "thresholdsKg": {
+        "SQUAT": [
+          120.0,
+          150.0,
+          177.5,
+          200.0
+        ],
+        "BENCH": [
+          85.0,
+          102.5,
+          122.5,
+          140.5
+        ],
+        "DEADLIFT": [
+          154.5,
+          185.0,
+          210.0,
+          235.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 90,
+      "sampleSize": 1562,
+      "thresholdsKg": {
+        "SQUAT": [
+          130.0,
+          162.0,
+          187.5,
+          215.0
+        ],
+        "BENCH": [
+          90.0,
+          110.0,
+          130.0,
+          145.0
+        ],
+        "DEADLIFT": [
+          165.0,
+          195.0,
+          220.0,
+          247.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 100,
+      "sampleSize": 1000,
+      "thresholdsKg": {
+        "SQUAT": [
+          135.0,
+          170.0,
+          200.5,
+          225.0
+        ],
+        "BENCH": [
+          100.0,
+          120.0,
+          142.5,
+          160.0
+        ],
+        "DEADLIFT": [
+          172.5,
+          205.0,
+          230.0,
+          255.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 110,
+      "sampleSize": 442,
+      "thresholdsKg": {
+        "SQUAT": [
+          150.0,
+          177.5,
+          210.0,
+          235.95
+        ],
+        "BENCH": [
+          105.0,
+          130.0,
+          152.5,
+          170.0
+        ],
+        "DEADLIFT": [
+          180.0,
+          205.0,
+          230.0,
+          264.92
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "60-69",
+      "bodyweightFromKg": 120,
+      "sampleSize": 177,
+      "thresholdsKg": {
+        "SQUAT": [
+          140.5,
+          180.0,
+          220.0,
+          242.5
+        ],
+        "BENCH": [
+          105.0,
+          127.5,
+          150.0,
+          162.6
+        ],
+        "DEADLIFT": [
+          180.0,
+          210.0,
+          244.5,
+          270.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "70+",
+      "bodyweightFromKg": 50,
+      "sampleSize": 203,
+      "thresholdsKg": {
+        "SQUAT": [
+          73.5,
+          95.0,
+          115.0,
+          130.0
+        ],
+        "BENCH": [
+          55.0,
+          67.5,
+          80.0,
+          95.0
+        ],
+        "DEADLIFT": [
+          105.0,
+          127.5,
+          145.0,
+          162.25
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "70+",
+      "bodyweightFromKg": 60,
+      "sampleSize": 395,
+      "thresholdsKg": {
+        "SQUAT": [
+          80.0,
+          105.0,
+          125.0,
+          145.3
+        ],
+        "BENCH": [
+          57.5,
+          75.0,
+          85.0,
+          100.0
+        ],
+        "DEADLIFT": [
+          120.0,
+          145.0,
+          165.5,
+          186.5
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "70+",
+      "bodyweightFromKg": 70,
+      "sampleSize": 667,
+      "thresholdsKg": {
+        "SQUAT": [
+          85.5,
+          110.0,
+          135.0,
+          160.35
+        ],
+        "BENCH": [
+          65.0,
+          80.0,
+          92.5,
+          110.0
+        ],
+        "DEADLIFT": [
+          122.5,
+          149.7,
+          177.0,
+          200.0
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "70+",
+      "bodyweightFromKg": 80,
+      "sampleSize": 692,
+      "thresholdsKg": {
+        "SQUAT": [
+          90.0,
+          125.0,
+          152.5,
+          180.0
+        ],
+        "BENCH": [
+          70.0,
+          85.0,
+          100.0,
+          117.5
+        ],
+        "DEADLIFT": [
+          130.0,
+          160.0,
+          187.5,
+          218.63
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "70+",
+      "bodyweightFromKg": 90,
+      "sampleSize": 444,
+      "thresholdsKg": {
+        "SQUAT": [
+          100.0,
+          130.0,
+          160.0,
+          180.0
+        ],
+        "BENCH": [
+          77.5,
+          95.0,
+          110.0,
+          130.0
+        ],
+        "DEADLIFT": [
+          140.0,
+          165.0,
+          190.0,
+          214.63
+        ]
+      }
+    },
+    {
+      "sex": "M",
+      "ageBand": "70+",
+      "bodyweightFromKg": 100,
+      "sampleSize": 191,
+      "thresholdsKg": {
+        "SQUAT": [
+          102.5,
+          130.0,
+          160.0,
+          186.25
+        ],
+        "BENCH": [
+          77.5,
+          100.0,
+          115.0,
+          130.0
+        ],
+        "DEADLIFT": [
+          137.5,
+          170.5,
+          200.0,
+          227.5
+        ]
+      }
+    }
+  ]
+}

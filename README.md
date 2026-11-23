@@ -175,9 +175,18 @@ Los demás ejercicios conservan el ícono de catálogo. La licencia de los datos
 en `backend/src/main/resources/data/EXERCISE-DATA-LICENSE.md`.
 
 El catálogo compartido puede buscarse desde Entrenar y usarse en rutinas personales o asignadas. Cada usuario puede
-guardar ejercicios en su lista. Las series completadas acumulan volumen en el rango del músculo principal; los
-ejercicios de cardio cuentan para la sesión y la racha, pero no para rangos de fuerza. En ejercicios con peso
-corporal se usa el peso del perfil cuando no se especifica una carga.
+guardar ejercicios en su lista. El mapa muscular mantiene 10 niveles para cada uno de los 8 grupos, con umbrales de
+volumen histórico de 0, 5.000, 15.000, 35.000, 60.000, 100.000, 150.000, 220.000, 300.000 y 400.000 kg. Cada serie
+completada suma carga × repeticiones al grupo principal; los 144 ejercicios cuyo objetivo principal son glúteos
+alimentan ese grupo en vez del de piernas. Este mapa mide trabajo acumulado, no fuerza máxima. Cardio no suma a esos
+grupos. En ejercicios de peso corporal se usa el peso del perfil cuando no se especifica una carga.
+
+La fuerza relativa se muestra aparte para press de banca, sentadilla con barra y peso muerto. Usa el mejor 1RM
+estimado por Epley a partir de series de 1–10 repeticiones, dividido por el peso corporal actual. Si la persona
+configura su año de nacimiento y categoría de referencia en Perfil → Ajustes, también se compara con percentiles
+OpenPowerlifting por edad, peso y sexo de competencia. La muestra son resultados IPF Raw, no la población general;
+las etiquetas son orientativas y la estatura no participa. La referencia y su licencia/detalles están en
+`backend/src/main/resources/data/OPENPOWERLIFTING-STRENGTH-REFERENCE.md`.
 
 En **Panel → Ajustes** el administrador puede editar las tarifas por día, semana, quincena (15 días) y mes, y
 crear, activar, desactivar o eliminar los mensajes motivacionales de Inicio. Al actualizar la tarifa mensual,

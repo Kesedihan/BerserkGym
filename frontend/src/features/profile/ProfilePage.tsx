@@ -109,7 +109,7 @@ function WeightCard({ months }: { months: number }) {
     onSuccess: () => {
       setAdding(false);
       setValue('');
-      ['weight', 'profile', 'me'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ['weight', 'profile', 'me', 'ranks'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     },
   });
 
@@ -249,15 +249,33 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
   const { refreshToken, clear, setUser } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [form, setForm] = useState({ fullName: '', nickname: '', email: '', heightCm: '' });
+  const [form, setForm] = useState({
+    fullName: '', nickname: '', email: '', heightCm: '', birthYear: '', strengthReferenceSex: '',
+  });
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '' });
 
   useEffect(() => {
-    if (me) setForm({ fullName: me.user.fullName, nickname: me.user.nickname, email: me.email ?? '', heightCm: String(me.heightCm ?? '') });
+    if (me) setForm({
+      fullName: me.user.fullName,
+      nickname: me.user.nickname,
+      email: me.email ?? '',
+      heightCm: String(me.heightCm ?? ''),
+      birthYear: String(me.birthYear ?? ''),
+      strengthReferenceSex: me.strengthReferenceSex ?? '',
+    });
   }, [me]);
 
   const save = useMutation({
-    mutationFn: () => api.put<Me>('/me', { ...form, heightCm: form.heightCm ? Number(form.heightCm) : null }).then((r) => r.data),
+    mutationFn: () => api.put<Me>('/me', {
+      fullName: form.fullName,
+      nickname: form.nickname,
+      email: form.email,
+      heightCm: form.heightCm ? Number(form.heightCm) : null,
+      strengthReference: {
+        birthYear: form.birthYear ? Number(form.birthYear) : null,
+        sex: form.strengthReferenceSex || null,
+      },
+    }).then((r) => r.data),
     onSuccess: (m) => {
       setUser(m.user);
       qc.invalidateQueries();
@@ -281,6 +299,29 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <Field label="Apodo público"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
         <Field label="Correo (opcional)"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
         <Field label="Altura (cm)"><Input type="number" value={form.heightCm} onChange={(e) => setForm({ ...form, heightCm: e.target.value })} /></Field>
+        <div className="border-t border-line pt-4">
+          <div className="mb-1 font-semibold">Referencia de fuerza (opcional)</div>
+          <p className="mb-3 text-xs text-muted">
+            Se usa solo para comparar tus levantamientos con competidores de edad, peso y categoría similares. No se publica.
+            La estatura no forma parte de este cálculo.
+          </p>
+          <div className="space-y-3">
+            <Field label="Año de nacimiento">
+              <Input type="number" min="1900" max={new Date().getFullYear()} value={form.birthYear} onChange={(e) => setForm({ ...form, birthYear: e.target.value })} placeholder="1995" />
+            </Field>
+            <Field label="Categoría de referencia">
+              <Select
+                value={form.strengthReferenceSex}
+                onChange={(value) => setForm({ ...form, strengthReferenceSex: value })}
+                options={[
+                  { value: '', label: 'No comparar por categoría' },
+                  { value: 'M', label: 'Masculina (M)' },
+                  { value: 'F', label: 'Femenina (F)' },
+                ]}
+              />
+            </Field>
+          </div>
+        </div>
         <ErrorBox message={save.error ? apiError(save.error).message : null} />
         <Button block loading={save.isPending} onClick={() => save.mutate()}>Guardar cambios</Button>
 

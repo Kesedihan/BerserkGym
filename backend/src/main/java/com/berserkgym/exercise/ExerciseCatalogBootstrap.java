@@ -27,9 +27,9 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(ExerciseCatalogBootstrap.class);
     private static final int EXPECTED_COUNT = 1324;
     private static final String INSERT_SQL = """
-            INSERT INTO exercises (source_id, name, muscle_group, mechanic, equipment_type, target, body_part,
+            INSERT INTO exercises (source_id, name, muscle_group, mechanic, equipment_type, lift_key, target, body_part,
                                    secondary_muscles, instructions_es, image_url, image_urls, rankable, active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
             ON CONFLICT (source_id) DO NOTHING
             """;
     private static final String UPDATE_IMAGES_SQL = """
@@ -70,20 +70,22 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             @Override
             public void setValues(PreparedStatement ps, int index) throws SQLException {
                 DatasetExercise item = dataset.get(index);
-                MuscleGroup group = ExerciseCatalogMapper.muscleGroup(item.category());
+                MuscleGroup group = ExerciseCatalogMapper.muscleGroup(item.category(), item.target());
                 List<String> imageUrls = imageUrls(item);
                 ps.setString(1, item.sourceId());
                 ps.setString(2, item.name());
                 ps.setString(3, group.name());
                 ps.setString(4, Mechanic.UNKNOWN.name());
                 ps.setString(5, ExerciseCatalogMapper.equipment(item.equipment()));
-                ps.setString(6, ExerciseCatalogMapper.muscle(item.target()));
-                ps.setString(7, item.category());
-                ps.setString(8, item.secondaryMuscles().stream().map(ExerciseCatalogMapper::muscle).reduce((a, b) -> a + "|" + b).orElse(""));
-                ps.setString(9, String.join("\n", item.instructions()));
-                ps.setString(10, imageUrls.isEmpty() ? null : imageUrls.getFirst());
-                ps.setString(11, imageUrls.isEmpty() ? null : String.join("|", imageUrls));
-                ps.setBoolean(12, group != MuscleGroup.CARDIO);
+                var liftKey = ExerciseCatalogMapper.liftKey(item.sourceId());
+                ps.setString(6, liftKey == null ? null : liftKey.name());
+                ps.setString(7, ExerciseCatalogMapper.muscle(item.target()));
+                ps.setString(8, item.category());
+                ps.setString(9, item.secondaryMuscles().stream().map(ExerciseCatalogMapper::muscle).reduce((a, b) -> a + "|" + b).orElse(""));
+                ps.setString(10, String.join("\n", item.instructions()));
+                ps.setString(11, imageUrls.isEmpty() ? null : imageUrls.getFirst());
+                ps.setString(12, imageUrls.isEmpty() ? null : String.join("|", imageUrls));
+                ps.setBoolean(13, group != MuscleGroup.CARDIO);
             }
 
             @Override

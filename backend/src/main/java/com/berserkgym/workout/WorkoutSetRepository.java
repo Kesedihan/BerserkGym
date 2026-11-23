@@ -23,6 +23,15 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     @Query("select distinct s.exercise from WorkoutSet s where s.session.user.id = :userId")
     List<Exercise> trainedExercises(@Param("userId") Long userId);
 
+    @Query("""
+            select e.liftKey, max(s.weightKg * (1.0 + s.reps / 30.0))
+            from WorkoutSet s join s.session ws join s.exercise e
+            where ws.user.id = :userId and e.liftKey is not null
+              and s.reps between 1 and 10 and s.weightKg > 0
+            group by e.liftKey
+            """)
+    List<Object[]> bestEstimatedLiftsByUserId(@Param("userId") Long userId);
+
     /**
      * "El muro de fuerza": mejor marca por levantamiento clave (banca, sentadilla, peso muerto).
      * Filas: [userId, liftKey, mejor peso].

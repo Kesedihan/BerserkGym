@@ -60,12 +60,16 @@ public class MeController {
     }
 
     public record MeDto(UserSummary user, String phone, String email, Double weightKg, Integer heightCm, Instant memberSince,
+                        Integer birthYear, StrengthReferenceSex strengthReferenceSex,
                         LevelInfo level, SubscriptionView subscription) {}
 
     public record UpdateMeRequest(@Size(max = 120) String fullName,
                                   @Size(min = 3, max = 40) @Pattern(regexp = "^[\\p{L}\\p{N} ._-]+$") String nickname,
                                   @Email @Size(max = 160) String email, @Min(100) @Max(250) Integer heightCm,
-                                  @Size(max = 500) String avatarUrl) {}
+                                  @Size(max = 500) String avatarUrl,
+                                  @Valid StrengthReferenceUpdate strengthReference) {}
+
+    public record StrengthReferenceUpdate(@Min(1900) @Max(2100) Integer birthYear, StrengthReferenceSex sex) {}
 
     public record ChangePasswordRequest(@NotBlank String currentPassword,
                                         @NotBlank @Pattern(regexp = AuthDtos.PASSWORD_REGEX, message = AuthDtos.PASSWORD_MSG) String newPassword) {}
@@ -91,7 +95,7 @@ public class MeController {
     public MeDto me(@AuthenticationPrincipal AuthUser me) {
         User u = find(me.id());
         return new MeDto(UserSummary.of(u), u.getPhone(), u.getEmail(), u.getWeightKg(), u.getHeightCm(), u.getCreatedAt(),
-                LevelInfo.of(u.getXp()), subscriptions.view(u));
+                u.getBirthYear(), u.getStrengthReferenceSex(), LevelInfo.of(u.getXp()), subscriptions.view(u));
     }
 
     @PutMapping
@@ -114,6 +118,14 @@ public class MeController {
         }
         if (req.heightCm() != null) u.setHeightCm(req.heightCm());
         if (req.avatarUrl() != null) u.setAvatarUrl(req.avatarUrl().isBlank() ? null : req.avatarUrl());
+        if (req.strengthReference() != null) {
+            Integer birthYear = req.strengthReference().birthYear();
+            if (birthYear != null && birthYear > LocalDate.now(clock).getYear()) {
+                throw ApiException.badRequest("INVALID_BIRTH_YEAR", "El año de nacimiento no puede ser futuro");
+            }
+            u.setBirthYear(birthYear);
+            u.setStrengthReferenceSex(req.strengthReference().sex());
+        }
         return me(me);
     }
 
