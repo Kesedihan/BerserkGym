@@ -1,6 +1,5 @@
 package com.berserkgym.exercise;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -19,6 +18,7 @@ import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 @Order(2)
@@ -39,9 +39,9 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
 
     private final ExerciseRepository exercises;
     private final JdbcTemplate jdbc;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
-    public ExerciseCatalogBootstrap(ExerciseRepository exercises, JdbcTemplate jdbc, ObjectMapper objectMapper) {
+    public ExerciseCatalogBootstrap(ExerciseRepository exercises, JdbcTemplate jdbc, JsonMapper objectMapper) {
         this.exercises = exercises;
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;

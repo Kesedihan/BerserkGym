@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.berserkgym.exercise.Exercise.LiftKey;
 import com.berserkgym.user.StrengthReferenceSex;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class StrengthStandardsTest {
 
-    private final StrengthStandards standards = new StrengthStandards(new ObjectMapper());
+    private final StrengthStandards standards = new StrengthStandards(JsonMapper.builder().build());
 
     @Test
     void findsTheMatchingAgeSexAndBodyweightCohort() {

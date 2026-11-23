@@ -2,7 +2,6 @@ package com.berserkgym.gamification;
 
 import com.berserkgym.exercise.Exercise.LiftKey;
 import com.berserkgym.user.StrengthReferenceSex;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.EnumMap;
@@ -11,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class StrengthStandards {
@@ -31,7 +31,7 @@ public class StrengthStandards {
 
     private final Map<CohortKey, Map<LiftKey, Benchmark>> benchmarks;
 
-    public StrengthStandards(ObjectMapper objectMapper) {
+    public StrengthStandards(JsonMapper objectMapper) {
         try (var input = new ClassPathResource(REFERENCE_FILE).getInputStream()) {
             Dataset dataset = objectMapper.readValue(input, Dataset.class);
             benchmarks = loadBenchmarks(dataset);
