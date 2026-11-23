@@ -1,6 +1,6 @@
 ALTER TABLE users
     ADD COLUMN birth_year INTEGER,
-    ADD COLUMN strength_reference_sex CHAR(1);
+    ADD COLUMN strength_reference_sex VARCHAR(1);
 
 ALTER TABLE users
     ADD CONSTRAINT ck_users_birth_year CHECK (birth_year IS NULL OR birth_year BETWEEN 1900 AND 2100),
