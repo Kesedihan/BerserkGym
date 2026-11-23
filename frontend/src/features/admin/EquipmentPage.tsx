@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { useEquipment, useImpact } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
+import { ImageUploadField } from '@/components/ImageUpload';
 import { Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Sheet, Spinner, TextArea } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtMoney, fmtTime, pad2 } from '@/lib/format';
@@ -94,7 +95,7 @@ export default function EquipmentPage() {
             <div key={e.id} className="card border-warn/40 p-4">
               <div className="flex items-start gap-4">
                 <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-[radial-gradient(circle_at_30%_20%,#3a2a1a,#1d1d20)] text-warn">
-                  <Wrench className="size-6" />
+                  {e.imageUrl ? <img src={e.imageUrl} alt={e.name} className="size-full rounded-xl object-cover" /> : <Wrench className="size-6" />}
                 </div>
                 <div className="min-w-0">
                   <div className="display text-[28px]">{e.code}</div>
@@ -131,7 +132,7 @@ export default function EquipmentPage() {
           ) : (
             <button key={e.id} onClick={() => setEditing({ eq: e, status: 'MAINTENANCE' })} className="card flex w-full items-center gap-4 p-3 text-left">
               <div className="grid size-14 shrink-0 place-items-center rounded-xl bg-[radial-gradient(circle_at_30%_20%,#3a2224,#1d1d20)] text-muted">
-                <Wrench className="size-5" />
+                {e.imageUrl ? <img src={e.imageUrl} alt={e.name} className="size-full rounded-xl object-cover" /> : <Wrench className="size-5" />}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-semibold">{e.code}</div>
@@ -272,10 +273,16 @@ function StatusSheet({ eq, initialStatus, onClose, onSaved, onEditData }: { eq: 
 }
 
 function EquipmentFormSheet({ eq, onClose, onSaved }: { eq: EquipmentDto | null; onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ code: eq?.code ?? '', name: eq?.name ?? '', category: eq?.category ?? '', zone: eq?.zone ?? '' });
+  const [form, setForm] = useState({
+    code: eq?.code ?? '',
+    name: eq?.name ?? '',
+    category: eq?.category ?? '',
+    zone: eq?.zone ?? '',
+    imageUrl: eq?.imageUrl ?? null,
+  });
   const save = useMutation({
     mutationFn: () => {
-      const body = { ...form, zone: form.zone || null, imageUrl: eq?.imageUrl ?? null };
+      const body = { ...form, zone: form.zone || null };
       return eq ? api.put(`/admin/equipment/${eq.id}`, body) : api.post('/admin/equipment', body);
     },
     onSuccess: () => {
@@ -290,6 +297,7 @@ function EquipmentFormSheet({ eq, onClose, onSaved }: { eq: EquipmentDto | null;
         <Field label="Nombre"><Input value={form.name} maxLength={100} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Press inclinado convergente" /></Field>
         <Field label="Tipo"><Input value={form.category} maxLength={60} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Máquina convergente" /></Field>
         <Field label="Zona"><Input value={form.zone} maxLength={80} onChange={(e) => setForm({ ...form, zone: e.target.value })} placeholder="Zona de fuerza" /></Field>
+        <ImageUploadField value={form.imageUrl} onChange={(imageUrl) => setForm({ ...form, imageUrl })} />
         <ErrorBox message={save.error ? apiError(save.error).message : null} />
         <Button block loading={save.isPending} disabled={!form.code.trim() || !form.name.trim() || !form.category.trim()} onClick={() => save.mutate()}>
           {eq ? 'Guardar cambios' : 'Añadir equipo'}

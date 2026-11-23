@@ -5,6 +5,7 @@ import com.berserkgym.admin.DashboardService.Dashboard;
 import com.berserkgym.admin.DashboardService.Heatmap;
 import com.berserkgym.common.PageResponse;
 import com.berserkgym.security.AuthUser;
+import com.berserkgym.user.Role;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -61,6 +62,13 @@ public class AdminController {
     @PatchMapping("/users/{id}")
     public AdminUserDetail update(@PathVariable Long id, @Valid @RequestBody AdminUserUpdate req) {
         return users.update(id, req);
+    }
+
+    public record UserRoleRequest(@jakarta.validation.constraints.NotNull Role role) {}
+
+    @PatchMapping("/users/{id}/role")
+    public AdminUserService.RoleUpdateResult updateRole(@PathVariable Long id, @Valid @RequestBody UserRoleRequest req) {
+        return users.updateRole(id, req.role());
     }
 
     @PostMapping("/users/{id}/renew")

@@ -127,11 +127,13 @@ function RankingBoard({ type, period }: { type: LeaderboardType; period: 'MONTH'
           <h3 className="display mt-3 text-[28px]">{active.name}</h3>
           <div className="mt-2 flex justify-between text-xs">
             <span className="text-muted">
-              {active.collective ? 'Progreso del grupo' : 'Tu progreso'}: {fmtNumber(active.progressValue)} / {fmtNumber(active.targetValue)} {active.unit}
+              {active.goalType === 'ONE_RM'
+                ? `Mejor 1RM · ${active.exerciseName}: ${active.progressValue > 0 ? `${fmtNumber(active.progressValue)} ${active.unit}` : 'sin marca'}`
+                : `${active.collective ? 'Progreso del grupo' : 'Tu progreso'}: ${fmtNumber(active.progressValue)} / ${fmtNumber(active.targetValue ?? 0)} ${active.unit}`}
             </span>
             <span className="font-bold text-gold">+{active.xpReward} XP</span>
           </div>
-          <ProgressBar className="mt-2" value={active.progressPct} />
+          {active.goalType !== 'ONE_RM' && <ProgressBar className="mt-2" value={active.progressPct} />}
           <div className="mt-3 text-xs text-muted">
             {active.myRank ? `Puesto ${active.myRank} de ${active.participants}` : ''} · Ya estás participando
           </div>

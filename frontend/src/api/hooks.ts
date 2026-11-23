@@ -141,8 +141,8 @@ export const useImpact = () => useQuery({ queryKey: ['admin', 'impact'], queryFn
 
 export const useNotes = () => useQuery({ queryKey: ['admin', 'notes'], queryFn: () => get<T.QuickNoteDto[]>('/admin/notes') });
 
-export const useMembershipPricing = () =>
-  useQuery({ queryKey: ['admin', 'pricing'], queryFn: () => get<T.MembershipPricing>('/admin/pricing') });
+export const useMembershipPricing = (enabled = true) =>
+  useQuery({ queryKey: ['admin', 'pricing'], queryFn: () => get<T.MembershipPricing>('/admin/pricing'), enabled });
 
 export const useMotivationalMessages = (page: number, q: string, active?: boolean) =>
   useQuery({

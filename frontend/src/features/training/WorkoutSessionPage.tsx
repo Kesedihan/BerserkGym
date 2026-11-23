@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCompleteWorkout, useMe, useRoutine } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
+import { ImageGalleryUpload } from '@/components/ImageUpload';
 import { Button, cx, ErrorBox, Input, Sheet, Spinner, TextArea } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtKg, fmtNumber, pad2 } from '@/lib/format';
@@ -53,6 +54,7 @@ export default function WorkoutSessionPage() {
   const [draft, setDraft] = useState<Draft | null>(() => loadDraft(routineId));
   const [picker, setPicker] = useState(false);
   const [note, setNote] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
   const [now, setNow] = useState(Date.now());
   const [result, setResult] = useState<WorkoutCompleted | null>(null);
   const complete = useCompleteWorkout();
@@ -108,7 +110,7 @@ export default function WorkoutSessionPage() {
       b.sets.filter((s) => s.done && (s.reps ?? 0) > 0).map((s, i) => ({ exerciseId: b.exercise.id, setNumber: i + 1, reps: s.reps ?? 0, weightKg: s.weightKg ?? 0 })),
     );
     complete.mutate(
-      { routineId: draft.routineId, title: draft.title, note: note || null, startedAt: draft.startedAt, finishedAt: new Date().toISOString(), sets },
+      { routineId: draft.routineId, title: draft.title, note: note || null, images: photos, startedAt: draft.startedAt, finishedAt: new Date().toISOString(), sets },
       {
         onSuccess: (r) => {
           localStorage.removeItem(DRAFT_KEY);
@@ -238,6 +240,9 @@ export default function WorkoutSessionPage() {
         </div>
       )}
       <TextArea className="mt-4" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="¿Cómo te sentiste? (se verá en el feed de tus amigos)" maxLength={300} />
+      <div className="mt-3">
+        <ImageGalleryUpload value={photos} onChange={setPhotos} />
+      </div>
 
       <div className="mt-6 space-y-3">
         <ErrorBox message={complete.error ? apiError(complete.error).message : null} />

@@ -8,6 +8,7 @@ import { Avatar, Badge, Button, cx, Input, PageTitle, Spinner } from '@/componen
 import { api } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 import { SUB_STATUS_LABEL } from '@/lib/labels';
+import { useAuth } from '@/lib/auth-store';
 import type { AdminUserRow, SubscriptionStatus } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 
@@ -25,6 +26,7 @@ export default function UsersPage() {
   const [rows, setRows] = useState<AdminUserRow[]>([]);
   const { data, isLoading, isFetching } = useAdminUsers(status, deferred, page);
   const { data: counts } = useUserCounts();
+  const isAdmin = useAuth((s) => s.user?.role === 'ADMIN');
   const navigate = useNavigate();
   const remindAll = useMutation({ mutationFn: () => api.post<{ sent: number }>('/admin/users/remind', { status: 'EXPIRING' }).then((r) => r.data) });
 
@@ -65,7 +67,7 @@ export default function UsersPage() {
         </p>
       )}
 
-      {status === 'EXPIRING' && (counts?.expiring ?? 0) > 0 && (
+      {isAdmin && status === 'EXPIRING' && (counts?.expiring ?? 0) > 0 && (
         <Button variant="secondary" size="md" block className="mt-4" loading={remindAll.isPending} icon={<BellRing className="size-4" />} onClick={() => remindAll.mutate()}>
           {remindAll.isSuccess ? `Recordatorio enviado a ${remindAll.data.sent} usuarios` : 'Enviar recordatorio push a todos'}
         </Button>
@@ -87,7 +89,10 @@ export default function UsersPage() {
               <div className="flex items-center gap-3">
                 <Avatar initials={u.user.initials} url={u.user.avatarUrl} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{u.user.fullName}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-semibold">{u.user.fullName}</span>
+                    {u.user.role === 'TRAINER' && <Badge tone="brand">Entrenador</Badge>}
+                  </div>
                   <div className="truncate text-xs text-muted">
                     {u.user.memberCode} · {u.user.nickname}
                   </div>

@@ -173,7 +173,8 @@ con nombre coincidente, se muestran 266 fotos JPG del conjunto de datos
 `f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5`. Se muestran 268 referencias a 266 fotos JPG, cargadas desde GitHub
 cuando se necesitan; no se copian al repositorio ni se incorporan ejercicios o instrucciones adicionales, por lo que las instrucciones siguen en español.
 Los demás ejercicios conservan el ícono de catálogo. La licencia de los datos e información de las fotos se incluye
-en `backend/src/main/resources/data/EXERCISE-DATA-LICENSE.md`.
+en `backend/src/main/resources/data/EXERCISE-DATA-LICENSE.md`. Los nombres revisados, agrupados por zona muscular y con
+el nombre original como referencia, están en [docs/EXERCISE-CATALOG-ES.md](docs/EXERCISE-CATALOG-ES.md).
 
 El catálogo compartido puede buscarse desde Entrenar y usarse en rutinas personales o asignadas. Cada usuario puede
 guardar ejercicios en su lista. El mapa muscular mantiene 10 niveles para cada uno de los 8 grupos, con umbrales de

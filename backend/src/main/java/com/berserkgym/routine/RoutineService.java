@@ -7,6 +7,7 @@ import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
 import com.berserkgym.routine.RoutineDtos.*;
 import com.berserkgym.security.AuthUser;
+import com.berserkgym.user.Role;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.user.UserSummary;
@@ -209,7 +210,7 @@ public class RoutineService {
         if (req.endDate().isBefore(req.startDate())) {
             throw ApiException.badRequest("INVALID_DATES", "La fecha de fin debe ser posterior al inicio");
         }
-        User athlete = users.findById(req.athleteId()).orElseThrow(() -> ApiException.notFound("Atleta"));
+        User athlete = findAthlete(req.athleteId());
         plans.findFirstByAthleteIdAndActiveTrueOrderByStartDateDesc(athlete.getId()).ifPresent(p -> p.setActive(false));
         TrainingPlan p = new TrainingPlan();
         p.setAthlete(athlete);
@@ -247,8 +248,17 @@ public class RoutineService {
         return routines.findById(id).orElseThrow(() -> ApiException.notFound("Rutina"));
     }
 
+    private User findAthlete(Long id) {
+        return users.findById(id)
+                .filter(user -> user.getRole() == Role.USER || user.getRole() == Role.TRAINER)
+                .orElseThrow(() -> ApiException.notFound("Atleta"));
+    }
+
     private boolean canView(AuthUser me, Routine r) {
         if (me.isAdmin() || r.getOwner().getId().equals(me.id())) {
+            return true;
+        }
+        if (me.isTrainer() && (r.getKind() == RoutineKind.TEMPLATE || r.getKind() == RoutineKind.ASSIGNED)) {
             return true;
         }
         return switch (r.getKind()) {
@@ -302,7 +312,7 @@ public class RoutineService {
             if (req.assignedToId() == null) {
                 throw ApiException.badRequest("ATHLETE_REQUIRED", "Indica a qué atleta se asigna la rutina");
             }
-            r.setAssignedTo(users.findById(req.assignedToId()).orElseThrow(() -> ApiException.notFound("Atleta")));
+            r.setAssignedTo(findAthlete(req.assignedToId()));
             r.setPlan(req.planId() == null ? null
                     : plans.findById(req.planId()).orElseThrow(() -> ApiException.notFound("Plan")));
             r.setScheduleDaysList(req.scheduleDays());

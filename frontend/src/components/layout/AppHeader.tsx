@@ -29,7 +29,9 @@ export function AdminHeader({ action, back }: { action?: ReactNode; back?: { lab
         <Badge tone="gold" className="px-2.5 py-1.5 text-[11px]">
           Modo gestión
         </Badge>
-        <span className="truncate text-right text-xs text-muted">{user?.fullName.split(' ')[0]} · Administrador</span>
+        <span className="truncate text-right text-xs text-muted">
+          {user?.fullName.split(' ')[0]} · {user?.role === 'TRAINER' ? 'Entrenador' : 'Administrador'}
+        </span>
       </div>
       {back ? (
         <button onClick={() => (back.to ? navigate(back.to) : navigate(-1))} className="mb-3 flex items-center gap-2 text-sm text-muted hover:text-ink">

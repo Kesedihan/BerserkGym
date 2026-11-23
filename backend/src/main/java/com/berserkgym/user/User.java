@@ -53,7 +53,7 @@ public class User {
     @Column(name = "strength_reference_sex", length = 1)
     private StrengthReferenceSex strengthReferenceSex;
 
-    @Column(name = "avatar_url")
+    @Column(name = "avatar_url", columnDefinition = "TEXT")
     private String avatarUrl;
 
     @Column(nullable = false)

@@ -148,7 +148,9 @@ public class SocialService {
         return list.stream().map(s -> {
             List<WorkoutComment> cs = commentsBySession.getOrDefault(s.getId(), List.of());
             List<CommentDto> latest = cs.stream().limit(2).map(CommentDto::of).toList().reversed();
-            return new FeedItem(s.getId(), UserSummary.of(s.getUser()), s.getTitle(), s.getNote(), s.getFinishedAt(),
+            List<String> photoUrls = s.getPhotos() == null || s.getPhotos().isBlank()
+                    ? List.of() : List.of(s.getPhotos().split("\\n"));
+            return new FeedItem(s.getId(), UserSummary.of(s.getUser()), s.getTitle(), s.getNote(), photoUrls, s.getFinishedAt(),
                     s.getDurationMin(), s.getTotalVolumeKg(), s.getExerciseCount(),
                     s.getPrExercise() == null ? null : s.getPrExercise().getName(), s.getPrWeightKg(),
                     likeCounts.getOrDefault(s.getId(), 0L), liked.contains(s.getId()), cs.size(), latest,

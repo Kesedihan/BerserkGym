@@ -32,16 +32,41 @@ export const ADMIN_NAV: NavItem[] = [
   { to: '/admin/settings', label: 'Ajustes', icon: Settings },
 ];
 
+export const TRAINER_TOOLS: NavItem[] = [
+  { to: '/admin/users', label: 'Socios', icon: Users },
+  { to: '/admin/access', label: 'Accesos', icon: ScanLine },
+  { to: '/admin/routines', label: 'Rutinas', icon: Dumbbell },
+];
+
 /**
  * Estructura común: barra inferior fija de 5 accesos en móvil (como en Figma) y
  * barra lateral en escritorio (RNF-03: web responsiva coherente con la app).
  */
-export function Shell({ nav }: { nav: NavItem[] }) {
+export function Shell({ nav, tools }: { nav: NavItem[]; tools?: NavItem[] }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-7xl">
       <SideNav nav={nav} />
       <main className="safe-top w-full min-w-0 flex-1 px-3 pb-32 pt-5 min-[375px]:px-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
         <div className="mx-auto w-full max-w-2xl lg:max-w-4xl">
+          {tools && (
+            <nav aria-label="Herramientas de entrenador" className="mb-5 flex gap-2 overflow-x-auto">
+              {tools.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    cx(
+                      'flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition',
+                      isActive ? 'border-brand bg-brand-soft text-[#ff6f61]' : 'border-line bg-surface text-muted hover:text-ink',
+                    )
+                  }
+                >
+                  <item.icon className="size-4" />
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          )}
           <Outlet />
         </div>
       </main>
@@ -127,7 +152,9 @@ function SideNav({ nav }: { nav: NavItem[] }) {
         <Avatar initials={user?.initials ?? '?'} url={user?.avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{user?.nickname}</div>
-          <div className="text-xs text-subtle">{user?.role === 'ADMIN' ? 'Administrador' : 'Atleta'}</div>
+          <div className="text-xs text-subtle">
+            {user?.role === 'ADMIN' ? 'Administrador' : user?.role === 'TRAINER' ? 'Entrenador' : 'Atleta'}
+          </div>
         </div>
         <button onClick={logout} className="text-subtle hover:text-ink" aria-label="Cerrar sesión">
           <LogOut className="size-4" />

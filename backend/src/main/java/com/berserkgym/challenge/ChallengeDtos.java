@@ -16,7 +16,7 @@ public final class ChallengeDtos {
             @NotBlank @Size(max = 40) String name,
             @Size(max = 200) String description,
             @NotNull GoalType goalType,
-            @NotNull @DecimalMin(value = "1") @DecimalMax("100000000") Double targetValue,
+            @DecimalMin(value = "1") @DecimalMax("100000000") Double targetValue,
             @NotNull LocalDate startDate,
             @NotNull LocalDate endDate,
             @NotNull ChallengeVisibility visibility,
@@ -25,7 +25,7 @@ public final class ChallengeDtos {
             @Size(max = 500) String imageUrl) {}
 
     public record ChallengeDto(Long id, String name, String description, GoalType goalType, String unit,
-                               double targetValue, LocalDate startDate, LocalDate endDate, Instant endsAt,
+                               Double targetValue, LocalDate startDate, LocalDate endDate, Instant endsAt,
                                ChallengeVisibility visibility, boolean official, UserSummary creator, Long exerciseId,
                                String exerciseName, int xpReward, String imageUrl, boolean collective,
                                long participants, double progressValue, double progressPct, boolean joined,

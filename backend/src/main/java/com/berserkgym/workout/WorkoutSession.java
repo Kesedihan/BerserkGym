@@ -58,6 +58,9 @@ public class WorkoutSession {
     @Column(name = "pr_weight_kg")
     private Double prWeightKg;
 
+    @Column(columnDefinition = "TEXT")
+    private String photos;
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<WorkoutSet> sets = new ArrayList<>();

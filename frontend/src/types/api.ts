@@ -1,6 +1,6 @@
 // Tipos que reflejan los DTO de la API Spring Boot (paquete com.berserkgym.*)
 
-export type Role = 'USER' | 'ADMIN';
+export type Role = 'USER' | 'TRAINER' | 'ADMIN';
 export type SubscriptionStatus = 'ACTIVE' | 'EXPIRING' | 'EXPIRED';
 export type MuscleGroup = 'CHEST' | 'BACK' | 'SHOULDERS' | 'ARMS' | 'CORE' | 'LEGS' | 'GLUTES' | 'CALVES' | 'CARDIO';
 export type Mechanic = 'COMPOUND' | 'ISOLATION' | 'GUIDED' | 'UNKNOWN';
@@ -376,6 +376,7 @@ export interface FeedItem {
   author: UserSummary;
   title: string;
   note: string | null;
+  photoUrls: string[];
   finishedAt: string;
   durationMin: number;
   totalVolumeKg: number;
@@ -395,7 +396,7 @@ export interface ChallengeDto {
   description: string | null;
   goalType: GoalType;
   unit: string;
-  targetValue: number;
+  targetValue: number | null;
   startDate: string;
   endDate: string;
   endsAt: string;

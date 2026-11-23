@@ -49,6 +49,11 @@ class ExerciseCatalogBootstrapTest {
                 verify(statement).setBoolean(13, true);
                 assertThat(catalogLiftKeys(batch)).containsEntry("0025", "BENCH")
                         .containsEntry("1436", "SQUAT").containsEntry("0032", "DEADLIFT");
+                assertThat(catalogNames(batch))
+                        .containsEntry("0025", "Press banca con barra")
+                        .containsEntry("0282", "Abdominales en banco declinado")
+                        .containsEntry("3236", "Hip Thrust con banda elástica de rodillas")
+                        .containsEntry("3297", "Back Lever");
             } else if (sql.contains("SET name =")) {
                 assertThat(batch.getBatchSize()).isEqualTo(1324);
                 verify(statement).setString(1, "Abdominales 3/4");
@@ -83,6 +88,20 @@ class ExerciseCatalogBootstrapTest {
             }
         }
         return liftKeys;
+    }
+
+    private static Map<String, String> catalogNames(BatchPreparedStatementSetter batch) throws Exception {
+        Map<String, String> names = new HashMap<>();
+        for (int i = 0; i < batch.getBatchSize(); i++) {
+            PreparedStatement row = mock(PreparedStatement.class);
+            batch.setValues(row, i);
+            ArgumentCaptor<String> sourceId = ArgumentCaptor.forClass(String.class);
+            ArgumentCaptor<String> name = ArgumentCaptor.forClass(String.class);
+            verify(row).setString(eq(1), sourceId.capture());
+            verify(row).setString(eq(2), name.capture());
+            names.put(sourceId.getValue(), name.getValue());
+        }
+        return names;
     }
 
     @Test

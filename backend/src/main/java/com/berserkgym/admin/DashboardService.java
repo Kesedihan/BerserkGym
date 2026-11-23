@@ -75,8 +75,9 @@ public class DashboardService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         int threshold = subscriptions.threshold();
-        long upToDate = users.countByRoleAndPlanExpiresAtGreaterThanEqual(Role.USER, today);
-        long expiring = users.countByRoleAndPlanExpiresAtBetween(Role.USER, today, today.plusDays(threshold));
+        List<Role> athleteRoles = List.of(Role.USER, Role.TRAINER);
+        long upToDate = users.countByRoleInAndPlanExpiresAtGreaterThanEqual(athleteRoles, today);
+        long expiring = users.countByRoleInAndPlanExpiresAtBetween(athleteRoles, today, today.plusDays(threshold));
 
         // Altas por mes (últimos 12 meses) e ingresos por mes (últimos 6).
         YearMonth current = YearMonth.from(today);
@@ -98,10 +99,10 @@ public class DashboardService {
             revenueByMonth.add(new MonthValue(ym, rev.getOrDefault(ym, 0.0)));
         }
 
-        long newThisMonth = users.countByRoleAndCreatedAtGreaterThanEqual(Role.USER, current.atDay(1).atStartOfDay(zone).toInstant());
+        long newThisMonth = users.countByRoleInAndCreatedAtGreaterThanEqual(athleteRoles, current.atDay(1).atStartOfDay(zone).toInstant());
 
         return new Dashboard(m, revenue, cost, paid, cost.subtract(paid), revenue.subtract(cost), upToDate, expiring, threshold,
-                users.countByRole(Role.USER), newThisMonth, registrations, revenueByMonth, heatmap(weekStart),
+                users.countByRoleIn(athleteRoles), newThisMonth, registrations, revenueByMonth, heatmap(weekStart),
                 equipment.countByStatus(EquipmentStatus.AVAILABLE), equipment.count());
     }
 

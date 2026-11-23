@@ -113,12 +113,19 @@ public class ChallengeService {
         if (ChronoUnit.DAYS.between(req.startDate(), req.endDate()) > 365) {
             throw ApiException.badRequest("INVALID_DATES", "Un reto puede durar como máximo un año");
         }
+        if (req.goalType() == GoalType.ONE_RM) {
+            if (req.exerciseId() == null) {
+                throw ApiException.badRequest("EXERCISE_REQUIRED", "Elige un ejercicio del catálogo para comparar el 1RM");
+            }
+        } else if (req.targetValue() == null) {
+            throw ApiException.badRequest("TARGET_REQUIRED", "Indica la meta del reto");
+        }
         User creator = users.findById(me.id()).orElseThrow();
         Challenge c = new Challenge();
         c.setName(req.name().trim());
         c.setDescription(req.description());
         c.setGoalType(req.goalType());
-        c.setTargetValue(req.targetValue());
+        c.setTargetValue(req.goalType() == GoalType.ONE_RM ? null : req.targetValue());
         c.setStartDate(req.startDate());
         c.setEndDate(req.endDate());
         c.setVisibility(req.visibility());
@@ -129,7 +136,8 @@ public class ChallengeService {
         c.setXpReward(me.isAdmin() && req.xpReward() != null ? req.xpReward()
                 : me.isAdmin() ? DEFAULT_OFFICIAL_XP : DEFAULT_COMMUNITY_XP);
         if (req.exerciseId() != null) {
-            c.setExercise(exercises.findById(req.exerciseId()).orElseThrow(() -> ApiException.notFound("Ejercicio")));
+            var exercise = exercises.findById(req.exerciseId()).orElseThrow(() -> ApiException.notFound("Ejercicio"));
+            c.setExercise(exercise);
         }
         challenges.save(c);
         ChallengeParticipant p = null;
@@ -214,6 +222,9 @@ public class ChallengeService {
     }
 
     private Optional<String> checkCompletion(Challenge c, ChallengeParticipant p) {
+        if (c.getGoalType() == GoalType.ONE_RM) {
+            return Optional.empty();
+        }
         if (c.getGoalType().isCollective()) {
             participants.flush();
             if (c.getCompletedAt() == null && participants.sumProgress(c.getId()) >= c.getTargetValue()) {
@@ -254,12 +265,14 @@ public class ChallengeService {
         double sum = stats == null ? (mine == null ? 0 : mine.getProgress()) : ((Number) stats[2]).doubleValue();
         boolean collective = c.getGoalType().isCollective();
         double progressValue = collective ? sum : mine == null ? 0 : mine.getProgress();
-        double pct = c.getTargetValue() <= 0 ? 0 : Math.min(100, Math.round(progressValue * 1000 / c.getTargetValue()) / 10.0);
+        Double targetValue = c.getTargetValue();
+        double pct = targetValue == null || targetValue <= 0
+                ? 0 : Math.min(100, Math.round(progressValue * 1000 / targetValue) / 10.0);
         Long myRank = mine == null ? null : participants.countByChallengeIdAndProgressGreaterThan(c.getId(), mine.getProgress()) + 1;
         boolean completed = collective ? c.getCompletedAt() != null : mine != null && mine.isCompleted();
         String status = c.getStartDate().isAfter(today) ? "UPCOMING" : c.getEndDate().isBefore(today) ? "FINISHED" : "ACTIVE";
         return new ChallengeDto(c.getId(), c.getName(), c.getDescription(), c.getGoalType(), c.getGoalType().unit(),
-                c.getTargetValue(), c.getStartDate(), c.getEndDate(),
+                targetValue, c.getStartDate(), c.getEndDate(),
                 c.getEndDate().plusDays(1).atStartOfDay(clock.getZone()).toInstant(), c.getVisibility(), c.isOfficial(),
                 UserSummary.of(c.getCreator()), c.getExercise() == null ? null : c.getExercise().getId(),
                 c.getExercise() == null ? null : c.getExercise().getName(), c.getXpReward(), c.getImageUrl(), collective,

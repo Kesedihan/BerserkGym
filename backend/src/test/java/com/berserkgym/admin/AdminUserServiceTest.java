@@ -1,0 +1,60 @@
+package com.berserkgym.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.berserkgym.access.AccessLogRepository;
+import com.berserkgym.auth.RefreshTokenRepository;
+import com.berserkgym.gamification.StreakService;
+import com.berserkgym.notification.NotificationService;
+import com.berserkgym.routine.TrainingPlanRepository;
+import com.berserkgym.subscription.PaymentRepository;
+import com.berserkgym.subscription.SubscriptionService;
+import com.berserkgym.user.Role;
+import com.berserkgym.user.User;
+import com.berserkgym.user.UserRepository;
+import com.berserkgym.workout.WorkoutSessionRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class AdminUserServiceTest {
+
+    @Test
+    void adminCanAssignAndRemoveTrainerRole() {
+        UserRepository users = mock(UserRepository.class);
+        User user = new User();
+        user.setId(7L);
+        user.setRole(Role.USER);
+        user.setFullName("Atleta");
+        user.setNickname("atleta");
+        when(users.findById(7L)).thenReturn(Optional.of(user));
+
+        AdminUserService service = service(users);
+        var assigned = service.updateRole(7L, Role.TRAINER);
+        var removed = service.updateRole(7L, Role.USER);
+
+        assertThat(assigned.user().role()).isEqualTo(Role.TRAINER);
+        assertThat(removed.user().role()).isEqualTo(Role.USER);
+    }
+
+    @Test
+    void roleAssignmentCannotGrantAdminRole() {
+        AdminUserService service = service(mock(UserRepository.class));
+
+        assertThatThrownBy(() -> service.updateRole(7L, Role.ADMIN))
+                .isInstanceOf(com.berserkgym.common.ApiException.class)
+                .hasMessageContaining("Solo se puede asignar o quitar el rol de entrenador");
+    }
+
+    private static AdminUserService service(UserRepository users) {
+        return new AdminUserService(users, mock(SubscriptionService.class), mock(PaymentRepository.class),
+                mock(AccessLogRepository.class), mock(TrainingPlanRepository.class), mock(WorkoutSessionRepository.class),
+                mock(StreakService.class), mock(NotificationService.class), mock(RefreshTokenRepository.class),
+                Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC));
+    }
+}

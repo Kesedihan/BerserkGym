@@ -1,5 +1,6 @@
 package com.berserkgym.workout;
 
+import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.exercise.MuscleGroup;
 import com.berserkgym.gamification.RankService.RankUp;
 import com.berserkgym.gamification.StreakService.StreakView;
@@ -19,7 +20,8 @@ public final class WorkoutDtos {
     /** RF-08 / CU-02: el cliente envía todas las series al pulsar "Completar entrenamiento". */
     public record CompleteWorkoutRequest(Long routineId, @Size(max = 100) String title, @Size(max = 300) String note,
                                          Instant startedAt, Instant finishedAt, @Min(1) @Max(600) Integer durationMin,
-                                         @NotEmpty @Size(max = 300) @Valid List<SetRequest> sets) {}
+                                         @NotEmpty @Size(max = 300) @Valid List<SetRequest> sets,
+                                         @Size(max = 3) List<@NotBlank @Size(max = ImageDataUrls.MAX_DATA_URL_CHARS) String> images) {}
 
     public record PersonalRecord(Long exerciseId, String exerciseName, double weightKg, Double previousKg) {}
 

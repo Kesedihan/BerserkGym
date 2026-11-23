@@ -66,7 +66,7 @@ public class LeaderboardService {
                     .collect(Collectors.toMap(r -> (Long) r[0], r -> ((Number) r[1]).doubleValue()));
         };
 
-        Map<Long, User> athletes = users.findByRoleAndEnabledTrue(Role.USER).stream()
+        Map<Long, User> athletes = users.findByRoleInAndEnabledTrue(List.of(Role.USER, Role.TRAINER)).stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
         List<Map.Entry<Long, Double>> sorted = values.entrySet().stream()
                 .filter(e -> athletes.containsKey(e.getKey()) && e.getValue() > 0)

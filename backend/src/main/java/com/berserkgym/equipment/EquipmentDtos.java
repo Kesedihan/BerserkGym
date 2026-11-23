@@ -1,6 +1,7 @@
 package com.berserkgym.equipment;
 
 import com.berserkgym.exercise.ExerciseDto;
+import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.routine.RoutineKind;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -29,7 +30,7 @@ public final class EquipmentDtos {
 
     public record EquipmentRequest(@NotBlank @Size(max = 30) String code, @NotBlank @Size(max = 100) String name,
                                    @NotBlank @Size(max = 60) String category, @Size(max = 80) String zone,
-                                   @Size(max = 500) String imageUrl) {}
+                                   @Size(max = ImageDataUrls.MAX_DATA_URL_CHARS) String imageUrl) {}
 
     public record MaintenanceRequest(MaintenanceRecord.Kind kind, @Size(max = 2000) String description,
                                      @Size(max = 120) String responsible, Instant expectedReturnAt,

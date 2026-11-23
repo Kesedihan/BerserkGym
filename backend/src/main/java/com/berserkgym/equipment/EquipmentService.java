@@ -1,6 +1,7 @@
 package com.berserkgym.equipment;
 
 import com.berserkgym.common.ApiException;
+import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.equipment.EquipmentDtos.*;
 import com.berserkgym.exercise.Exercise;
 import com.berserkgym.exercise.ExerciseDto;
@@ -179,6 +180,7 @@ public class EquipmentService {
     }
 
     private static void apply(Equipment e, EquipmentRequest req) {
+        ImageDataUrls.validateReference(req.imageUrl());
         e.setCode(req.code().trim());
         e.setName(req.name().trim());
         e.setCategory(req.category().trim());

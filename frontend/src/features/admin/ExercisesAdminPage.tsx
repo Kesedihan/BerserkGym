@@ -3,6 +3,7 @@ import { ChevronRight, Dumbbell, Plus, Search, Trash2 } from 'lucide-react';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useEquipment, useExercise, useExerciseFilters, useExercises } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
+import { ImageUploadField } from '@/components/ImageUpload';
 import { Badge, Button, EmptyState, ErrorBox, Field, Input, PageTitle, Select, Sheet, Spinner, TextArea, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { MECHANIC_LABEL, MUSCLE_LABEL } from '@/lib/labels';
@@ -204,9 +205,7 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
           </div>
           <Toggle checked={form.rankable} onChange={(value) => set('rankable', value)} />
         </div>
-        <Field label="URL de imagen (opcional)">
-          <Input value={form.imageUrl} maxLength={500} onChange={(e) => set('imageUrl', e.target.value)} placeholder="https://..." />
-        </Field>
+        <ImageUploadField label="Foto del ejercicio" value={form.imageUrl || null} onChange={(imageUrl) => set('imageUrl', imageUrl ?? '')} />
 
         <ErrorBox message={save.error ? apiError(save.error).message : remove.error ? apiError(remove.error).message : null} />
         <Button block loading={save.isPending} disabled={!valid} onClick={() => save.mutate()}>

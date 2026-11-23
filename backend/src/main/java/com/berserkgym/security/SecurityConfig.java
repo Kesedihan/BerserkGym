@@ -41,6 +41,16 @@ public class SecurityConfig {
                                 "/welcome", "/login", "/register", "/forgot-password", "/reset-password",
                                 "/pass", "/train/**", "/ranks", "/community/**", "/profile", "/admin", "/admin/**")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/admin/users", "/api/admin/users/counts", "/api/admin/users/*",
+                                "/api/admin/routines", "/api/admin/plans")
+                        .hasAnyRole("ADMIN", "TRAINER")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/routines", "/api/admin/plans")
+                        .hasAnyRole("ADMIN", "TRAINER")
+                        .requestMatchers(HttpMethod.PUT, "/api/admin/routines/*")
+                        .hasAnyRole("ADMIN", "TRAINER")
+                        .requestMatchers("/api/admin/access/**")
+                        .hasAnyRole("ADMIN", "TRAINER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e

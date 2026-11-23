@@ -31,8 +31,8 @@ public class Challenge {
     @Column(name = "goal_type", nullable = false)
     private GoalType goalType;
 
-    @Column(name = "target_value", nullable = false)
-    private double targetValue;
+    @Column(name = "target_value")
+    private Double targetValue;
 
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
@@ -52,7 +52,7 @@ public class Challenge {
     @JoinColumn(name = "creator_id")
     private User creator;
 
-    /** Ejercicio concreto para retos de 1RM (opcional: sin él cuenta la serie más pesada). */
+    /** Ejercicio elegido para retos 1RM; puede ser null en retos antiguos. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "exercise_id")
     private Exercise exercise;

@@ -3,6 +3,7 @@ package com.berserkgym.user;
 import com.berserkgym.auth.AuthDtos;
 import com.berserkgym.auth.AuthService;
 import com.berserkgym.common.ApiException;
+import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.gamification.StreakService.StreakView;
 import com.berserkgym.gamification.XpService.LevelInfo;
@@ -66,7 +67,7 @@ public class MeController {
     public record UpdateMeRequest(@Size(max = 120) String fullName,
                                   @Size(min = 3, max = 40) @Pattern(regexp = "^[\\p{L}\\p{N} ._-]+$") String nickname,
                                   @Email @Size(max = 160) String email, @Min(100) @Max(250) Integer heightCm,
-                                  @Size(max = 500) String avatarUrl,
+                                  @Size(max = ImageDataUrls.MAX_AVATAR_DATA_URL_CHARS) String avatarUrl,
                                   @Valid StrengthReferenceUpdate strengthReference) {}
 
     public record StrengthReferenceUpdate(@Min(1900) @Max(2100) Integer birthYear, StrengthReferenceSex sex) {}
@@ -117,7 +118,10 @@ public class MeController {
             u.setEmail(email);
         }
         if (req.heightCm() != null) u.setHeightCm(req.heightCm());
-        if (req.avatarUrl() != null) u.setAvatarUrl(req.avatarUrl().isBlank() ? null : req.avatarUrl());
+        if (req.avatarUrl() != null) {
+            ImageDataUrls.validateReference(req.avatarUrl(), ImageDataUrls.MAX_AVATAR_UPLOAD_BYTES);
+            u.setAvatarUrl(req.avatarUrl().isBlank() ? null : req.avatarUrl());
+        }
         if (req.strengthReference() != null) {
             Integer birthYear = req.strengthReference().birthYear();
             if (birthYear != null && birthYear > LocalDate.now(clock).getYear()) {

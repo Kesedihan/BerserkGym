@@ -1,0 +1,110 @@
+package com.berserkgym.challenge;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.berserkgym.challenge.Challenge.ChallengeVisibility;
+import com.berserkgym.challenge.ChallengeDtos.ChallengeDto;
+import com.berserkgym.challenge.ChallengeDtos.CreateChallengeRequest;
+import com.berserkgym.exercise.Exercise;
+import com.berserkgym.exercise.ExerciseRepository;
+import com.berserkgym.gamification.XpService;
+import com.berserkgym.notification.NotificationService;
+import com.berserkgym.security.AuthUser;
+import com.berserkgym.social.FriendshipRepository;
+import com.berserkgym.user.Role;
+import com.berserkgym.user.User;
+import com.berserkgym.user.UserRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class ChallengeServiceTest {
+
+    @Test
+    void requiresAnExerciseForOneRmChallenges() {
+        ChallengeService service = service(mock(ChallengeParticipantRepository.class));
+        LocalDate today = LocalDate.now(Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC));
+        CreateChallengeRequest request = new CreateChallengeRequest("Press banca", null, GoalType.ONE_RM, null,
+                today, today.plusDays(7), ChallengeVisibility.PUBLIC, null, null, null);
+
+        assertThatThrownBy(() -> service.create(new AuthUser(1L, Role.USER), request))
+                .isInstanceOf(com.berserkgym.common.ApiException.class)
+                .hasMessageContaining("Elige un ejercicio del catálogo");
+    }
+
+    @Test
+    void allowsAnyCatalogExerciseForOneRmChallenges() {
+        ChallengeRepository challenges = mock(ChallengeRepository.class);
+        ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
+        ExerciseRepository exercises = mock(ExerciseRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
+        ChallengeService service = new ChallengeService(
+                challenges, participants, exercises, users, mock(FriendshipRepository.class),
+                mock(XpService.class), mock(NotificationService.class), clock);
+        LocalDate today = LocalDate.now(clock);
+        User creator = new User();
+        creator.setId(1L);
+        creator.setFullName("Atleta");
+        creator.setNickname("atleta");
+        Exercise exercise = new Exercise();
+        exercise.setId(99L);
+        exercise.setName("Curl de bíceps");
+        when(users.findById(1L)).thenReturn(Optional.of(creator));
+        when(exercises.findById(99L)).thenReturn(Optional.of(exercise));
+        when(challenges.save(any(Challenge.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        CreateChallengeRequest request = new CreateChallengeRequest("Reto de curl", null, GoalType.ONE_RM, null,
+                today, today.plusDays(7), ChallengeVisibility.PUBLIC, 99L, null, null);
+
+        ChallengeDto result = service.create(new AuthUser(1L, Role.USER), request);
+
+        assertThat(result.exerciseId()).isEqualTo(99L);
+        assertThat(result.targetValue()).isNull();
+    }
+
+    @Test
+    void tracksTheBestOneRmWithoutCompletingAgainstAFixedTarget() {
+        ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
+        ChallengeService service = service(participants);
+        LocalDate day = LocalDate.of(2026, 11, 23);
+        User user = new User();
+        user.setId(7L);
+        Exercise exercise = new Exercise();
+        exercise.setId(42L);
+        exercise.setName("Curl de bíceps");
+        Challenge challenge = new Challenge();
+        challenge.setGoalType(GoalType.ONE_RM);
+        challenge.setExercise(exercise);
+        challenge.setTargetValue(null);
+        ChallengeParticipant participant = new ChallengeParticipant();
+        participant.setChallenge(challenge);
+        when(participants.findOpenForUserOn(7L, day)).thenReturn(List.of(participant));
+
+        List<String> completed = service.onWorkout(user, day, 0, Map.of(42L, 112.5), true, 1);
+
+        assertThat(participant.getProgress()).isEqualTo(112.5);
+        assertThat(participant.isCompleted()).isFalse();
+        assertThat(completed).isEmpty();
+    }
+
+    private static ChallengeService service(ChallengeParticipantRepository participants) {
+        return new ChallengeService(
+                mock(ChallengeRepository.class),
+                participants,
+                mock(ExerciseRepository.class),
+                mock(UserRepository.class),
+                mock(FriendshipRepository.class),
+                mock(XpService.class),
+                mock(NotificationService.class),
+                Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC));
+    }
+}

@@ -26,8 +26,9 @@ public final class SocialDtos {
         }
     }
 
-    public record FeedItem(Long id, UserSummary author, String title, String note, Instant finishedAt, int durationMin,
-                           double totalVolumeKg, int exerciseCount, String prExerciseName, Double prWeightKg,
+    public record FeedItem(Long id, UserSummary author, String title, String note, List<String> photoUrls,
+                           Instant finishedAt, int durationMin, double totalVolumeKg, int exerciseCount,
+                           String prExerciseName, Double prWeightKg,
                            long likes, boolean likedByMe, long commentsCount, List<CommentDto> latestComments,
                            boolean mine) {}
 

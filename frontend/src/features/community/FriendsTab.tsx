@@ -169,6 +169,19 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
       </header>
       <h3 className={cx('display mt-4', expanded ? 'text-[30px]' : 'text-xl')}>{item.title}</h3>
       {item.note && <p className="mt-1 text-sm text-muted">{item.note}</p>}
+      {!!item.photoUrls?.length && (
+        <div className={cx('mt-3 grid gap-2', item.photoUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
+          {item.photoUrls.map((url, index) => (
+            <img
+              key={index}
+              src={url}
+              alt={`Foto ${index + 1} del entrenamiento ${item.title}`}
+              loading="lazy"
+              className="max-h-80 w-full rounded-xl bg-surface-2 object-cover"
+            />
+          ))}
+        </div>
+      )}
 
       {expanded ? (
         <div className="mt-4 grid grid-cols-3 gap-2 border-b border-line pb-4">

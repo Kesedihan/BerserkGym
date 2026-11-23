@@ -1,6 +1,7 @@
 package com.berserkgym.exercise;
 
 import com.berserkgym.common.ApiException;
+import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.equipment.EquipmentRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -29,7 +30,9 @@ public class ExerciseController {
 
     public record ExerciseRequest(@NotBlank String name, @NotNull MuscleGroup muscleGroup, @NotNull Mechanic mechanic,
                                   @NotBlank String equipmentType, Long equipmentId, Long alternativeId,
-                                  Exercise.LiftKey liftKey, String description, String imageUrl, Boolean rankable) {}
+                                  Exercise.LiftKey liftKey, String description,
+                                  @jakarta.validation.constraints.Size(max = ImageDataUrls.MAX_DATA_URL_CHARS) String imageUrl,
+                                  Boolean rankable) {}
 
     @GetMapping("/api/exercises")
     @Transactional(readOnly = true)
@@ -90,6 +93,7 @@ public class ExerciseController {
     }
 
     private void apply(Exercise e, ExerciseRequest req) {
+        ImageDataUrls.validateReference(req.imageUrl());
         e.setName(req.name().trim());
         e.setMuscleGroup(req.muscleGroup());
         e.setMechanic(req.mechanic());

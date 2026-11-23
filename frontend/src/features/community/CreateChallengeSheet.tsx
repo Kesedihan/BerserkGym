@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, CalendarCheck, CalendarDays, Dumbbell, Flame, Users, Weight } from 'lucide-react';
 import { useState } from 'react';
-import { Button, cx, ErrorBox, Field, Input, Segmented, Sheet, Toggle } from '@/components/ui';
+import { Button, cx, ErrorBox, Field, Input, Segmented, Select, Sheet, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { addDays, fmtDate, toIsoDate } from '@/lib/format';
+import { useExercises } from '@/api/hooks';
 import { GOAL_LABEL } from '@/lib/labels';
 import type { GoalType } from '@/types/api';
 
@@ -20,6 +21,8 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
   const [name, setName] = useState('');
   const [goal, setGoal] = useState<GoalType>('VOLUME_KG');
   const [target, setTarget] = useState('10000');
+  const [exerciseId, setExerciseId] = useState('');
+  const { data: exercises } = useExercises();
   const [duration, setDuration] = useState<'WEEK' | 'MONTH' | 'CUSTOM'>('WEEK');
   const [start, setStart] = useState(toIsoDate(today));
   const [end, setEnd] = useState(toIsoDate(addDays(today, 7)));
@@ -39,7 +42,8 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
       api.post('/challenges', {
         name: name.trim(),
         goalType: goal,
-        targetValue: Number(target),
+        targetValue: goal === 'ONE_RM' ? null : Number(target),
+        exerciseId: goal === 'ONE_RM' ? Number(exerciseId) : null,
         startDate: range.start,
         endDate: range.end,
         visibility: isPublic ? 'PUBLIC' : 'FRIENDS',
@@ -58,11 +62,18 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
       onClose={onClose}
       eyebrow="Tu gimnasio. Tus reglas."
       title="Crear Nuevo Reto"
-      subtitle="Pon la meta. Despierta a tu comunidad."
+      subtitle={goal === 'ONE_RM' ? 'Compite por la marca más alta.' : 'Pon la meta. Despierta a tu comunidad.'}
       footer={
         <>
           <ErrorBox message={create.error ? apiError(create.error).message : null} />
-          <Button block className="mt-2" loading={create.isPending} disabled={!name.trim() || !(Number(target) > 0) || days < 1} onClick={() => create.mutate()} icon={<ArrowUpRight className="size-4" />}>
+          <Button
+            block
+            className="mt-2"
+            loading={create.isPending}
+            disabled={!name.trim() || (goal === 'ONE_RM' ? !exerciseId : !(Number(target) > 0)) || days < 1}
+            onClick={() => create.mutate()}
+            icon={<ArrowUpRight className="size-4" />}
+          >
             Lanzar Reto
           </Button>
           <p className="mt-2 text-center text-xs text-subtle">La comunidad verá tu reto al instante.</p>
@@ -84,7 +95,10 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
                 <button
                   key={g}
                   type="button"
-                  onClick={() => setGoal(g)}
+                  onClick={() => {
+                    setGoal(g);
+                    if (g !== 'ONE_RM') setExerciseId('');
+                  }}
                   className={cx('relative rounded-2xl border p-4 text-left transition', active ? 'border-brand bg-brand-soft' : 'border-line bg-surface')}
                 >
                   <Icon className={cx('size-5', active ? 'text-brand' : 'text-muted')} />
@@ -99,17 +113,37 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
           </div>
         </div>
 
-        <Field label="Meta numérica">
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={1}
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            className="[&_input]:display [&_input]:text-3xl"
-            trailing={<span className="text-sm font-semibold text-muted">{GOAL_LABEL[goal].unit}</span>}
-          />
-        </Field>
+        {goal === 'ONE_RM' ? (
+          <div className="space-y-3">
+            <Field label="Ejercicio" hint="El creador elige el ejercicio del catálogo; todos compiten en el mismo movimiento.">
+              <Select
+                value={exerciseId}
+                onChange={setExerciseId}
+                options={[
+                  { value: '', label: 'Elige un ejercicio' },
+                  ...[...(exercises ?? [])]
+                    .sort((left, right) => left.name.localeCompare(right.name, 'es'))
+                    .map((exercise) => ({ value: String(exercise.id), label: exercise.name })),
+                ]}
+              />
+            </Field>
+            <p className="rounded-xl bg-surface-2 p-3 text-sm text-muted">
+              No hay una meta fija: gana quien registre el 1RM estimado más alto de este ejercicio.
+            </p>
+          </div>
+        ) : (
+          <Field label="Meta numérica">
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={1}
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              className="[&_input]:display [&_input]:text-3xl"
+              trailing={<span className="text-sm font-semibold text-muted">{GOAL_LABEL[goal].unit}</span>}
+            />
+          </Field>
+        )}
 
         <div>
           <div className="mb-2 text-sm font-medium">Duración</div>

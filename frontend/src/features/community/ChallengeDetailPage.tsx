@@ -45,16 +45,32 @@ export default function ChallengeDetailPage() {
       {c.description && <p className="mt-2 text-muted">{c.description}</p>}
 
       <div className="card mt-6 p-5">
-        <div className="flex items-end justify-between">
+        {c.goalType === 'ONE_RM' ? (
           <div>
-            <div className="text-xs text-muted">{c.collective ? 'Progreso compartido' : 'Tu progreso'}</div>
+            <div className="text-xs text-muted">Mejor 1RM · {c.exerciseName}</div>
             <div className="text-2xl font-bold">
-              {fmtNumber(c.progressValue)} / {fmtNumber(c.targetValue)} <span className="text-sm uppercase">{c.unit}</span>
+              {c.progressValue > 0 ? fmtNumber(c.progressValue) : 'Sin marca'} {c.progressValue > 0 ? c.unit : ''}
             </div>
+            {data.ranking[0] && (
+              <p className="mt-2 text-sm text-muted">
+                Líder: {data.ranking[0].user.nickname} · {fmtNumber(data.ranking[0].progress)} {c.unit}
+              </p>
+            )}
           </div>
-          <span className="display text-4xl text-gold">{fmtNumber(c.progressPct, 1)}%</span>
-        </div>
-        <ProgressBar className="mt-3 h-2" value={c.progressPct} marker />
+        ) : (
+          <>
+            <div className="flex items-end justify-between">
+              <div>
+                <div className="text-xs text-muted">{c.collective ? 'Progreso compartido' : 'Tu progreso'}</div>
+                <div className="text-2xl font-bold">
+                  {fmtNumber(c.progressValue)} / {fmtNumber(c.targetValue ?? 0)} <span className="text-sm uppercase">{c.unit}</span>
+                </div>
+              </div>
+              <span className="display text-4xl text-gold">{fmtNumber(c.progressPct, 1)}%</span>
+            </div>
+            <ProgressBar className="mt-3 h-2" value={c.progressPct} marker />
+          </>
+        )}
         <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
           <div>
             <div className="text-muted">Termina</div>
@@ -83,7 +99,7 @@ export default function ChallengeDetailPage() {
             onClick={() => toggle.mutate(!c.joined)}
             icon={c.joined ? <Check className="size-4" /> : undefined}
           >
-            {c.joined ? 'Participando · Salir del reto' : `Unirme · +${c.xpReward} XP`}
+            {c.joined ? 'Participando · Salir del reto' : c.goalType === 'ONE_RM' ? 'Unirme al reto' : `Unirme · +${c.xpReward} XP`}
           </Button>
         )}
       </div>

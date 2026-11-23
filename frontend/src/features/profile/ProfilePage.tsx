@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe, useProfile, useStrength, useStreak, useTrainedExercises, useWeight } from '@/api/hooks';
 import { AppHeader } from '@/components/layout/AppHeader';
+import { ImageUploadField } from '@/components/ImageUpload';
 import { TrendChart } from '@/components/TrendChart';
 import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Select, Sheet, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
@@ -250,7 +251,7 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [form, setForm] = useState({
-    fullName: '', nickname: '', email: '', heightCm: '', birthYear: '', strengthReferenceSex: '',
+    fullName: '', nickname: '', email: '', heightCm: '', birthYear: '', strengthReferenceSex: '', avatarUrl: '',
   });
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '' });
 
@@ -262,6 +263,7 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
       heightCm: String(me.heightCm ?? ''),
       birthYear: String(me.birthYear ?? ''),
       strengthReferenceSex: me.strengthReferenceSex ?? '',
+      avatarUrl: me.user.avatarUrl ?? '',
     });
   }, [me]);
 
@@ -271,6 +273,7 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
       nickname: form.nickname,
       email: form.email,
       heightCm: form.heightCm ? Number(form.heightCm) : null,
+      avatarUrl: form.avatarUrl,
       strengthReference: {
         birthYear: form.birthYear ? Number(form.birthYear) : null,
         sex: form.strengthReferenceSex || null,
@@ -295,6 +298,13 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
   return (
     <Sheet open={open} onClose={onClose} title="Tu cuenta" eyebrow="Ajustes">
       <div className="space-y-4">
+        <ImageUploadField
+          label="Foto de perfil"
+          value={form.avatarUrl || null}
+          onChange={(avatarUrl) => setForm({ ...form, avatarUrl: avatarUrl ?? '' })}
+          maxBytes={100_000}
+          maxDimension={512}
+        />
         <Field label="Nombre"><Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
         <Field label="Apodo público"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
         <Field label="Correo (opcional)"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>

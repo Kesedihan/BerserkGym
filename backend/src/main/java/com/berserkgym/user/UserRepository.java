@@ -37,7 +37,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     @Query("""
             select u from User u
-            where u.role = com.berserkgym.user.Role.USER and u.enabled = true and u.id <> :excludeId
+            where u.role in (com.berserkgym.user.Role.USER, com.berserkgym.user.Role.TRAINER)
+              and u.enabled = true and u.id <> :excludeId
               and (lower(u.nickname) like :q or lower(u.fullName) like :q)
             order by u.nickname
             """)
@@ -45,14 +46,28 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     long countByRole(Role role);
 
+    long countByRoleIn(List<Role> roles);
+
+    long countByRoleInAndCreatedAtGreaterThanEqual(List<Role> roles, Instant from);
+
+    long countByRoleInAndPlanExpiresAtGreaterThanEqual(List<Role> roles, LocalDate date);
+
+    long countByRoleInAndPlanExpiresAtBetween(List<Role> roles, LocalDate from, LocalDate to);
+
     long countByRoleAndCreatedAtGreaterThanEqual(Role role, Instant from);
 
     long countByRoleAndPlanExpiresAtGreaterThanEqual(Role role, LocalDate date);
 
     long countByRoleAndPlanExpiresAtBetween(Role role, LocalDate from, LocalDate to);
 
-    @Query("select u.createdAt from User u where u.role = com.berserkgym.user.Role.USER and u.createdAt >= :from")
+    @Query("""
+            select u.createdAt from User u
+            where u.role in (com.berserkgym.user.Role.USER, com.berserkgym.user.Role.TRAINER)
+              and u.createdAt >= :from
+            """)
     List<Instant> registrationDatesSince(@Param("from") Instant from);
 
     List<User> findByRoleAndEnabledTrue(Role role);
+
+    List<User> findByRoleInAndEnabledTrue(List<Role> roles);
 }

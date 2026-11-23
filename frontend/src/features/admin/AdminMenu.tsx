@@ -1,16 +1,27 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dumbbell, LogOut, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Button, IconButton, Sheet } from '@/components/ui';
-import { api } from '@/lib/api';
+import { ImageUploadField } from '@/components/ImageUpload';
+import { Avatar, Button, ErrorBox, IconButton, Sheet } from '@/components/ui';
+import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
+import type { Me } from '@/types/api';
 
 export function AdminMenu() {
   const [open, setOpen] = useState(false);
-  const { user, refreshToken, clear } = useAuth();
+  const { user, refreshToken, clear, setUser } = useAuth();
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '');
   const navigate = useNavigate();
   const qc = useQueryClient();
+  useEffect(() => setAvatarUrl(user?.avatarUrl ?? ''), [user?.avatarUrl]);
+  const saveAvatar = useMutation({
+    mutationFn: () => api.put<Me>('/me', { avatarUrl }).then((r) => r.data),
+    onSuccess: (me) => {
+      setUser(me.user);
+      qc.invalidateQueries({ queryKey: ['me'] });
+    },
+  });
   const logout = async () => {
     if (refreshToken) await api.post('/auth/logout', { refreshToken }).catch(() => undefined);
     clear();
@@ -19,29 +30,52 @@ export function AdminMenu() {
   };
   return (
     <>
-      <IconButton aria-label="Menú de administración" onClick={() => setOpen(true)} className="text-gold">
+      <IconButton aria-label={user?.role === 'TRAINER' ? 'Menú de entrenador' : 'Menú de administración'} onClick={() => setOpen(true)} className="text-gold">
         <ShieldCheck className="size-5" />
       </IconButton>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Modo gestión" eyebrow="Administración">
+      <Sheet open={open} onClose={() => setOpen(false)} title="Modo gestión" eyebrow={user?.role === 'TRAINER' ? 'Entrenador' : 'Administración'}>
         <div className="card flex items-center gap-3 p-4">
           <Avatar initials={user?.initials ?? '?'} />
           <div>
             <div className="font-semibold">{user?.fullName}</div>
-            <div className="text-xs text-muted">Administrador · {user?.memberCode}</div>
+            <div className="text-xs text-muted">{user?.role === 'TRAINER' ? 'Entrenador' : 'Administrador'} · {user?.memberCode}</div>
           </div>
         </div>
-        <Button
-          variant="secondary"
-          block
-          className="mt-4"
-          icon={<Dumbbell className="size-4" />}
-          onClick={() => {
-            setOpen(false);
-            navigate('/admin/exercises');
-          }}
-        >
-          Catálogo de ejercicios
-        </Button>
+        {user?.role === 'ADMIN' && (
+          <div className="mt-4 space-y-3">
+            <ImageUploadField
+              label="Foto de perfil"
+              value={avatarUrl || null}
+              onChange={(value) => setAvatarUrl(value ?? '')}
+              maxBytes={100_000}
+              maxDimension={512}
+            />
+            <ErrorBox message={saveAvatar.error ? apiError(saveAvatar.error).message : null} />
+            <Button
+              variant="secondary"
+              block
+              loading={saveAvatar.isPending}
+              disabled={avatarUrl === (user.avatarUrl ?? '')}
+              onClick={() => saveAvatar.mutate()}
+            >
+              {saveAvatar.isSuccess ? 'Foto guardada' : 'Guardar foto'}
+            </Button>
+          </div>
+        )}
+        {user?.role === 'ADMIN' && (
+          <Button
+            variant="secondary"
+            block
+            className="mt-4"
+            icon={<Dumbbell className="size-4" />}
+            onClick={() => {
+              setOpen(false);
+              navigate('/admin/exercises');
+            }}
+          >
+            Catálogo de ejercicios
+          </Button>
+        )}
         <Button variant="danger" block className="mt-3" icon={<LogOut className="size-4" />} onClick={logout}>
           Cerrar sesión
         </Button>

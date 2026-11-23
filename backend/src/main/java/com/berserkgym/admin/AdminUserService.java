@@ -95,6 +95,8 @@ public class AdminUserService {
 
     public record BulkReminderResult(int sent) {}
 
+    public record RoleUpdateResult(UserSummary user) {}
+
     @Transactional(readOnly = true)
     public PageResponse<AdminUserRow> list(StatusFilter status, String q, int page, int size) {
         var spec = spec(status, q);
@@ -145,8 +147,9 @@ public class AdminUserService {
         List<User> targets = req.userIds() != null && !req.userIds().isEmpty()
                 ? users.findAllById(req.userIds())
                 : users.findAll(spec(req.status() == null ? StatusFilter.EXPIRING : req.status(), null));
-        targets.stream().filter(u -> u.getRole() == Role.USER).forEach(subscriptions::sendReminder);
-        return new BulkReminderResult(targets.size());
+        List<User> recipients = targets.stream().filter(AdminUserService::isAthlete).toList();
+        recipients.forEach(subscriptions::sendReminder);
+        return new BulkReminderResult(recipients.size());
     }
 
     @Transactional
@@ -163,8 +166,22 @@ public class AdminUserService {
         return detail(userId);
     }
 
+    @Transactional
+    public RoleUpdateResult updateRole(Long userId, Role role) {
+        if (role != Role.USER && role != Role.TRAINER) {
+            throw ApiException.badRequest("INVALID_ROLE", "Solo se puede asignar o quitar el rol de entrenador");
+        }
+        User user = find(userId);
+        user.setRole(role);
+        return new RoleUpdateResult(UserSummary.of(user));
+    }
+
     private User find(Long id) {
-        return users.findById(id).filter(u -> u.getRole() == Role.USER).orElseThrow(() -> ApiException.notFound("Usuario"));
+        return users.findById(id).filter(AdminUserService::isAthlete).orElseThrow(() -> ApiException.notFound("Usuario"));
+    }
+
+    private static boolean isAthlete(User user) {
+        return user.getRole() == Role.USER || user.getRole() == Role.TRAINER;
     }
 
     private AdminUserRow row(User u) {
@@ -190,7 +207,7 @@ public class AdminUserService {
         LocalDate limit = today.plusDays(subscriptions.threshold());
         return (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
-            ps.add(cb.equal(root.get("role"), Role.USER));
+            ps.add(root.get("role").in(Role.USER, Role.TRAINER));
             var exp = root.<LocalDate>get("planExpiresAt");
             switch (status == null ? StatusFilter.ALL : status) {
                 case ACTIVE -> ps.add(cb.greaterThan(exp, limit));

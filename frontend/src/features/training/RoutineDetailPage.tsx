@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BookmarkPlus, Check, Clock, MessageSquare, Pencil, Play, Timer } from 'lucide-react';
+import { BookmarkPlus, Check, ChevronDown, Clock, MessageSquare, Pencil, Play, Timer } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useRoutine } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
@@ -17,6 +18,7 @@ export default function RoutineDetailPage() {
   const me = useAuth((s) => s.user);
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const [expandedExercise, setExpandedExercise] = useState<number | null>(null);
   const save = useMutation({
     mutationFn: () => api.post<RoutineDetail>(`/routines/${id}/save`).then((r) => r.data),
     onSuccess: (r) => {
@@ -107,6 +109,30 @@ export default function RoutineDetailPage() {
                 <Timer className="size-3.5" /> Descanso {e.restSec} s
               </div>
             ) : null}
+            <button
+              type="button"
+              aria-expanded={expandedExercise === e.id}
+              onClick={() => setExpandedExercise((current) => current === e.id ? null : e.id)}
+              className="mt-3 flex w-full items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-muted"
+            >
+              <span>{expandedExercise === e.id ? 'Ocultar pasos' : 'Ver detalle y pasos'}</span>
+              <ChevronDown className={cx('size-4 transition-transform', expandedExercise === e.id && 'rotate-180')} />
+            </button>
+            {expandedExercise === e.id && (
+              <div className="mt-3 rounded-xl bg-surface-2 p-3">
+                {e.exercise.description && <p className="mb-3 text-sm text-muted">{e.exercise.description}</p>}
+                {e.exercise.instructionsEs ? (
+                  <>
+                    <div className="mb-2 text-xs font-bold uppercase tracking-wider text-brand">Ejecución paso a paso</div>
+                    <ol className="list-inside list-decimal space-y-2 text-sm text-muted">
+                      {e.exercise.instructionsEs.split('\n').filter(Boolean).map((instruction, index) => <li key={index}>{instruction}</li>)}
+                    </ol>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted">Este ejercicio aún no tiene pasos detallados. Consulta al entrenador antes de realizarlo.</p>
+                )}
+              </div>
+            )}
             <MaintenanceNotice exercise={e.exercise} />
           </div>
         ))}

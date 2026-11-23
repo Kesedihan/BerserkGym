@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Bell, BellOff, CalendarCheck, CheckCircle2, Clock, Dumbbell, Lock, Pencil, Send } from 'lucide-react';
+import { AlertCircle, Bell, BellOff, CalendarCheck, CheckCircle2, Clock, Dumbbell, Lock, Pencil, Send, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminUser, useMembershipPricing } from '@/api/hooks';
@@ -8,6 +8,7 @@ import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented
 import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtDateLong, fmtMoney, fmtTime } from '@/lib/format';
 import { PAYMENT_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
+import { useAuth } from '@/lib/auth-store';
 import type { AdminUserDetail, MembershipTerm, PaymentMethod, RenewalResult } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 import { STATUS_TONE } from './UsersPage';
@@ -30,7 +31,8 @@ function expiryForTerm(base: Date, term: MembershipTerm) {
 export default function UserDetailPage() {
   const id = Number(useParams().id);
   const { data: u, isLoading, error } = useAdminUser(id);
-  const { data: pricing, error: pricingError } = useMembershipPricing();
+  const isAdmin = useAuth((s) => s.user?.role === 'ADMIN');
+  const { data: pricing, error: pricingError } = useMembershipPricing(isAdmin);
   const [method, setMethod] = useState<PaymentMethod>('CARD');
   const [term, setTerm] = useState<MembershipTerm>('MONTH');
   const [editing, setEditing] = useState(false);
@@ -56,6 +58,15 @@ export default function UserDetailPage() {
       qc.invalidateQueries({ queryKey: ['admin', 'users'] });
       qc.invalidateQueries({ queryKey: ['admin', 'user-counts'] });
       setEditing(false);
+    },
+  });
+  const updateRole = useMutation({
+    mutationFn: (role: 'USER' | 'TRAINER') =>
+      api.patch<{ user: AdminUserDetail['user'] }>(`/admin/users/${id}/role`, { role }).then((r) => r.data),
+    onSuccess: ({ user }) => {
+      qc.setQueryData<AdminUserDetail>(['admin', 'user', id], (current) => current ? { ...current, user } : current);
+      qc.invalidateQueries({ queryKey: ['admin', 'users'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'user-counts'] });
     },
   });
 
@@ -86,7 +97,7 @@ export default function UserDetailPage() {
   return (
     <div className="pb-6">
       <AdminHeader action={<AdminMenu />} back={{ label: 'Usuarios', to: '/admin/users' }} />
-      <PageTitle title="Ficha de usuario." subtitle="Consulta su plan, acompaña su progreso." />
+      <PageTitle title="Ficha de socio." subtitle="Consulta sus datos y acompaña su progreso." />
 
       <div className="card mt-6 p-4">
         <div className="flex items-center gap-4">
@@ -101,18 +112,38 @@ export default function UserDetailPage() {
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge tone={STATUS_TONE[sub.status]}>{SUB_STATUS_LABEL[sub.status]}</Badge>
+          {u.user.role === 'TRAINER' && <Badge tone="brand">Entrenador</Badge>}
           {!u.enabled && <Badge tone="danger"><Lock className="mr-1 inline size-3" />Cuenta bloqueada</Badge>}
         </div>
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4 text-sm">
-          <div>
-            <div className="font-semibold">Cuenta habilitada</div>
-            <div className="text-xs text-subtle">{u.enabled ? 'Puede iniciar sesión y acceder.' : 'No puede iniciar sesión ni entrar al gimnasio.'}</div>
+        {isAdmin && (
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4 text-sm">
+            <div>
+              <div className="font-semibold">Cuenta habilitada</div>
+              <div className="text-xs text-subtle">{u.enabled ? 'Puede iniciar sesión y acceder.' : 'No puede iniciar sesión ni entrar al gimnasio.'}</div>
+            </div>
+            <Toggle checked={u.enabled} onChange={(v) => !update.isPending && update.mutate({ enabled: v })} />
           </div>
-          <Toggle checked={u.enabled} onChange={(v) => !update.isPending && update.mutate({ enabled: v })} />
-        </div>
+        )}
+        {isAdmin && (
+          <div className="mt-4 border-t border-line pt-4">
+            <Button
+              variant="secondary"
+              block
+              loading={updateRole.isPending}
+              onClick={() => updateRole.mutate(u.user.role === 'TRAINER' ? 'USER' : 'TRAINER')}
+              icon={<ShieldCheck className="size-4" />}
+            >
+              {u.user.role === 'TRAINER' ? 'Quitar rol de entrenador' : 'Asignar como entrenador'}
+            </Button>
+            {updateRole.isSuccess && (
+              <p className="mt-2 text-center text-xs text-ok">Rol actualizado. Debe volver a iniciar sesión para cargar sus permisos.</p>
+            )}
+            <ErrorBox message={updateRole.error ? apiError(updateRole.error).message : null} />
+          </div>
+        )}
       </div>
 
-      <div className={cx('card mt-4 p-5', box.cls)}>
+      {isAdmin && <div className={cx('card mt-4 p-5', box.cls)}>
         <div className={cx('flex items-center gap-2 font-semibold', box.tone)}>
           {box.icon} {box.title}
         </div>
@@ -133,8 +164,9 @@ export default function UserDetailPage() {
         <button type="button" onClick={() => setEditing(true)} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#ff6f61]">
           <Pencil className="size-4" /> Editar plan y cuota
         </button>
-      </div>
+      </div>}
 
+      {isAdmin && <>
       <h2 className="display mt-8 text-[26px]">Renovación</h2>
       <p className="mt-1 text-sm text-muted">
         Tras confirmar el pago, suma el plazo elegido desde su vencimiento actual.
@@ -179,6 +211,7 @@ export default function UserDetailPage() {
           </p>
         )}
       </div>
+      </>}
 
       <h2 className="display mt-8 text-[26px]">Contacto y actividad</h2>
       <div className="card mt-3 p-5 text-sm">
@@ -196,14 +229,14 @@ export default function UserDetailPage() {
       </Button>
       <ErrorBox message={update.error ? apiError(update.error).message : null} />
 
-      <PlanSheet
+      {isAdmin && <PlanSheet
         open={editing}
         onClose={() => setEditing(false)}
         planName={sub.planName ?? ''}
         monthlyFee={sub.monthlyFee}
         saving={update.isPending}
         onSave={(planName, monthlyFee) => update.mutate({ planName, monthlyFee })}
-      />
+      />}
     </div>
   );
 }

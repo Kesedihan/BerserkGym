@@ -75,9 +75,11 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
             <span className={cx('flex items-center gap-1.5 rounded-lg bg-black/50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur', c.official ? 'text-gold' : 'text-ink')}>
               <BadgeCheck className="size-3.5" /> {c.official ? 'Reto oficial' : c.visibility === 'FRIENDS' ? 'Solo amigos' : 'Reto comunitario'}
             </span>
-            <span className="flex items-center gap-1 text-sm font-bold text-gold">
-              <Zap className="size-4 fill-gold" /> +{c.xpReward} XP
-            </span>
+            {c.goalType !== 'ONE_RM' && (
+              <span className="flex items-center gap-1 text-sm font-bold text-gold">
+                <Zap className="size-4 fill-gold" /> +{c.xpReward} XP
+              </span>
+            )}
           </div>
           <div>
             <h3 className="text-[26px] font-bold leading-tight">{c.name}</h3>
@@ -86,13 +88,22 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
         </div>
       </button>
       <div className="p-4">
-        <div className="flex items-end justify-between">
-          <span className="text-lg">
-            {fmtNumber(c.progressValue)} / {fmtNumber(c.targetValue)} <span className="text-sm uppercase">{c.unit}</span>
-          </span>
-          <span className="display text-3xl text-gold">{fmtNumber(c.progressPct, 1)}%</span>
-        </div>
-        <ProgressBar className="mt-2 h-2" value={c.progressPct} marker />
+        {c.goalType === 'ONE_RM' ? (
+          <div className="text-lg">
+            <span className="block text-xs text-muted">Tu mejor 1RM · {c.exerciseName}</span>
+            <span className="font-bold">{c.progressValue > 0 ? fmtNumber(c.progressValue) : 'Sin marca'} {c.progressValue > 0 ? c.unit : ''}</span>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-end justify-between">
+              <span className="text-lg">
+                {fmtNumber(c.progressValue)} / {fmtNumber(c.targetValue ?? 0)} <span className="text-sm uppercase">{c.unit}</span>
+              </span>
+              <span className="display text-3xl text-gold">{fmtNumber(c.progressPct, 1)}%</span>
+            </div>
+            <ProgressBar className="mt-2 h-2" value={c.progressPct} marker />
+          </>
+        )}
         <div className="mt-3 flex justify-between text-sm text-muted">
           <span className="flex items-center gap-1.5">
             <Timer className="size-4" /> {c.status === 'UPCOMING' ? 'Próximamente' : timeLeft(c.endsAt)}

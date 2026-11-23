@@ -2,6 +2,7 @@ package com.berserkgym.workout;
 
 import com.berserkgym.challenge.ChallengeService;
 import com.berserkgym.common.ApiException;
+import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.exercise.Exercise;
 import com.berserkgym.exercise.ExerciseRepository;
 import com.berserkgym.exercise.MuscleGroup;
@@ -108,6 +109,9 @@ public class WorkoutService {
         session.setTitle(req.title() != null && !req.title().isBlank() ? req.title().trim()
                 : routine != null ? routine.getName() : "Entrenamiento libre");
         session.setNote(req.note());
+        List<String> photos = req.images() == null ? List.of() : req.images();
+        photos.forEach(ImageDataUrls::validateUpload);
+        session.setPhotos(String.join("\n", photos));
         session.setStartedAt(started);
         session.setFinishedAt(finished);
         session.setDurationMin(duration);
