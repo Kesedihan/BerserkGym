@@ -142,7 +142,7 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
           </div>
         )}
         <Field label="Nombre">
-          <Input value={form.name} maxLength={100} onChange={(e) => set('name', e.target.value)} placeholder="Press inclinado con mancuernas" />
+          <Input value={form.name} maxLength={150} onChange={(e) => set('name', e.target.value)} placeholder="Press inclinado con mancuernas" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Músculo">

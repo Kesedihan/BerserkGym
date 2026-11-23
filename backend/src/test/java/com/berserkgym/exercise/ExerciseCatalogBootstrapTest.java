@@ -54,6 +54,7 @@ class ExerciseCatalogBootstrapTest {
                         .containsEntry("0282", "Abdominales en banco declinado")
                         .containsEntry("3236", "Hip Thrust con banda elástica de rodillas")
                         .containsEntry("3297", "Back Lever");
+                assertThat(catalogNames(batch).values()).anyMatch(name -> name.length() > 100 && name.length() <= 150);
             } else if (sql.contains("SET name =")) {
                 assertThat(batch.getBatchSize()).isEqualTo(1324);
                 verify(statement).setString(1, "Abdominales 3/4");

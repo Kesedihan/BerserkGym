@@ -28,7 +28,8 @@ public class ExerciseController {
 
     public record ExerciseFilters(List<MuscleGroup> muscleGroups, List<String> equipmentTypes) {}
 
-    public record ExerciseRequest(@NotBlank String name, @NotNull MuscleGroup muscleGroup, @NotNull Mechanic mechanic,
+    public record ExerciseRequest(@NotBlank @jakarta.validation.constraints.Size(max = 150) String name,
+                                  @NotNull MuscleGroup muscleGroup, @NotNull Mechanic mechanic,
                                   @NotBlank String equipmentType, Long equipmentId, Long alternativeId,
                                   Exercise.LiftKey liftKey, String description,
                                   @jakarta.validation.constraints.Size(max = ImageDataUrls.MAX_DATA_URL_CHARS) String imageUrl,

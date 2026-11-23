@@ -1,0 +1,2 @@
+ALTER TABLE exercises
+    ALTER COLUMN name TYPE VARCHAR(150);
