@@ -231,6 +231,7 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
     setComments(data);
   };
   const shownComments = comments ?? item.latestComments;
+  const exercises = item.exercises ?? item.routine?.exercises ?? [];
 
   return (
     <article className="card p-4 animate-fade-up">
@@ -248,20 +249,22 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
       </header>
       <h3 className={cx('display mt-4', expanded ? 'text-[30px]' : 'text-xl')}>{item.title}</h3>
       {item.note && <p className="mt-1 text-sm text-muted">{item.note}</p>}
-      {item.routine && (
-        <details className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
-          <summary className="cursor-pointer text-sm font-semibold">
-            Rutina realizada: {item.routine.name} · {item.routine.exercises.length} ejercicios
-          </summary>
-          <ul className="mt-2 space-y-1 border-t border-line pt-2 text-sm text-muted">
-            {item.routine.exercises.map((exercise, index) => (
+      {exercises.length > 0 && (
+        <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
+          <div className="mb-2 text-xs font-semibold text-muted">
+            {item.routine ? `Ejercicios realizados · ${item.routine.name}` : `Ejercicios realizados · ${exercises.length}`}
+          </div>
+          <ul className="space-y-1.5 text-sm">
+            {exercises.map((exercise, index) => (
               <li key={`${exercise.name}-${index}`} className="flex justify-between gap-3">
                 <span className="min-w-0 truncate">{exercise.name}</span>
-                <span className="shrink-0">{exercise.sets} × {exercise.reps}{exercise.weightKg ? ` · ${fmtKg(exercise.weightKg)}` : ''}</span>
+                <span className="shrink-0 text-xs text-muted">
+                  {exercise.sets} series · {exercise.reps} reps{exercise.weightKg ? ` · máx. ${fmtKg(exercise.weightKg)}` : ''}
+                </span>
               </li>
             ))}
           </ul>
-        </details>
+        </div>
       )}
       {!!item.photoUrls?.length && (
         <div className={cx('mt-3 grid gap-2', item.photoUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>

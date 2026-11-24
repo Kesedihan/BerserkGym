@@ -4,11 +4,30 @@ import com.berserkgym.exercise.Exercise;
 import com.berserkgym.exercise.MuscleGroup;
 import java.time.Instant;
 import java.util.List;
+import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
+
+    interface FeedExerciseSummary {
+        Long getSessionId();
+        String getExerciseName();
+        Long getSetCount();
+        Long getReps();
+        Double getMaxWeightKg();
+    }
+
+    @Query("""
+            select ws.id as sessionId, e.name as exerciseName, count(s.id) as setCount,
+                   sum(s.reps) as reps, max(s.weightKg) as maxWeightKg
+            from WorkoutSet s join s.session ws join s.exercise e
+            where ws.id in :sessionIds
+            group by ws.id, e.id, e.name
+            order by ws.id, e.name
+            """)
+    List<FeedExerciseSummary> feedExerciseSummary(@Param("sessionIds") Collection<Long> sessionIds);
 
     @Query("select max(s.weightKg) from WorkoutSet s where s.session.user.id = :userId and s.exercise.id = :exerciseId")
     Double maxWeight(@Param("userId") Long userId, @Param("exerciseId") Long exerciseId);

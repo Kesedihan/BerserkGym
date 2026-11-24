@@ -10,7 +10,15 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['logo.svg', 'icons/pwa-icon.svg', 'icons/pwa-icon-192.png', 'icons/pwa-icon-512.png', 'icons/apple-touch-icon.png'],
+      includeAssets: [
+        'logo.svg',
+        'logoBerserk.jpeg',
+        'icons/logoBerserk.jpeg',
+        'icons/pwa-icon.svg',
+        'icons/pwa-icon-192.png',
+        'icons/pwa-icon-512.png',
+        'icons/apple-touch-icon.png',
+      ],
       manifest: {
         name: 'BerserkGym',
         short_name: 'BerserkGym',

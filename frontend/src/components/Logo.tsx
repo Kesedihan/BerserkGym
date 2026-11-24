@@ -1,7 +1,7 @@
 import { cx } from './ui';
 
 export function LogoMark({ className }: { className?: string }) {
-  return <img src="/logo.svg" alt="" className={cx('size-10 rounded-xl', className)} />;
+  return <img src="/logoBerserk.jpeg" alt="" className={cx('size-10 rounded-xl object-cover', className)} />;
 }
 
 export function Logo({ className, compact }: { className?: string; compact?: boolean }) {

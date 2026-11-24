@@ -12,6 +12,7 @@ import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.workout.WorkoutSession;
 import com.berserkgym.workout.WorkoutSessionRepository;
+import com.berserkgym.workout.WorkoutSetRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ class SocialServiceTest {
         when(follows.followingIds(1L)).thenReturn(List.of(2L, 3L));
         when(sessions.findFeed(anyCollection(), any())).thenReturn(List.of());
         SocialService service = new SocialService(friendships, follows, mock(UserRepository.class), sessions,
-                mock(RoutineRepository.class), mock(WorkoutLikeRepository.class), mock(WorkoutCommentRepository.class),
+                mock(WorkoutSetRepository.class), mock(RoutineRepository.class), mock(WorkoutLikeRepository.class), mock(WorkoutCommentRepository.class),
                 mock(StreakService.class), mock(NotificationService.class), Clock.systemUTC());
 
         assertThat(service.feed(1L, 0, 20)).isEmpty();
@@ -43,6 +44,7 @@ class SocialServiceTest {
         FriendshipRepository friendships = mock(FriendshipRepository.class);
         FollowRepository follows = mock(FollowRepository.class);
         WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
+        WorkoutSetRepository sets = mock(WorkoutSetRepository.class);
         WorkoutLikeRepository likes = mock(WorkoutLikeRepository.class);
         WorkoutCommentRepository comments = mock(WorkoutCommentRepository.class);
         User author = new User();
@@ -55,17 +57,27 @@ class SocialServiceTest {
         workout.setUser(author);
         workout.setTitle("Entrenamiento libre");
         workout.setFinishedAt(Instant.parse("2026-01-01T10:00:00Z"));
+        WorkoutSetRepository.FeedExerciseSummary exercise = mock(WorkoutSetRepository.FeedExerciseSummary.class);
+        when(exercise.getSessionId()).thenReturn(10L);
+        when(exercise.getExerciseName()).thenReturn("Press banca");
+        when(exercise.getSetCount()).thenReturn(3L);
+        when(exercise.getReps()).thenReturn(24L);
+        when(exercise.getMaxWeightKg()).thenReturn(40.0);
         when(friendships.friendIds(1L)).thenReturn(List.of(2L));
         when(follows.followingIds(1L)).thenReturn(List.of());
         when(sessions.findFeed(anyCollection(), any())).thenReturn(List.of(workout));
+        when(sets.feedExerciseSummary(anyCollection())).thenReturn(List.of(exercise));
         when(likes.countBySessionIds(anyCollection())).thenReturn(List.of());
         when(likes.likedByUser(anyLong(), anyCollection())).thenReturn(List.of());
         when(comments.findBySessions(anyCollection())).thenReturn(List.of());
         SocialService service = new SocialService(friendships, follows, mock(UserRepository.class), sessions,
-                mock(RoutineRepository.class), likes, comments, mock(StreakService.class),
+                sets, mock(RoutineRepository.class), likes, comments, mock(StreakService.class),
                 mock(NotificationService.class), Clock.systemUTC());
 
-        assertThat(service.feed(1L, 0, 20)).singleElement()
-                .extracting("authorLevel").isEqualTo("Berserker");
+        var feed = service.feed(1L, 0, 20);
+        assertThat(feed).hasSize(1);
+        assertThat(feed.get(0).authorLevel()).isEqualTo("Berserker");
+        assertThat(feed.get(0).exercises()).containsExactly(
+                new SocialDtos.FeedExercise("Press banca", 3, 24, 40.0));
     }
 }

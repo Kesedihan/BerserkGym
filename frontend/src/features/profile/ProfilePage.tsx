@@ -11,7 +11,7 @@ import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, Prog
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { fmtMonthYear, fmtNumber, pad2, parseDate } from '@/lib/format';
-import { unregisterPush } from '@/lib/native';
+import { useLogout } from '@/lib/use-logout';
 import type { Me } from '@/types/api';
 import { ProfileConnectionsSheet, ProfileStories } from './ProfileSocial';
 import { ExerciseRanksCard } from './ExerciseRanksCard';
@@ -27,6 +27,7 @@ export default function ProfilePage() {
   const [view, setView] = useState<'workouts' | 'stats'>('workouts');
   const [connections, setConnections] = useState<'FRIENDS' | 'FOLLOWERS' | 'FOLLOWING' | null>(null);
   const navigate = useNavigate();
+  const logout = useLogout();
 
   if (isLoading) return <Spinner />;
   if (error || !profile) return <ErrorBox message={apiError(error).message} />;
@@ -103,6 +104,16 @@ export default function ProfilePage() {
             </button>
           ))}
         </div>
+        <Button
+          variant="danger"
+          size="md"
+          block
+          className="mt-4"
+          icon={<LogOut className="size-4" />}
+          onClick={logout}
+        >
+          Cerrar sesión
+        </Button>
       </div>
 
       <Button block className="mt-4" icon={<QrCode className="size-5" />} onClick={() => navigate('/pass')}>
@@ -323,8 +334,7 @@ function ActivityCalendar() {
 
 function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: me } = useMe();
-  const { refreshToken, clear, setUser } = useAuth();
-  const navigate = useNavigate();
+  const { setUser } = useAuth();
   const qc = useQueryClient();
   const [form, setForm] = useState({
     fullName: '', nickname: '', email: '', heightCm: '', birthYear: '', strengthReferenceSex: '', avatarUrl: '',
@@ -362,14 +372,6 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
     },
   });
   const changePwd = useMutation({ mutationFn: () => api.post('/me/password', pwd), onSuccess: () => setPwd({ currentPassword: '', newPassword: '' }) });
-
-  const logout = async () => {
-    await unregisterPush();
-    if (refreshToken) await api.post('/auth/logout', { refreshToken }).catch(() => undefined);
-    clear();
-    qc.clear();
-    navigate('/welcome', { replace: true });
-  };
 
   return (
     <Sheet open={open} onClose={onClose} title="Tu cuenta" eyebrow="Ajustes">
@@ -423,9 +425,6 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
           </div>
         </div>
 
-        <Button variant="danger" block icon={<LogOut className="size-4" />} onClick={logout}>
-          Cerrar sesión
-        </Button>
       </div>
     </Sheet>
   );

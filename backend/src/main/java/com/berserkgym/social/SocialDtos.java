@@ -30,8 +30,10 @@ public final class SocialDtos {
 
     public record FeedRoutine(String name, List<FeedRoutineExercise> exercises) {}
 
+    public record FeedExercise(String name, int sets, int reps, Double weightKg) {}
+
     public record FeedItem(Long id, UserSummary author, String authorLevel, String title, String note, List<String> photoUrls,
-                           FeedRoutine routine,
+                           FeedRoutine routine, List<FeedExercise> exercises,
                            Instant finishedAt, int durationMin, double totalVolumeKg, int exerciseCount,
                            String prExerciseName, Double prWeightKg,
                            long likes, boolean likedByMe, long commentsCount, List<CommentDto> latestComments,

@@ -1,9 +1,7 @@
 import { Award, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, User, Users, Wrench, type LucideIcon } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
-import { unregisterPush } from '@/lib/native';
+import { useLogout } from '@/lib/use-logout';
 import { Logo } from '../Logo';
 import { Avatar, cx } from '../ui';
 
@@ -156,17 +154,8 @@ function BottomNav({ nav }: { nav: NavItem[] }) {
 }
 
 function SideNav({ nav }: { nav: NavItem[] }) {
-  const { user, refreshToken, clear } = useAuth();
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-
-  const logout = async () => {
-    await unregisterPush();
-    if (refreshToken) await api.post('/auth/logout', { refreshToken }).catch(() => undefined);
-    clear();
-    qc.clear();
-    navigate('/welcome');
-  };
+  const { user } = useAuth();
+  const logout = useLogout();
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line px-5 py-8 lg:flex">
@@ -190,16 +179,23 @@ function SideNav({ nav }: { nav: NavItem[] }) {
           </li>
         ))}
       </ul>
-      <div className="mt-auto flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
-        <Avatar initials={user?.initials ?? '?'} url={user?.avatarUrl} size="sm" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold">{user?.nickname}</div>
-          <div className="text-xs text-subtle">
-            {user?.role === 'ADMIN' ? 'Administrador' : user?.role === 'TRAINER' ? 'Entrenador' : user?.role === 'RECEPTION' ? 'Recepción' : 'Atleta'}
+      <div className="mt-auto rounded-2xl border border-line bg-surface p-3">
+        <div className="flex items-center gap-3">
+          <Avatar initials={user?.initials ?? '?'} url={user?.avatarUrl} size="sm" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold">{user?.nickname}</div>
+            <div className="text-xs text-subtle">
+              {user?.role === 'ADMIN' ? 'Administrador' : user?.role === 'TRAINER' ? 'Entrenador' : user?.role === 'RECEPTION' ? 'Recepción' : 'Atleta'}
+            </div>
           </div>
         </div>
-        <button onClick={logout} className="text-subtle hover:text-ink" aria-label="Cerrar sesión">
+        <button
+          type="button"
+          onClick={logout}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger transition hover:bg-danger/20"
+        >
           <LogOut className="size-4" />
+          Cerrar sesión
         </button>
       </div>
     </aside>

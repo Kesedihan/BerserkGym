@@ -493,6 +493,7 @@ export interface FeedItem {
   note: string | null;
   photoUrls: string[];
   routine: { name: string; exercises: { name: string; sets: number; reps: number; weightKg: number | null }[] } | null;
+  exercises: { name: string; sets: number; reps: number; weightKg: number | null }[];
   finishedAt: string;
   durationMin: number;
   totalVolumeKg: number;
