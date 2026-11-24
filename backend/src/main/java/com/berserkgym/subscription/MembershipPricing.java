@@ -49,6 +49,7 @@ public class MembershipPricing {
             case WEEK -> weeklyFee;
             case FORTNIGHT -> fortnightlyFee;
             case MONTH -> monthlyFee;
+            case CUSTOM -> throw new IllegalArgumentException("Un plan personalizado requiere una tarifa propia");
         };
     }
 
@@ -58,6 +59,7 @@ public class MembershipPricing {
             case WEEK -> weeklyPlanName;
             case FORTNIGHT -> fortnightlyPlanName;
             case MONTH -> monthlyPlanName;
+            case CUSTOM -> throw new IllegalArgumentException("Un plan personalizado requiere un nombre propio");
         };
     }
 }

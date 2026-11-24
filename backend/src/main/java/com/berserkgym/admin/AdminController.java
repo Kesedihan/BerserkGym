@@ -96,6 +96,12 @@ public class AdminController {
         return users.renew(me.id(), id, req);
     }
 
+    @PostMapping("/users/{id}/custom-plan")
+    public RenewalResult assignCustomPlan(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                          @Valid @RequestBody CustomPlanRequest req) {
+        return users.assignCustomPlan(me.id(), id, req);
+    }
+
     @PostMapping("/users/{id}/remind")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remind(@PathVariable Long id) {

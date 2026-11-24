@@ -60,4 +60,37 @@ class SubscriptionRenewalTest {
         assertThat(user.getPlanName()).isEqualTo("Día · Acceso total");
         assertThat(user.getPlanExpiresAt()).isEqualTo(LocalDate.of(2026, 3, 10));
     }
+
+    @Test
+    void customPlanKeepsItsNamePriceAndExactDurationAfterCurrentExpiry() {
+        Clock clock = Clock.fixed(Instant.parse("2026-03-10T12:00:00Z"), ZoneOffset.UTC);
+        PaymentRepository payments = mock(PaymentRepository.class);
+        when(payments.save(any(Payment.class))).thenAnswer(invocation -> {
+            Payment payment = invocation.getArgument(0);
+            payment.setId(42L);
+            return payment;
+        });
+        SubscriptionService service = new SubscriptionService(
+                new AppProperties("UTC", null, null, null,
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
+                payments, mock(NotificationService.class), mock(MembershipPricingRepository.class),
+                mock(MotivationalMessageService.class), clock);
+        User user = new User();
+        user.setId(7L);
+        user.setPlanExpiresAt(LocalDate.of(2026, 3, 15));
+        User admin = new User();
+        admin.setId(1L);
+
+        Payment payment = service.renewCustom(user, "Plan estudiante", new BigDecimal("25000"), 10,
+                PaymentMethod.CASH, admin);
+
+        assertThat(payment.getTerm()).isEqualTo(MembershipTerm.CUSTOM);
+        assertThat(payment.getAmount()).isEqualByComparingTo("25000");
+        assertThat(payment.getPeriodStart()).isEqualTo(LocalDate.of(2026, 3, 16));
+        assertThat(payment.getPeriodEnd()).isEqualTo(LocalDate.of(2026, 3, 25));
+        assertThat(user.getPlanName()).isEqualTo("Plan estudiante");
+        assertThat(user.getMembershipTerm()).isEqualTo(MembershipTerm.CUSTOM);
+        assertThat(user.getMonthlyFee()).isEqualByComparingTo("25000");
+        assertThat(user.getPlanExpiresAt()).isEqualTo(LocalDate.of(2026, 3, 25));
+    }
 }

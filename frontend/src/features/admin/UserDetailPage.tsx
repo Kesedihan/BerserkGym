@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminUser, useMembershipPricing } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Avatar, Badge, Button, cx, ErrorBox, PageTitle, Segmented, Spinner, Toggle } from '@/components/ui';
+import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Spinner, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtDateLong, fmtMoney, fmtTime } from '@/lib/format';
 import { MEMBERSHIP_TERM_LABEL, PAYMENT_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
@@ -15,6 +15,7 @@ import { STATUS_TONE } from './UsersPage';
 
 function expiryForTerm(base: Date, term: MembershipTerm) {
   const expiry = new Date(base);
+  if (term === 'CUSTOM') return expiry;
   if (term === 'MONTH') {
     const day = expiry.getDate();
     expiry.setDate(1);
@@ -36,14 +37,36 @@ export default function UserDetailPage() {
   const { data: pricing, error: pricingError } = useMembershipPricing(isAdmin || isReception);
   const [method, setMethod] = useState<PaymentMethod>('CARD');
   const [term, setTerm] = useState<MembershipTerm>('MONTH');
+  const [customPlanOpen, setCustomPlanOpen] = useState(false);
+  const [customName, setCustomName] = useState('');
+  const [customPrice, setCustomPrice] = useState('');
+  const [customDurationDays, setCustomDurationDays] = useState('');
   const navigate = useNavigate();
   const qc = useQueryClient();
   useEffect(() => {
-    if (u?.subscription.term) setTerm(u.subscription.term);
+    setTerm(u?.subscription.term && u.subscription.term !== 'CUSTOM' ? u.subscription.term : 'MONTH');
   }, [u?.subscription.term]);
+  useEffect(() => {
+    setCustomPlanOpen(false);
+    setCustomName('');
+    setCustomPrice('');
+    setCustomDurationDays('');
+  }, [id]);
 
   const renew = useMutation({
     mutationFn: () => api.post<RenewalResult>(`/admin/users/${id}/renew`, { term, method }).then((r) => r.data),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['admin'] });
+      navigate(`/admin/users/${id}/renewed`, { state: r });
+    },
+  });
+  const customPlan = useMutation({
+    mutationFn: () => api.post<RenewalResult>(`/admin/users/${id}/custom-plan`, {
+      name: customName.trim(),
+      price: Number(customPrice),
+      durationDays: Number(customDurationDays),
+      method,
+    }).then((r) => r.data),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['admin'] });
       navigate(`/admin/users/${id}/renewed`, { state: r });
@@ -92,6 +115,7 @@ export default function UserDetailPage() {
     WEEK: pricing?.weeklyFee,
     FORTNIGHT: pricing?.fortnightlyFee,
     MONTH: pricing?.monthlyFee,
+    CUSTOM: undefined,
   };
   const termLabels: { value: MembershipTerm; label: string }[] = [
     { value: 'DAY', label: 'Día' },
@@ -99,6 +123,14 @@ export default function UserDetailPage() {
     { value: 'FORTNIGHT', label: 'Quincena' },
     { value: 'MONTH', label: 'Mes' },
   ];
+  const customDays = Number(customDurationDays);
+  const customExpiry = new Date(base);
+  if (Number.isInteger(customDays) && customDays >= 1 && customDays <= 3650) {
+    customExpiry.setDate(customExpiry.getDate() + customDays);
+  }
+  const customPlanValid = customName.trim().length > 0
+    && Number.isFinite(Number(customPrice)) && Number(customPrice) >= 0
+    && Number.isInteger(customDays) && customDays >= 1 && customDays <= 3650;
   const box = {
     ACTIVE: { cls: 'bg-surface border-line', tone: 'text-ok', icon: <CheckCircle2 className="size-5" />, title: `Plan vigente · ${sub.daysLeft} días restantes` },
     EXPIRING: { cls: 'bg-warn-soft border-warn/20', tone: 'text-warn', icon: <Clock className="size-5" />, title: sub.message },
@@ -240,6 +272,54 @@ export default function UserDetailPage() {
       </p>
       <ErrorBox message={renew.error ? apiError(renew.error).message : null} />
       <ErrorBox message={pricingError ? apiError(pricingError).message : null} />
+
+      {isAdmin && (
+        <div className="mt-4">
+          <Button
+            variant="secondary"
+            block
+            onClick={() => setCustomPlanOpen((open) => !open)}
+          >
+            {customPlanOpen ? 'Cancelar plan personalizado' : 'Asignar plan personalizado'}
+          </Button>
+          {customPlanOpen && (
+            <div className="card mt-3 space-y-3 p-4">
+              <div>
+                <h3 className="font-semibold">Plan personalizado para {u.user.nickname}</h3>
+                <p className="mt-1 text-xs text-muted">
+                  Se suma después del vencimiento vigente; si no tiene plan activo, empieza hoy. Duración en días.
+                </p>
+              </div>
+              <Field label="Nombre del plan">
+                <Input value={customName} maxLength={80} onChange={(event) => setCustomName(event.target.value)} placeholder="Ej. Plan estudiante" />
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Precio (COP)">
+                  <Input type="number" min="0" step="1" inputMode="numeric" value={customPrice} onChange={(event) => setCustomPrice(event.target.value)} placeholder="0" />
+                </Field>
+                <Field label="Duración (días)">
+                  <Input type="number" min="1" max="3650" step="1" inputMode="numeric" value={customDurationDays} onChange={(event) => setCustomDurationDays(event.target.value)} placeholder="30" />
+                </Field>
+              </div>
+              <p className="text-xs text-subtle">
+                Nueva vigencia prevista: {Number.isInteger(customDays) && customDays >= 1 && customDays <= 3650
+                  ? fmtDate(customExpiry.toISOString())
+                  : 'Ingresa la duración para calcularla.'}
+              </p>
+              <Button
+                block
+                loading={customPlan.isPending}
+                disabled={!customPlanValid}
+                onClick={() => customPlan.mutate()}
+                icon={<CalendarCheck className="size-5" />}
+              >
+                Asignar y registrar pago
+              </Button>
+              <ErrorBox message={customPlan.error ? apiError(customPlan.error).message : null} />
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="card mt-6 p-5">
         <h2 className="display text-[24px]">Recordatorio push</h2>

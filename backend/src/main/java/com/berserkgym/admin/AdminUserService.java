@@ -89,6 +89,11 @@ public class AdminUserService {
 
     public record RenewRequest(@NotNull MembershipTerm term, PaymentMethod method) {}
 
+    public record CustomPlanRequest(@NotBlank @Size(max = 80) String name,
+                                   @NotNull @DecimalMin("0") @Digits(integer = 12, fraction = 0) BigDecimal price,
+                                   @NotNull @Min(1) @Max(3650) Integer durationDays,
+                                   PaymentMethod method) {}
+
     public record RenewalResult(UserSummary user, SubscriptionView subscription, PaymentDto payment) {}
 
     public record AdminUserUpdate(@Size(max = 80) String planName, @DecimalMin("0") BigDecimal monthlyFee, Boolean enabled) {}
@@ -138,6 +143,14 @@ public class AdminUserService {
         MembershipTerm term = req == null ? MembershipTerm.MONTH : req.term();
         Payment p = subscriptions.renew(u, term, req == null ? null : req.method(), admin);
         return new RenewalResult(UserSummary.of(u), subscriptions.view(u), PaymentDto.of(p));
+    }
+
+    @Transactional
+    public RenewalResult assignCustomPlan(Long adminId, Long userId, CustomPlanRequest req) {
+        User user = findAthlete(userId);
+        User admin = users.findById(adminId).orElseThrow();
+        Payment payment = subscriptions.renewCustom(user, req.name(), req.price(), req.durationDays(), req.method(), admin);
+        return new RenewalResult(UserSummary.of(user), subscriptions.view(user), PaymentDto.of(payment));
     }
 
     @Transactional

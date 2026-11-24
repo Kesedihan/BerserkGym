@@ -13,7 +13,7 @@ export type Visibility = 'PRIVATE' | 'PUBLIC';
 export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 export type GoalType = 'VOLUME_KG' | 'DAYS_TRAINED' | 'ONE_RM' | 'CONSECUTIVE_ATTENDANCE';
 export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER';
-export type MembershipTerm = 'DAY' | 'WEEK' | 'FORTNIGHT' | 'MONTH';
+export type MembershipTerm = 'DAY' | 'WEEK' | 'FORTNIGHT' | 'MONTH' | 'CUSTOM';
 
 export interface MembershipPricing {
   dailyFee: number;

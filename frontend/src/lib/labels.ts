@@ -64,6 +64,7 @@ export const MEMBERSHIP_TERM_LABEL: Record<MembershipTerm, string> = {
   WEEK: 'semana',
   FORTNIGHT: 'quincena',
   MONTH: 'mes',
+  CUSTOM: 'personalizado',
 };
 
 export const DAYS: DayOfWeek[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];

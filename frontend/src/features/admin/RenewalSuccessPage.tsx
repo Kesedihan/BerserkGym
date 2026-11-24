@@ -19,14 +19,19 @@ export default function RenewalSuccessPage() {
   return (
     <div className="pb-6">
       <AdminHeader action={<AdminMenu />} back={{ label: `Ficha de ${result.user.fullName}`, to: `/admin/users/${id}` }} />
-      <PageTitle title="Un mes más de fuerza." subtitle={`Renovación registrada · ${fmtDate(p.paidAt)}, ${fmtTime(p.paidAt)} h`} />
+      <PageTitle
+        title={p.term === 'CUSTOM' ? 'Plan personalizado asignado.' : 'Un mes más de fuerza.'}
+        subtitle={`${p.term === 'CUSTOM' ? 'Asignación registrada' : 'Renovación registrada'} · ${fmtDate(p.paidAt)}, ${fmtTime(p.paidAt)} h`}
+      />
 
       <div className="card mt-6 flex items-center gap-4 border-gold/40 bg-gold-soft p-4">
         <span className="grid size-11 place-items-center rounded-xl border border-gold text-gold">
           <Check className="size-5" />
         </span>
         <div>
-          <div className="font-semibold text-gold">Plan renovado correctamente</div>
+          <div className="font-semibold text-gold">
+            {p.term === 'CUSTOM' ? 'Plan personalizado asignado correctamente' : 'Plan renovado correctamente'}
+          </div>
           <div className="text-xs text-muted">Vigencia actualizada · Sin perder días</div>
         </div>
       </div>

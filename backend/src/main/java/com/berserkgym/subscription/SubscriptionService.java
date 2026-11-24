@@ -1,6 +1,7 @@
 package com.berserkgym.subscription;
 
 import com.berserkgym.admin.MotivationalMessageService;
+import com.berserkgym.common.ApiException;
 import com.berserkgym.common.AppProperties;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
@@ -75,6 +76,9 @@ public class SubscriptionService {
     /** Registra la tarifa y extiende el plan desde su vencimiento actual, o desde hoy si ya venció. */
     @Transactional
     public Payment renew(User user, MembershipTerm term, PaymentMethod method, User admin) {
+        if (term == MembershipTerm.CUSTOM) {
+            throw ApiException.badRequest("CUSTOM_TERM_REQUIRES_PLAN", "Usa la asignación de plan personalizado");
+        }
         LocalDate today = LocalDate.now(clock);
         LocalDate previous = user.getPlanExpiresAt();
         LocalDate base = previous != null && !previous.isBefore(today) ? previous : today.minusDays(1);
@@ -102,6 +106,36 @@ public class SubscriptionService {
         notifications.notify(user, NotificationType.PLAN_RENEWED, "Plan renovado",
                 "Tu suscripción está al día hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!", true);
         return p;
+    }
+
+    @Transactional
+    public Payment renewCustom(User user, String planName, BigDecimal amount, int durationDays,
+                               PaymentMethod method, User admin) {
+        LocalDate today = LocalDate.now(clock);
+        LocalDate previous = user.getPlanExpiresAt();
+        LocalDate base = previous != null && !previous.isBefore(today) ? previous : today.minusDays(1);
+        LocalDate newExpiry = base.plusDays(durationDays);
+        Payment payment = new Payment();
+        payment.setUser(user);
+        payment.setAmount(amount);
+        payment.setTerm(MembershipTerm.CUSTOM);
+        payment.setMethod(method != null ? method : PaymentMethod.CASH);
+        payment.setPreviousExpiry(previous);
+        payment.setPeriodStart(base.plusDays(1));
+        payment.setPeriodEnd(newExpiry);
+        payment.setRegisteredBy(admin);
+        payment.setPaidAt(clock.instant());
+        payments.save(payment);
+        payment.setReference("REN-%d-%02d%02d-%d".formatted(
+                today.getYear(), today.getMonthValue(), today.getDayOfMonth(), payment.getId()));
+
+        user.setPlanExpiresAt(newExpiry);
+        user.setPlanName(planName.trim());
+        user.setMembershipTerm(MembershipTerm.CUSTOM);
+        user.setMonthlyFee(amount);
+        notifications.notify(user, NotificationType.PLAN_RENEWED, "Plan personalizado asignado",
+                "Tu plan está activo hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!", true);
+        return payment;
     }
 
     /** RF-17: recordatorio push de pago. */
