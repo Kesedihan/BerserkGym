@@ -1,4 +1,4 @@
-import { Check, Flame, Plus, Repeat, Sparkles, Trophy, X } from 'lucide-react';
+import { Check, Flame, Info, Plus, Repeat, Sparkles, Trophy, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCompleteWorkout, useMe, useRoutine, useWorkoutProgression } from '@/api/hooks';
@@ -11,6 +11,7 @@ import { MUSCLE_LABEL } from '@/lib/labels';
 import { hapticSuccess } from '@/lib/native';
 import type { Exercise, WorkoutCompleted } from '@/types/api';
 import { ExercisePicker } from './ExercisePicker';
+import { ExerciseDetailsSheet } from './ExerciseDetailsSheet';
 import { ExerciseThumb } from './ExerciseRow';
 
 interface SetRow {
@@ -53,6 +54,7 @@ export default function WorkoutSessionPage() {
   const { data: me, isLoading: meLoading } = useMe();
   const [draft, setDraft] = useState<Draft | null>(() => loadDraft(routineId));
   const [picker, setPicker] = useState(false);
+  const [detailExerciseId, setDetailExerciseId] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [now, setNow] = useState(Date.now());
@@ -162,6 +164,13 @@ export default function WorkoutSessionPage() {
                 <div className="text-xs text-muted">
                   {MUSCLE_LABEL[b.exercise.muscleGroup]} · {b.exercise.equipmentType}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailExerciseId(b.exercise.id)}
+                  className="mt-1 flex items-center gap-1 text-xs font-semibold text-brand"
+                >
+                  <Info className="size-3.5" /> Ver detalles y pasos
+                </button>
               </div>
               <button onClick={() => update((d) => ({ ...d, blocks: d.blocks.filter((_, i) => i !== bi) }))} className="text-subtle hover:text-danger" aria-label="Quitar ejercicio">
                 <X className="size-5" />
@@ -301,6 +310,8 @@ export default function WorkoutSessionPage() {
           }],
         }))}
       />
+
+      <ExerciseDetailsSheet exerciseId={detailExerciseId} onClose={() => setDetailExerciseId(null)} />
 
       <Sheet open={!!result} onClose={() => navigate('/')}>
         {result && <CompletionSummary result={result} onDone={() => navigate('/')} />}

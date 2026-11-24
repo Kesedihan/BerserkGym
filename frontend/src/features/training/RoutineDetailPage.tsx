@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BookmarkPlus, Check, ChevronDown, Clock, MessageSquare, Pencil, Play, Timer } from 'lucide-react';
+import { BookmarkPlus, Check, ChevronDown, Clock, ExternalLink, MessageSquare, Pencil, Play, Timer } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useRoutine } from '@/api/hooks';
@@ -130,6 +130,16 @@ export default function RoutineDetailPage() {
                   </>
                 ) : (
                   <p className="text-sm text-muted">Este ejercicio aún no tiene pasos detallados. Consulta al entrenador antes de realizarlo.</p>
+                )}
+                {e.exercise.videoUrl && (
+                  <a
+                    href={e.exercise.videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white"
+                  >
+                    <Play className="size-4 fill-current" /> Ver video demostrativo <ExternalLink className="size-4" />
+                  </a>
                 )}
               </div>
             )}

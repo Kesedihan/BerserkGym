@@ -12,9 +12,11 @@ class ExerciseDtoTest {
         Exercise exercise = new Exercise();
         exercise.setImageUrl("https://example.test/first.jpg");
         exercise.setImageUrls("https://example.test/first.jpg|https://example.test/second.jpg");
+        exercise.setVideoUrl("https://youtu.be/example");
 
         assertThat(ExerciseDto.summary(exercise).imageUrls())
                 .containsExactly("https://example.test/first.jpg", "https://example.test/second.jpg");
+        assertThat(ExerciseDto.summary(exercise).videoUrl()).isEqualTo("https://youtu.be/example");
 
         exercise.setImageUrls(null);
         assertThat(ExerciseDto.summary(exercise).imageUrls())

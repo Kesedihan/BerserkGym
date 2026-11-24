@@ -6,6 +6,8 @@ import com.berserkgym.equipment.EquipmentRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
@@ -31,8 +33,9 @@ public class ExerciseController {
     public record ExerciseRequest(@NotBlank @jakarta.validation.constraints.Size(max = 150) String name,
                                   @NotNull MuscleGroup muscleGroup, @NotNull Mechanic mechanic,
                                   @NotBlank String equipmentType, Long equipmentId, Long alternativeId,
-                                  Exercise.LiftKey liftKey, String description,
+                                  Exercise.LiftKey liftKey, String description, @Size(max = 6000) String instructionsEs,
                                   @jakarta.validation.constraints.Size(max = ImageDataUrls.MAX_DATA_URL_CHARS) String imageUrl,
+                                  @Size(max = 2048) String videoUrl,
                                   Boolean rankable) {}
 
     @GetMapping("/api/exercises")
@@ -102,6 +105,7 @@ public class ExerciseController {
             throw ApiException.badRequest("INVALID_RANKING", "Los ejercicios de cardio no suman rangos musculares");
         }
         ImageDataUrls.validateReference(req.imageUrl());
+        String videoUrl = validatedVideoUrl(req.videoUrl());
         e.setName(req.name().trim());
         e.setMuscleGroup(req.muscleGroup());
         e.setMechanic(req.mechanic());
@@ -112,7 +116,27 @@ public class ExerciseController {
                 : exercises.findById(req.alternativeId()).orElseThrow(() -> ApiException.notFound("Ejercicio alternativo")));
         e.setLiftKey(req.liftKey());
         e.setDescription(req.description());
+        if (req.instructionsEs() != null) {
+            e.setInstructionsEs(req.instructionsEs().isBlank() ? null : req.instructionsEs().trim());
+        }
         e.setImageUrl(req.imageUrl());
+        e.setVideoUrl(videoUrl);
         e.setRankable(req.muscleGroup() != MuscleGroup.CARDIO && (req.rankable() == null || req.rankable()));
+    }
+
+    static String validatedVideoUrl(String value) {
+        if (value == null || value.isBlank()) return null;
+        String normalized = value.trim();
+        try {
+            URI uri = URI.create(normalized);
+            String scheme = uri.getScheme();
+            if (uri.getHost() == null || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                throw new IllegalArgumentException();
+            }
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("INVALID_EXERCISE_VIDEO_URL",
+                    "Ingresa un enlace de video válido que comience con http:// o https://");
+        }
+        return normalized;
     }
 }

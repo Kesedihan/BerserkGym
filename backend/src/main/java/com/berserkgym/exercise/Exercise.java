@@ -70,6 +70,9 @@ public class Exercise {
     @Column(name = "instructions_es", columnDefinition = "TEXT")
     private String instructionsEs;
 
+    @Column(name = "video_url", length = 2048)
+    private String videoUrl;
+
     @Column(nullable = false)
     private boolean rankable = true;
 

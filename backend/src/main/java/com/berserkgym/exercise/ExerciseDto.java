@@ -8,7 +8,7 @@ public record ExerciseDto(Long id, String name, MuscleGroup muscleGroup, Mechani
                           Long equipmentId, String equipmentCode, EquipmentStatus equipmentStatus, boolean available,
                           Long alternativeId, String alternativeName, Exercise.LiftKey liftKey, String description,
                           String imageUrl, List<String> imageUrls, String sourceId, String bodyPart, String target,
-                          List<String> secondaryMuscles, String instructionsEs, boolean rankable) {
+                          List<String> secondaryMuscles, String instructionsEs, String videoUrl, boolean rankable) {
 
     public static ExerciseDto of(Exercise e) {
         return from(e, true);
@@ -27,7 +27,7 @@ public record ExerciseDto(Long id, String name, MuscleGroup muscleGroup, Mechani
                 e.getDescription(), e.getImageUrl(), imageUrls(e), e.getSourceId(), e.getBodyPart(), e.getTarget(),
                 e.getSecondaryMuscles() == null || e.getSecondaryMuscles().isBlank()
                         ? List.of() : List.of(e.getSecondaryMuscles().split("\\|")),
-                includeInstructions ? e.getInstructionsEs() : null, e.isRankable());
+                includeInstructions ? e.getInstructionsEs() : null, e.getVideoUrl(), e.isRankable());
     }
 
     private static List<String> imageUrls(Exercise e) {

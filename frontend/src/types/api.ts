@@ -205,6 +205,7 @@ export interface Exercise {
   description: string | null;
   imageUrl: string | null;
   imageUrls: string[];
+  videoUrl: string | null;
   sourceId: string | null;
   bodyPart: string | null;
   target: string | null;

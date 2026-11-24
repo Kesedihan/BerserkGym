@@ -100,8 +100,11 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
     liftKey: (ex?.liftKey ?? '') as LiftKey | '',
     description: ex?.description ?? '',
     imageUrl: ex?.imageUrl ?? '',
+    videoUrl: ex?.videoUrl ?? '',
     rankable: ex?.rankable ?? true,
   });
+  const [editedInstructions, setEditedInstructions] = useState<string>();
+  const instructions = editedInstructions ?? exerciseDetails?.instructionsEs ?? '';
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const done = () => {
@@ -121,7 +124,9 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
         alternativeId: form.alternativeId ? Number(form.alternativeId) : null,
         liftKey: form.liftKey || null,
         description: form.description.trim() || null,
+        ...(editedInstructions === undefined ? {} : { instructionsEs: editedInstructions.trim() }),
         imageUrl: form.imageUrl.trim() || null,
+        videoUrl: form.videoUrl.trim() || null,
         rankable: form.rankable,
       };
       return ex ? api.put(`/admin/exercises/${ex.id}`, body) : api.post('/admin/exercises', body);
@@ -191,14 +196,24 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
         <Field label="Descripción (opcional)">
           <TextArea rows={2} value={form.description} onChange={(e) => set('description', e.target.value)} />
         </Field>
-        {exerciseDetails?.instructionsEs && (
-          <div className="card p-4">
-            <div className="text-sm font-semibold">Instrucciones del catálogo</div>
-            <ol className="mt-2 list-inside list-decimal space-y-1 text-xs text-muted">
-              {exerciseDetails.instructionsEs.split('\n').filter(Boolean).map((instruction, index) => <li key={index}>{instruction}</li>)}
-            </ol>
-          </div>
-        )}
+        <Field label="Pasos para realizarlo (opcional)" hint="Escribe un paso por línea. Se mostrarán en los detalles del ejercicio.">
+          <TextArea
+            rows={4}
+            maxLength={6000}
+            value={instructions}
+            onChange={(event) => setEditedInstructions(event.target.value)}
+            placeholder={'Colócate en la posición inicial.\nRealiza el movimiento de forma controlada.\nVuelve lentamente.'}
+          />
+        </Field>
+        <Field label="Video demostrativo (opcional)" hint="Pega un enlace público de YouTube u otro sitio (http o https).">
+          <Input
+            type="url"
+            maxLength={2048}
+            value={form.videoUrl}
+            onChange={(event) => set('videoUrl', event.target.value)}
+            placeholder="https://youtu.be/..."
+          />
+        </Field>
         <div className="card flex items-center justify-between gap-4 p-4">
           <div>
             <div className="font-semibold">Suma a rangos musculares</div>

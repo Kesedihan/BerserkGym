@@ -1,12 +1,13 @@
 import { Search } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { useExercise, useExerciseFilters, useExercises, useSavedExerciseIds, type ExerciseFilter } from '@/api/hooks';
-import { Button, EmptyState, ErrorBox, Input, Select, Sheet, Spinner } from '@/components/ui';
+import { useExerciseFilters, useExercises, useSavedExerciseIds, type ExerciseFilter } from '@/api/hooks';
+import { Button, EmptyState, ErrorBox, Input, Select, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
-import { MECHANIC_LABEL, MUSCLE_LABEL } from '@/lib/labels';
+import { MUSCLE_LABEL } from '@/lib/labels';
 import type { Exercise, MuscleGroup } from '@/types/api';
-import { ExerciseRow, ExerciseThumb, MaintenanceNotice } from './ExerciseRow';
+import { ExerciseRow } from './ExerciseRow';
+import { ExerciseDetailsSheet } from './ExerciseDetailsSheet';
 
 /** HU-04: catálogo filtrable por músculo, máquina y estado operativo. */
 export function ExercisesTab() {
@@ -19,10 +20,6 @@ export function ExercisesTab() {
   const { data: filters } = useExerciseFilters();
   const { data: savedIds = [] } = useSavedExerciseIds();
   const [detailId, setDetailId] = useState<number | null>(null);
-  const { data: detail, isLoading: detailLoading, error: detailError } = useExercise(detailId ?? undefined);
-  const detailImages = detail
-    ? [...new Set([detail.imageUrl, ...(detail.imageUrls ?? [])].filter((url): url is string => !!url))]
-    : [];
   const save = useMutation({
     mutationFn: ({ id, saved }: { id: number; saved: boolean }) =>
       saved ? api.delete(`/exercises/favorites/${id}`) : api.put(`/exercises/favorites/${id}`),
@@ -141,49 +138,7 @@ export function ExercisesTab() {
         Catálogo basado en <a className="underline" href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noreferrer">exercises-dataset</a> · Fotos coincidentes de <a className="underline" href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noreferrer">Free Exercise DB</a> (dominio público).
       </p>
 
-      <Sheet open={detailId !== null} onClose={() => setDetailId(null)} title={detail?.name ?? 'Ejercicio'} eyebrow={detail ? MUSCLE_LABEL[detail.muscleGroup] : 'Catálogo'}>
-        {detailLoading ? <Spinner /> : detailError ? <ErrorBox message={apiError(detailError).message} /> : detail && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              <ExerciseThumb exercise={detail} />
-              <div className="text-sm text-muted">
-                <div>{detail.equipmentType}</div>
-                {detail.equipmentCode && <div>Equipo: {detail.equipmentCode}</div>}
-                <div>{MECHANIC_LABEL[detail.mechanic]}</div>
-                {detail.target && <div>Enfoque: {detail.target}</div>}
-              </div>
-            </div>
-            {detailImages.length > 0 && (
-              <div className="grid grid-cols-2 gap-3">
-                {detailImages.map((url, index) => (
-                  <img
-                    key={url}
-                    src={url}
-                    alt={`${detail.name}, posición ${index + 1}`}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    className="aspect-square w-full rounded-xl bg-surface-2 object-contain"
-                  />
-                ))}
-              </div>
-            )}
-            <MaintenanceNotice exercise={detail} />
-            {detail.secondaryMuscles.length > 0 && (
-              <p className="text-xs text-subtle">También trabaja: {detail.secondaryMuscles.join(', ')}</p>
-            )}
-            {detail.instructionsEs ? (
-              <ol className="list-inside list-decimal space-y-2 text-sm text-muted">
-                {detail.instructionsEs.split('\n').filter(Boolean).map((instruction, index) => <li key={index}>{instruction}</li>)}
-              </ol>
-            ) : (
-              <p className="text-sm text-muted">
-                {detail.description ?? 'Mantén una técnica controlada, usa un rango de movimiento cómodo y pide ayuda al staff si es tu primera vez.'}
-              </p>
-            )}
-            {!detail.rankable && <p className="rounded-xl bg-surface-2 p-3 text-xs text-muted">Este ejercicio cuenta para tu actividad y racha, pero no suma a rangos musculares.</p>}
-          </div>
-        )}
-      </Sheet>
+      <ExerciseDetailsSheet exerciseId={detailId} onClose={() => setDetailId(null)} />
     </div>
   );
 }
