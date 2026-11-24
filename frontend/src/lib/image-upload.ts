@@ -1,5 +1,5 @@
 const MAX_FILE_BYTES = 12_000_000;
-const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const DATA_URL_PREFIX = 'data:image/jpeg;base64,';
 
 export async function compressImage(
@@ -13,7 +13,12 @@ export async function compressImage(
     throw new Error('La foto original no puede superar 12 MB.');
   }
 
-  const bitmap = await createImageBitmap(file);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error('No se pudo abrir la imagen. Prueba con JPG, PNG o WebP.');
+  }
   try {
     const maxDataUrlChars = DATA_URL_PREFIX.length + Math.ceil(maxBytes / 3) * 4;
     let scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));

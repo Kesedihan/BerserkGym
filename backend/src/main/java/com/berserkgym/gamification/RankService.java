@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RankService {
 
     private static final int MIN_RANK_COHORT_SIZE = 2;
+    private static final int MIN_MUSCLE_COHORT_SIZE = 2;
 
     private final MuscleProgressRepository progress;
     private final NotificationService notifications;
@@ -181,8 +182,11 @@ public class RankService {
         EnumMap<MuscleGroup, String> sourcesByMuscle = new EnumMap<>(MuscleGroup.class);
         for (MuscleGroup muscle : cohortScores.keySet()) {
             double ownScore = scores.get(user.getId()).get(muscle);
-            Double localPercentile = ownScore > 0
-                    ? RankRules.percentileRank(cohortScores.get(muscle), ownScore) : null;
+            List<Double> comparableScores = cohortScores.get(muscle).stream()
+                    .filter(score -> score != null && score > 0)
+                    .toList();
+            Double localPercentile = ownScore > 0 && comparableScores.size() >= MIN_MUSCLE_COHORT_SIZE
+                    ? RankRules.percentileRank(comparableScores, ownScore) : null;
             StrengthPercentile standard = standardPercentiles.get(muscle);
             if (standard != null && (localPercentile == null || standard.percentile() > localPercentile)) {
                 percentilesByUser.put(muscle, standard.percentile());
@@ -190,7 +194,7 @@ public class RankService {
                 sourcesByMuscle.put(muscle, "OPENPOWERLIFTING");
             } else if (localPercentile != null) {
                 percentilesByUser.put(muscle, localPercentile);
-                samplesByMuscle.put(muscle, cohort.size());
+                samplesByMuscle.put(muscle, comparableScores.size());
                 sourcesByMuscle.put(muscle, "LOCAL_COHORT");
             }
         }
@@ -203,8 +207,8 @@ public class RankService {
                 .map(m -> muscleRank(m, ownProgress.get(m), ownStats.get(m), percentilesByUser.get(m),
                         samplesByMuscle.getOrDefault(m, 0), sourcesByMuscle.getOrDefault(m, "NONE")))
                 .toList();
-        double overallPercentile = MuscleGroup.rankableGroups().stream()
-                .mapToDouble(muscle -> percentilesByUser.getOrDefault(muscle, 0.0))
+        double overallPercentile = percentilesByUser.values().stream()
+                .mapToDouble(Double::doubleValue)
                 .average().orElse(0);
         RankRules.PercentileRank overall = RankRules.percentileRank(overallPercentile);
         OverallRank global = new OverallRank(overall.name(), overall.sublevel(), overallPercentile,

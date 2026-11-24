@@ -1,6 +1,7 @@
 package com.berserkgym.workout;
 
 import com.berserkgym.common.ApiException;
+import com.berserkgym.exercise.MuscleGroup;
 import com.berserkgym.security.AuthUser;
 import com.berserkgym.workout.WorkoutDtos.*;
 import jakarta.validation.Valid;
@@ -60,5 +61,11 @@ public class WorkoutController {
     @GetMapping("/exercises")
     public List<TrainedExercise> trainedExercises(@AuthenticationPrincipal AuthUser me) {
         return service.trainedExercises(me.id());
+    }
+
+    @GetMapping("/muscles/{muscle}/exercises")
+    public List<MuscleExercise> trainedExercisesByMuscle(@AuthenticationPrincipal AuthUser me,
+                                                         @PathVariable MuscleGroup muscle) {
+        return service.trainedExercisesByMuscle(me.id(), muscle);
     }
 }

@@ -16,6 +16,7 @@ const RANK_COLORS = [
   '#FAFAFA', '#FAFAFA', '#FAFAFA',
 ];
 const COLORS = [BASE_COLOR, ...RANK_COLORS];
+const WORKOUT_COLOR = '#60A5FA';
 const BODY_PARTS: Slug[] = [
   'abs', 'adductors', 'ankles', 'biceps', 'calves', 'chest', 'deltoids', 'feet',
   'forearm', 'gluteal', 'hamstring', 'hands', 'hair', 'head', 'knees',
@@ -31,7 +32,9 @@ const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]
     CORE: ['abs', 'obliques'],
     FOREARMS: ['forearm'],
     QUADRICEPS: ['quadriceps'],
+    ADDUCTORS: ['adductors'],
     CALVES: ['calves'],
+    NECK: ['neck'],
   },
   back: {
     SHOULDERS: ['deltoids'],
@@ -40,7 +43,9 @@ const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]
     FOREARMS: ['forearm'],
     GLUTES: ['gluteal'],
     HAMSTRINGS: ['hamstring'],
+    ADDUCTORS: ['adductors'],
     CALVES: ['calves'],
+    NECK: ['neck'],
   },
 };
 
@@ -62,12 +67,16 @@ export function BodyMap({
   sex = 'M',
   activeMuscle,
   onActiveMuscleChange,
+  onMuscleClick,
+  highlightedMuscles = [],
 }: {
   ranks: MuscleRank[];
   side: BodySide;
   sex?: 'M' | 'F';
   activeMuscle: MuscleGroup | null;
   onActiveMuscleChange: (muscle: MuscleGroup | null) => void;
+  onMuscleClick: (muscle: MuscleGroup) => void;
+  highlightedMuscles?: MuscleGroup[];
 }) {
   const byMuscle = Object.fromEntries(ranks.map((rank) => [rank.muscle, rank])) as Record<MuscleGroup, MuscleRank | undefined>;
   const slugToMuscle = Object.fromEntries(
@@ -77,7 +86,9 @@ export function BodyMap({
   ) as Partial<Record<Slug, MuscleGroup>>;
   const data = BODY_PARTS.map((slug) => {
     const muscle = slugToMuscle[slug];
-    const intensity = percentileIntensity(muscle ? byMuscle[muscle] : undefined);
+    const intensity = muscle && highlightedMuscles.includes(muscle)
+      ? COLORS.length + 1
+      : percentileIntensity(muscle ? byMuscle[muscle] : undefined);
     return { slug, leftSideIntensity: intensity, rightSideIntensity: intensity };
   });
   const activeSlugs = activeMuscle ? MUSCLE_SLUGS[side][activeMuscle] ?? [] : [];
@@ -115,14 +126,18 @@ export function BodyMap({
       `}</style>
       <Body
         data={data}
-        colors={COLORS}
+        colors={[...COLORS, WORKOUT_COLOR]}
         side={side}
         gender={sex === 'F' ? 'female' : 'male'}
         scale={1.12}
         border="#3F3F46"
         onBodyPartClick={(part) => {
           if (!part.slug) return;
-          onActiveMuscleChange(slugToMuscle[part.slug] ?? null);
+          const muscle = slugToMuscle[part.slug];
+          if (muscle) {
+            onActiveMuscleChange(muscle);
+            onMuscleClick(muscle);
+          }
         }}
       />
     </div>

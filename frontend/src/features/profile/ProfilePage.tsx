@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, LogOut, Pencil, Plus, QrCode, SlidersHorizontal } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dumbbell, LogOut, Pencil, Plus, QrCode, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMe, useProfile, useStrength, useStreak, useTrainedExercises, useWeight } from '@/api/hooks';
+import { useMe, useProfile, usePublicProfile, useRanks, useStrength, useStreak, useTrainedExercises, useWeight } from '@/api/hooks';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ImageUploadField } from '@/components/ImageUpload';
 import { TrendChart } from '@/components/TrendChart';
@@ -12,12 +12,19 @@ import { useAuth } from '@/lib/auth-store';
 import { fmtMonthYear, fmtNumber, pad2, parseDate } from '@/lib/format';
 import { unregisterPush } from '@/lib/native';
 import type { Me } from '@/types/api';
+import { ProfileConnectionsSheet, ProfileStories } from './ProfileSocial';
+import { ExerciseRanksCard } from './ExerciseRanksCard';
+import { WorkoutHistoryTab } from './WorkoutHistoryTab';
 
 /** RF-13 / HU-06: estadísticas personales y evolución. */
 export default function ProfilePage() {
   const { data: profile, isLoading, error } = useProfile();
+  const publicProfile = usePublicProfile(profile?.user.id);
+  const ranks = useRanks();
   const [months, setMonths] = useState(3);
   const [settings, setSettings] = useState(false);
+  const [view, setView] = useState<'workouts' | 'stats'>('workouts');
+  const [connections, setConnections] = useState<'FRIENDS' | 'FOLLOWERS' | 'FOLLOWING' | null>(null);
   const navigate = useNavigate();
 
   if (isLoading) return <Spinner />;
@@ -70,38 +77,91 @@ export default function ProfilePage() {
             </div>
           ))}
         </div>
+        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3">
+          {([
+            ['FRIENDS', profile.friends, 'Amigos'],
+            ['FOLLOWERS', publicProfile.data?.followers ?? 0, 'Seguidores'],
+            ['FOLLOWING', publicProfile.data?.following ?? 0, 'Siguiendo'],
+          ] as const).map(([type, count, label]) => (
+            <button key={type} type="button" onClick={() => setConnections(type)} className="text-left">
+              <span className="display block text-2xl">{fmtNumber(count)}</span>
+              <span className="text-xs text-muted">{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <Button block className="mt-4" icon={<QrCode className="size-5" />} onClick={() => navigate('/pass')}>
         Pase QR de Ingreso
       </Button>
 
-      <div className="mb-3 mt-8 flex items-end justify-between">
-        <h2 className="display text-[26px]">Mi evolución</h2>
-        <div className="flex gap-1">
-          {[1, 3, 6].map((m) => (
-            <button key={m} onClick={() => setMonths(m)} className={cx('rounded-lg px-2.5 py-1 text-xs font-semibold', months === m ? 'bg-brand-soft text-[#ff8a80]' : 'text-subtle')}>
-              {m}M
-            </button>
-          ))}
-        </div>
+      <div className="mt-5 grid grid-cols-2 rounded-2xl border border-line bg-surface p-1">
+        <button
+          type="button"
+          aria-pressed={view === 'workouts'}
+          onClick={() => setView('workouts')}
+          className={cx('flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition', view === 'workouts' ? 'bg-surface-3 text-ink' : 'text-muted')}
+        >
+          <Dumbbell className="size-5" /> Entrenos
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === 'stats'}
+          onClick={() => setView('stats')}
+          className={cx('flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition', view === 'stats' ? 'bg-surface-3 text-ink' : 'text-muted')}
+        >
+          <TrendingUp className="size-5" /> Estadísticas
+        </button>
       </div>
-      <WeightCard months={months} />
-      <StrengthCard months={months} />
 
-      <div className="mb-3 mt-8 flex items-end justify-between">
-        <h2 className="display text-[26px]">Días que suman</h2>
-        <span className="pb-1 text-xs text-muted">Calendario de actividad</span>
-      </div>
-      <ActivityCalendar />
+      <ProfileStories profileId={profile.user.id} owner canView />
+
+      {view === 'workouts' ? (
+        <section className="mt-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="display text-[26px]">Historial de entrenos</h2>
+            <span className="text-xs text-muted">{fmtNumber(profile.totalWorkouts)} en total</span>
+          </div>
+          <WorkoutHistoryTab />
+        </section>
+      ) : (
+        <>
+          <div className="mb-3 mt-6 flex items-end justify-between">
+            <h2 className="display text-[26px]">Mi evolución</h2>
+            <div className="flex gap-1">
+              {[1, 3, 6].map((m) => (
+                <button key={m} onClick={() => setMonths(m)} className={cx('rounded-lg px-2.5 py-1 text-xs font-semibold', months === m ? 'bg-brand-soft text-[#ff8a80]' : 'text-subtle')}>
+                  {m}M
+                </button>
+              ))}
+            </div>
+          </div>
+          <ExerciseRanksCard lifts={ranks.data?.strengthLifts} isLoading={ranks.isLoading} error={ranks.error} />
+          <WeightCard months={months} />
+          <StrengthCard months={months} />
+
+          <div className="mb-3 mt-8 flex items-end justify-between">
+            <h2 className="display text-[26px]">Días en el gimnasio</h2>
+            <span className="pb-1 text-xs text-muted">Calendario de visitas</span>
+          </div>
+          <ActivityCalendar />
+        </>
+      )}
+
+      <ProfileConnectionsSheet
+        profileId={profile.user.id}
+        open={connections !== null}
+        onClose={() => setConnections(null)}
+        initialType={connections ?? 'FRIENDS'}
+      />
 
       <SettingsSheet open={settings} onClose={() => setSettings(false)} />
     </div>
   );
 }
 
-function WeightCard({ months }: { months: number }) {
-  const { data } = useWeight(months);
+export function WeightCard({ months, profileId }: { months: number; profileId?: number }) {
+  const { data } = useWeight(months, profileId);
   const [adding, setAdding] = useState(false);
   const [value, setValue] = useState('');
   const qc = useQueryClient();
@@ -118,9 +178,11 @@ function WeightCard({ months }: { months: number }) {
     <div className="card p-4">
       <div className="flex items-center justify-between">
         <span className="font-semibold">Peso corporal</span>
-        <button onClick={() => setAdding(true)} className="text-brand" aria-label="Registrar peso">
-          <Plus className="size-5" />
-        </button>
+        {!profileId && (
+          <button onClick={() => setAdding(true)} className="text-brand" aria-label="Registrar peso">
+            <Plus className="size-5" />
+          </button>
+        )}
       </div>
       <div className="mt-2 flex items-end justify-between">
         <span className="display text-4xl">{data?.currentKg ? `${fmtNumber(data.currentKg, 1)} kg` : '—'}</span>
@@ -135,7 +197,7 @@ function WeightCard({ months }: { months: number }) {
         <TrendChart points={(data?.points ?? []).map((p) => ({ date: p.date, value: p.weightKg }))} color="#ff6f61" unit="kg" />
       </div>
       <div className="mt-1 text-xs text-subtle">
-        Inicio: {data?.initialKg ?? '—'} kg · Altura: {data?.heightCm ?? '—'} cm
+        Inicio: {data?.initialKg ?? '—'} kg{!profileId && ` · Altura: ${data?.heightCm ?? '—'} cm`}
       </div>
       <Sheet open={adding} onClose={() => setAdding(false)} title="Registrar peso" eyebrow="Hoy">
         <Field label="Peso actual (kg)">
@@ -150,15 +212,15 @@ function WeightCard({ months }: { months: number }) {
   );
 }
 
-function StrengthCard({ months }: { months: number }) {
-  const { data: exercises } = useTrainedExercises();
+export function StrengthCard({ months, profileId }: { months: number; profileId?: number }) {
+  const { data: exercises } = useTrainedExercises(profileId);
   const [exerciseId, setExerciseId] = useState<number>();
   useEffect(() => {
     if (!exerciseId && exercises?.length) {
       setExerciseId((exercises.find((e) => e.name === 'Press de banca') ?? exercises[0]).id);
     }
   }, [exercises, exerciseId]);
-  const { data } = useStrength(exerciseId, months);
+  const { data } = useStrength(exerciseId, months, profileId);
   const diff = data?.first != null && data?.last != null ? data.last - data.first : null;
 
   return (
@@ -234,7 +296,7 @@ function ActivityCalendar() {
         })}
       </div>
       <div className="mt-3 flex justify-between text-xs text-muted">
-        <span>{data?.activeDays.length ?? 0} días entrenados</span>
+        <span>{data?.activeDays.length ?? 0} días con visita o entreno</span>
       </div>
       {data && (
         <div className="mt-2 text-xs text-[#ff6f61]">

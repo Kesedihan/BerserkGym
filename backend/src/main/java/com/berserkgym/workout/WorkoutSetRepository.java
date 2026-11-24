@@ -24,6 +24,26 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     @Query("select distinct s.exercise from WorkoutSet s where s.session.user.id = :userId")
     List<Exercise> trainedExercises(@Param("userId") Long userId);
 
+    interface MuscleExerciseSummary {
+        Long getExerciseId();
+        String getExerciseName();
+        Long getSetCount();
+        Double getTotalVolumeKg();
+        Double getBestEstimatedOneRmKg();
+    }
+
+    @Query("""
+            select e.id as exerciseId, e.name as exerciseName, count(s.id) as setCount,
+                   sum(s.weightKg * s.reps) as totalVolumeKg,
+                   max(case when s.reps between 1 and 10 and s.weightKg > 0
+                       then s.weightKg * (1.0 + s.reps / 30.0) else 0.0 end) as bestEstimatedOneRmKg
+            from WorkoutSet s join s.session ws join s.exercise e
+            where ws.user.id = :userId and e.muscleGroup = :muscle and e.rankable = true
+            group by e.id, e.name order by e.name
+            """)
+    List<MuscleExerciseSummary> trainedExercisesByMuscle(@Param("userId") Long userId,
+                                                         @Param("muscle") MuscleGroup muscle);
+
     @Query("""
             select e.liftKey, max(s.weightKg * (1.0 + s.reps / 30.0))
             from WorkoutSet s join s.session ws join s.exercise e

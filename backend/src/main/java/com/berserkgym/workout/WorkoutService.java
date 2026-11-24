@@ -110,7 +110,8 @@ public class WorkoutService {
                 : routine != null ? routine.getName() : "Entrenamiento libre");
         session.setNote(req.note());
         List<String> photos = req.images() == null ? List.of() : req.images();
-        photos.forEach(ImageDataUrls::validateUpload);
+        photos.forEach(photo -> ImageDataUrls.validateUpload(photo, ImageDataUrls.MAX_WORKOUT_UPLOAD_BYTES,
+                ImageDataUrls.MAX_WORKOUT_DATA_URL_CHARS));
         session.setPhotos(String.join("\n", photos));
         session.setStartedAt(started);
         session.setFinishedAt(finished);
@@ -186,6 +187,10 @@ public class WorkoutService {
                 .map(WorkoutSummary::of).toList();
     }
 
+    public long count(Long userId) {
+        return sessions.countByUserId(userId);
+    }
+
     @Transactional(readOnly = true)
     public List<ProgressionAdvice> progression(Long userId, List<Long> requestedExerciseIds) {
         List<Long> exerciseIds = requestedExerciseIds.stream().filter(Objects::nonNull).distinct().toList();
@@ -215,6 +220,19 @@ public class WorkoutService {
         if (!isAdmin && !s.getUser().getId().equals(userId)) {
             throw ApiException.forbidden("No puedes ver este entrenamiento");
         }
+        return detail(s);
+    }
+
+    @Transactional(readOnly = true)
+    public WorkoutDetail profileDetail(Long profileId, Long sessionId) {
+        WorkoutSession s = sessions.findById(sessionId).orElseThrow(() -> ApiException.notFound("Entrenamiento"));
+        if (!s.getUser().getId().equals(profileId)) {
+            throw ApiException.notFound("Entrenamiento");
+        }
+        return detail(s);
+    }
+
+    private WorkoutDetail detail(WorkoutSession s) {
         Map<Exercise, List<WorkoutSet>> grouped = s.getSets().stream()
                 .collect(Collectors.groupingBy(WorkoutSet::getExercise, LinkedHashMap::new, Collectors.toList()));
         List<ExerciseLog> logs = grouped.entrySet().stream().map(en -> new ExerciseLog(en.getKey().getId(),
@@ -238,5 +256,14 @@ public class WorkoutService {
     public List<TrainedExercise> trainedExercises(Long userId) {
         return sets.trainedExercises(userId).stream().map(e -> new TrainedExercise(e.getId(), e.getName()))
                 .sorted(Comparator.comparing(TrainedExercise::name)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MuscleExercise> trainedExercisesByMuscle(Long userId, MuscleGroup muscle) {
+        if (!MuscleGroup.rankableGroups().contains(muscle)) return List.of();
+        return sets.trainedExercisesByMuscle(userId, muscle).stream()
+                .map(exercise -> new MuscleExercise(exercise.getExerciseId(), exercise.getExerciseName(),
+                        exercise.getSetCount(), exercise.getTotalVolumeKg(), exercise.getBestEstimatedOneRmKg()))
+                .toList();
     }
 }

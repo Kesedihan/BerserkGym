@@ -1,4 +1,4 @@
-import { ImagePlus, X } from 'lucide-react';
+import { Camera, ImagePlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { compressImage } from '@/lib/image-upload';
 
@@ -43,7 +43,7 @@ export function ImageUploadField({
         {value ? 'Cambiar foto' : 'Subir foto'}
         <input
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
           className="sr-only"
           onChange={(e) => {
             const input = e.currentTarget;
@@ -51,7 +51,7 @@ export function ImageUploadField({
           }}
         />
       </label>
-      <p className="text-xs text-subtle">JPG, PNG o WebP. Máximo {Math.round(maxBytes / 1000)} KB; se comprime antes de guardarse.</p>
+      <p className="text-xs text-subtle">JPG, PNG, WebP o HEIC/HEIF. Máximo {Math.round(maxBytes / 1000)} KB; se comprime antes de guardarse.</p>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
   );
@@ -76,7 +76,7 @@ export function ImageGalleryUpload({
       return;
     }
     try {
-      const photos = await Promise.all(selected.map((file) => compressImage(file)));
+      const photos = await Promise.all(selected.map((file) => compressImage(file, { maxBytes: 2_000_000, maxDimension: 1920 })));
       onChange([...value, ...photos]);
       setError(null);
     } catch (e) {
@@ -104,21 +104,36 @@ export function ImageGalleryUpload({
         </div>
       )}
       {value.length < maxImages && (
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm font-semibold text-muted hover:text-ink">
-          <ImagePlus className="size-4 text-brand" /> Agregar foto ({value.length}/{maxImages})
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              const input = e.currentTarget;
-              void upload(input.files).finally(() => { input.value = ''; });
-            }}
-          />
-        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm font-semibold text-muted hover:text-ink">
+            <ImagePlus className="size-4 text-brand" /> Subir foto
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                const input = e.currentTarget;
+                void upload(input.files).finally(() => { input.value = ''; });
+              }}
+            />
+          </label>
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm font-semibold text-muted hover:text-ink">
+            <Camera className="size-4 text-brand" /> Tomar foto
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={(e) => {
+                const input = e.currentTarget;
+                void upload(input.files).finally(() => { input.value = ''; });
+              }}
+            />
+          </label>
+        </div>
       )}
-      <p className="text-xs text-subtle">Hasta {maxImages} fotos, de máximo 450 KB cada una.</p>
+      <p className="text-xs text-subtle">Hasta {maxImages} fotos, máximo 2 MB cada una. Se comprimen automáticamente y quedan adjuntas al entrenamiento.</p>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
   );

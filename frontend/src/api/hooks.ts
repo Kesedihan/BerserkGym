@@ -13,8 +13,19 @@ export const useMe = (enabled = true) => useQuery({ queryKey: ['me'], queryFn: (
 
 export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: () => get<T.ProfileView>('/me/profile') });
 
-export const useWeight = (months: number) =>
-  useQuery({ queryKey: ['weight', months], queryFn: () => get<T.WeightSeries>('/me/weight', { months }), placeholderData: keepPreviousData });
+export const usePublicProfile = (profileId: number | undefined) =>
+  useQuery({
+    queryKey: ['public-profile', profileId],
+    queryFn: () => get<T.PublicProfileView>(`/profiles/${profileId}`),
+    enabled: profileId !== undefined,
+  });
+
+export const useWeight = (months: number, profileId?: number) =>
+  useQuery({
+    queryKey: profileId ? ['profile-weight', profileId, months] : ['weight', months],
+    queryFn: () => get<T.WeightSeries>(profileId ? `/profiles/${profileId}/weight` : '/me/weight', { months }),
+    placeholderData: keepPreviousData,
+  });
 
 export const useQrPass = () =>
   useQuery({
@@ -36,6 +47,20 @@ export const useFriendRankComparison = (friendId: number | null) =>
 
 export const useStreak = (month?: string) =>
   useQuery({ queryKey: ['streak', month], queryFn: () => get<T.StreakPage>('/streak/me', month ? { month } : undefined), placeholderData: keepPreviousData });
+
+export const usePublicRanks = (profileId: number | undefined) =>
+  useQuery({
+    queryKey: ['public-ranks', profileId],
+    queryFn: () => get<T.PublicRanksView>(`/profiles/${profileId}/ranks`),
+    enabled: profileId !== undefined,
+  });
+
+export const usePublicAttendance = (profileId: number | undefined, months = 6) =>
+  useQuery({
+    queryKey: ['public-attendance', profileId, months],
+    queryFn: () => get<string[]>(`/profiles/${profileId}/attendance`, { months }),
+    enabled: profileId !== undefined,
+  });
 
 export const useNotifications = () =>
   useQuery({ queryKey: ['notifications'], queryFn: () => get<{ unread: number; items: T.NotificationDto[] }>('/notifications') });
@@ -75,13 +100,23 @@ export const useSavedExerciseIds = () =>
 export const useExerciseFilters = () =>
   useQuery({ queryKey: ['exercise-filters'], queryFn: () => get<{ muscleGroups: T.MuscleGroup[]; equipmentTypes: string[] }>('/exercises/filters'), staleTime: Infinity });
 
-export const useTrainedExercises = () =>
-  useQuery({ queryKey: ['trained-exercises'], queryFn: () => get<{ id: number; name: string }[]>('/workouts/exercises') });
-
-export const useStrength = (exerciseId: number | undefined, months: number) =>
+export const useTrainedExercises = (profileId?: number) =>
   useQuery({
-    queryKey: ['strength', exerciseId, months],
-    queryFn: () => get<T.StrengthSeries>('/workouts/strength', { exerciseId, months }),
+    queryKey: profileId ? ['public-trained-exercises', profileId] : ['trained-exercises'],
+    queryFn: () => get<{ id: number; name: string }[]>(profileId ? `/profiles/${profileId}/exercises` : '/workouts/exercises'),
+  });
+
+export const useMuscleExercises = (muscle: T.MuscleGroup | null) =>
+  useQuery({
+    queryKey: ['muscle-exercises', muscle],
+    queryFn: () => get<T.MuscleExercise[]>(`/workouts/muscles/${muscle}/exercises`),
+    enabled: muscle !== null,
+  });
+
+export const useStrength = (exerciseId: number | undefined, months: number, profileId?: number) =>
+  useQuery({
+    queryKey: profileId ? ['profile-strength', profileId, exerciseId, months] : ['strength', exerciseId, months],
+    queryFn: () => get<T.StrengthSeries>(profileId ? `/profiles/${profileId}/strength` : '/workouts/strength', { exerciseId, months }),
     enabled: !!exerciseId,
     placeholderData: keepPreviousData,
   });
@@ -93,7 +128,71 @@ export const useWorkoutProgression = (exerciseIds: number[]) =>
     enabled: exerciseIds.length > 0,
   });
 
-export const useWorkoutHistory = () => useQuery({ queryKey: ['workouts', 'mine'], queryFn: () => get<T.WorkoutSummary[]>('/workouts/mine', { size: 10 }) });
+export const useWorkoutHistory = (page = 0, size = 20, enabled = true) =>
+  useQuery({ queryKey: ['workouts', 'mine', page, size], queryFn: () => get<T.WorkoutSummary[]>('/workouts/mine', { page, size }), enabled });
+
+export const usePublicWorkoutHistory = (profileId: number | undefined, page = 0, size = 20) =>
+  useQuery({
+    queryKey: ['public-workouts', profileId, page, size],
+    queryFn: () => get<T.WorkoutSummary[]>(`/profiles/${profileId}/workouts`, { page, size }),
+    enabled: profileId !== undefined,
+  });
+
+export const useWorkoutDetail = (workoutId: number | undefined, profileId?: number) =>
+  useQuery({
+    queryKey: profileId ? ['public-workout-detail', profileId, workoutId] : ['workout-detail', workoutId],
+    queryFn: () => get<T.WorkoutDetail>(profileId ? `/profiles/${profileId}/workouts/${workoutId}` : `/workouts/${workoutId}`),
+    enabled: workoutId !== undefined,
+  });
+
+export const usePublicConnections = (profileId: number | undefined, type: T.ProfileConnectionType, page = 0) =>
+  useQuery({
+    queryKey: ['public-connections', profileId, type, page],
+    queryFn: () => get<T.UserSummary[]>(`/profiles/${profileId}/connections`, { type, page }),
+    enabled: profileId !== undefined,
+  });
+
+export const useStories = (profileId: number | undefined) =>
+  useQuery({
+    queryKey: ['stories', profileId],
+    queryFn: () => get<T.Story[]>(`/profiles/${profileId}/stories`),
+    enabled: profileId !== undefined,
+  });
+
+export function useFollowProfile(profileId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (follow: boolean) => follow
+      ? api.post(`/follows/${profileId}`)
+      : api.delete(`/follows/${profileId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['public-profile', profileId] });
+      qc.invalidateQueries({ queryKey: ['feed'] });
+      qc.invalidateQueries({ queryKey: ['stories', profileId] });
+    },
+  });
+}
+
+export function useUploadStory(profileId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, caption }: { file: File; caption?: string }) => {
+      const body = new FormData();
+      body.append('media', file);
+      if (caption) body.append('caption', caption);
+      return api.post<T.Story>('/stories', body).then((response) => response.data);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['stories', profileId] }),
+  });
+}
+
+export function useDeleteStory(profileId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (storyId: number) => api.delete(`/stories/${storyId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['stories', profileId] }),
+  });
+}
 
 // Comunidad
 export const useFeed = () => useQuery({ queryKey: ['feed'], queryFn: () => get<T.FeedItem[]>('/feed'), refetchInterval: 60_000 });
@@ -125,7 +224,7 @@ export const useChallenge = (id: number | undefined) =>
 export function useInvalidateAfterWorkout() {
   const qc = useQueryClient();
   return () =>
-    ['home', 'profile', 'ranks', 'streak', 'challenges', 'feed', 'leaderboard', 'workouts', 'workout-progression', 'strength', 'trained-exercises', 'coach', 'routines', 'notifications'].forEach(
+    ['home', 'profile', 'ranks', 'streak', 'challenges', 'feed', 'leaderboard', 'workouts', 'workout-progression', 'strength', 'trained-exercises', 'muscle-exercises', 'coach', 'routines', 'notifications'].forEach(
       (k) => qc.invalidateQueries({ queryKey: [k] }),
     );
 }

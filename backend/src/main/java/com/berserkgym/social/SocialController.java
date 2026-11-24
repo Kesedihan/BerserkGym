@@ -28,6 +28,17 @@ public class SocialController {
         return service.overview(me.id());
     }
 
+    @PostMapping("/follows/{userId}")
+    public void follow(@AuthenticationPrincipal AuthUser me, @PathVariable Long userId) {
+        service.follow(me.id(), userId);
+    }
+
+    @DeleteMapping("/follows/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unfollow(@AuthenticationPrincipal AuthUser me, @PathVariable Long userId) {
+        service.unfollow(me.id(), userId);
+    }
+
     @PostMapping("/friends/requests/{userId}")
     public AthleteResult request(@AuthenticationPrincipal AuthUser me, @PathVariable Long userId) {
         return service.request(me.id(), userId);

@@ -139,12 +139,13 @@ class RankServiceTest {
         var profile = ranks.rankProfile(user);
         var chest = profile.muscles().stream().filter(rank -> rank.muscle() == MuscleGroup.CHEST).findFirst().orElseThrow();
 
-        assertThat(chest.percentile()).isEqualTo(90.0);
-        assertThat(chest.rankName()).isEqualTo("Rubí");
-        assertThat(chest.rankSublevel()).isEqualTo("I");
-        assertThat(chest.cohortSize()).isEqualTo(10);
+        assertThat(chest.percentile()).isEqualTo(50.0);
+        assertThat(chest.rankName()).isEqualTo("Bronce");
+        assertThat(chest.rankSublevel()).isEqualTo("II");
+        assertThat(chest.cohortSize()).isEqualTo(2);
         assertThat(profile.overall().status()).isEqualTo("AVAILABLE");
         assertThat(profile.overall().cohortSize()).isEqualTo(10);
+        assertThat(profile.overall().percentile()).isEqualTo(50.0);
     }
 
     @Test
@@ -171,6 +172,34 @@ class RankServiceTest {
         assertThat(glutes.rankSublevel()).isEqualTo("II");
         assertThat(glutes.cohortSize()).isEqualTo(2);
         assertThat(profile.overall().status()).isEqualTo("AVAILABLE");
+    }
+
+    @Test
+    void requiresTwoPeopleWithActualScoresForEveryMuscleLocalCohort() {
+        User user = rankedUser(5L, 80.0);
+        User onlyOtherUser = rankedUser(6L, 85.0);
+        List<User> cohort = List.of(user, onlyOtherUser);
+        List<Long> cohortIds = cohort.stream().map(User::getId).toList();
+        when(progress.findByUserId(5L)).thenReturn(List.of());
+        when(users.findRankCohort(StrengthReferenceSex.M, 80.0, 90.0)).thenReturn(cohort);
+        when(progress.findByUserIdsWithUsers(cohortIds)).thenReturn(List.of());
+        when(workoutSets.bestMuscleLiftsSince(eq(cohortIds), any()))
+                .thenReturn(List.<Object[]>of(
+                        new Object[]{5L, MuscleGroup.CHEST, 100.0},
+                        new Object[]{6L, MuscleGroup.GLUTES, 80.0}));
+
+        var profile = ranks.rankProfile(user);
+        var chest = profile.muscles().stream().filter(rank -> rank.muscle() == MuscleGroup.CHEST)
+                .findFirst().orElseThrow();
+        var glutes = profile.muscles().stream().filter(rank -> rank.muscle() == MuscleGroup.GLUTES)
+                .findFirst().orElseThrow();
+
+        assertThat(chest.percentile()).isNull();
+        assertThat(chest.cohortSize()).isEqualTo(0);
+        assertThat(chest.comparisonSource()).isEqualTo("NONE");
+        assertThat(glutes.percentile()).isNull();
+        assertThat(glutes.cohortSize()).isEqualTo(0);
+        assertThat(glutes.comparisonSource()).isEqualTo("NONE");
     }
 
     @Test

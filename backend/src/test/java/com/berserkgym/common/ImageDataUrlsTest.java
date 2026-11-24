@@ -16,6 +16,15 @@ class ImageDataUrlsTest {
     }
 
     @Test
+    void acceptsWorkoutPhotosUpToTwoMegabytes() {
+        String image = "data:image/jpeg;base64,"
+                + Base64.getEncoder().encodeToString(new byte[ImageDataUrls.MAX_WORKOUT_UPLOAD_BYTES]);
+
+        assertThatCode(() -> ImageDataUrls.validateUpload(image, ImageDataUrls.MAX_WORKOUT_UPLOAD_BYTES,
+                ImageDataUrls.MAX_WORKOUT_DATA_URL_CHARS)).doesNotThrowAnyException();
+    }
+
+    @Test
     void rejectsUnsupportedDataUrlsAndOversizedImages() {
         assertThatThrownBy(() -> ImageDataUrls.validateUpload("data:image/svg+xml;base64,PHN2Zz4="))
                 .isInstanceOf(ApiException.class)

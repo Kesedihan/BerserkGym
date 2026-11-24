@@ -130,6 +130,48 @@ export interface ProfileView {
   memberSince: string;
 }
 
+export interface PublicProfileView {
+  user: UserSummary;
+  level: LevelInfo;
+  totalWorkouts: number;
+  friends: number;
+  followers: number;
+  following: number;
+  weightKg: number | null;
+  memberSince: string;
+  strengthReferenceSex: 'M' | 'F' | null;
+  followedByMe: boolean;
+  friendsWithMe: boolean;
+}
+
+export type ProfileConnectionType = 'FRIENDS' | 'FOLLOWERS' | 'FOLLOWING';
+
+export interface WorkoutDetail {
+  workout: WorkoutSummary;
+  exercises: {
+    exerciseId: number;
+    name: string;
+    muscleGroup: MuscleGroup;
+    sets: { setNumber: number; reps: number; weightKg: number }[];
+  }[];
+}
+
+export interface PublicRanksView {
+  level: LevelInfo;
+  muscles: MuscleRank[];
+  overallRank: OverallRank;
+  strengthLifts: StrengthLiftRank[];
+}
+
+export interface Story {
+  id: number;
+  userId: number;
+  mediaType: 'IMAGE' | 'VIDEO';
+  mediaUrl: string;
+  caption: string | null;
+  createdAt: string;
+}
+
 export interface WeightSeries {
   points: { date: string; weightKg: number }[];
   initialKg: number | null;
@@ -332,6 +374,14 @@ export interface MuscleRank {
   cohortSize: number;
   rankProgressPct: number;
   comparisonSource: 'LOCAL_COHORT' | 'OPENPOWERLIFTING' | 'NONE';
+}
+
+export interface MuscleExercise {
+  id: number;
+  name: string;
+  setCount: number;
+  totalVolumeKg: number;
+  bestEstimatedOneRmKg: number;
 }
 
 export interface OverallRank {

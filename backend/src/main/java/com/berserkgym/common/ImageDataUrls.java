@@ -9,6 +9,8 @@ public final class ImageDataUrls {
 
     public static final int MAX_UPLOAD_BYTES = 450_000;
     public static final int MAX_DATA_URL_CHARS = 600_100;
+    public static final int MAX_WORKOUT_UPLOAD_BYTES = 2_000_000;
+    public static final int MAX_WORKOUT_DATA_URL_CHARS = ((MAX_WORKOUT_UPLOAD_BYTES + 2) / 3 * 4) + 128;
     public static final int MAX_AVATAR_UPLOAD_BYTES = 100_000;
     public static final int MAX_AVATAR_DATA_URL_CHARS = 133_359;
 
@@ -44,7 +46,11 @@ public final class ImageDataUrls {
     }
 
     public static void validateUpload(String value, int maxUploadBytes) {
-        if (value == null || value.length() > MAX_DATA_URL_CHARS) {
+        validateUpload(value, maxUploadBytes, MAX_DATA_URL_CHARS);
+    }
+
+    public static void validateUpload(String value, int maxUploadBytes, int maxDataUrlChars) {
+        if (value == null || value.length() > maxDataUrlChars) {
             throw invalidImage(maxUploadBytes);
         }
         Matcher matcher = DATA_URL.matcher(value);

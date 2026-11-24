@@ -29,6 +29,10 @@ spring:
     # Crea el esquema si no existe y guarda ahí flyway_schema_history
     default-schema: ${DB_SCHEMA:public}
     schemas: ${DB_SCHEMA:public}
+  servlet:
+    multipart:
+      max-file-size: ${STORY_MAX_FILE_SIZE:30MB}
+      max-request-size: ${STORY_MAX_REQUEST_SIZE:31MB}
 
 server:
   port: ${PORT:8080}
@@ -78,3 +82,7 @@ berserk:
     twilio-account-sid: ${TWILIO_ACCOUNT_SID:}
     twilio-auth-token: ${TWILIO_AUTH_TOKEN:}
     twilio-from: ${TWILIO_FROM:}
+  storage:
+    supabase-url: ${STORAGE_SUPABASE_URL:}
+    supabase-service-role-key: ${STORAGE_SUPABASE_SERVICE_ROLE_KEY:}
+    stories-bucket: ${STORAGE_STORIES_BUCKET:berserk-stories}

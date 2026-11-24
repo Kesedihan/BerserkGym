@@ -21,7 +21,7 @@ public final class WorkoutDtos {
     public record CompleteWorkoutRequest(Long routineId, @Size(max = 100) String title, @Size(max = 300) String note,
                                          Instant startedAt, Instant finishedAt, @Min(1) @Max(600) Integer durationMin,
                                          @NotEmpty @Size(max = 300) @Valid List<SetRequest> sets,
-                                         @Size(max = 3) List<@NotBlank @Size(max = ImageDataUrls.MAX_DATA_URL_CHARS) String> images) {}
+                                         @Size(max = 3) List<@NotBlank @Size(max = ImageDataUrls.MAX_WORKOUT_DATA_URL_CHARS) String> images) {}
 
     public record PersonalRecord(Long exerciseId, String exerciseName, double weightKg, Double previousKg) {}
 
@@ -50,6 +50,9 @@ public final class WorkoutDtos {
     public record StrengthSeries(Long exerciseId, String exerciseName, List<StrengthPoint> points, Double first, Double last) {}
 
     public record TrainedExercise(Long id, String name) {}
+
+    public record MuscleExercise(Long id, String name, long setCount, double totalVolumeKg,
+                                 double bestEstimatedOneRmKg) {}
 
     public record ProgressionAdvice(Long exerciseId, String exerciseName, Instant previousAt, List<SetDto> previousSets,
                                     double suggestedWeightKg, int suggestedReps, String recommendation) {}

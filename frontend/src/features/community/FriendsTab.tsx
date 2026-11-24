@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAthleteSearch, useFeed, useFriendRankComparison, useFriends } from '@/api/hooks';
 import { Avatar, Button, cx, EmptyState, ErrorBox, Input, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
@@ -59,10 +60,12 @@ export function FriendsTab() {
           ) : (
             search.data.map((r) => (
               <div key={r.user.id} className="flex items-center gap-3 p-3">
-                <Avatar initials={r.user.initials} url={r.user.avatarUrl} size="sm" />
+                <Link to={`/users/${r.user.id}`} aria-label={`Ver perfil de ${r.user.nickname}`}>
+                  <Avatar initials={r.user.initials} url={r.user.avatarUrl} size="sm" />
+                </Link>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{r.user.nickname}</div>
-                  <div className="truncate text-xs text-muted">{r.user.fullName}</div>
+                  <Link to={`/users/${r.user.id}`} className="block truncate font-semibold">{r.user.nickname}</Link>
+                  <Link to={`/users/${r.user.id}`} className="block truncate text-xs text-muted">{r.user.fullName}</Link>
                 </div>
                 <RelationButton r={r} />
               </div>
@@ -128,13 +131,13 @@ export function FriendsTab() {
       )}
 
       <div className="mb-3 mt-8 flex items-end justify-between">
-        <h2 className="display text-[26px]">Actividad de amigos</h2>
+        <h2 className="display text-[26px]">Actividad de amigos y seguidos</h2>
         <span className="pb-1 text-xs text-muted">Más recientes</span>
       </div>
       {isLoading ? (
         <Spinner />
       ) : !feed?.length ? (
-        <EmptyState icon={<Users className="size-6" />} title="Tu muro está vacío" text="Agrega amigos o completa un entrenamiento para ver actividad aquí." />
+        <EmptyState icon={<Users className="size-6" />} title="Tu muro está vacío" text="Agrega amigos o sigue atletas para ver su actividad aquí." />
       ) : (
         <div className="space-y-4">
           {feed.map((item, i) => (
@@ -222,9 +225,11 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
   return (
     <article className="card p-4 animate-fade-up">
       <header className="flex items-center gap-3">
-        <Avatar initials={item.author.initials} url={item.author.avatarUrl} />
+        <Link to={`/users/${item.author.id}`} aria-label={`Ver perfil de ${item.author.nickname}`}>
+          <Avatar initials={item.author.initials} url={item.author.avatarUrl} />
+        </Link>
         <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold">{item.mine ? 'Tú' : item.author.nickname}</div>
+          <Link to={`/users/${item.author.id}`} className="block truncate font-semibold">{item.mine ? 'Tú' : item.author.nickname}</Link>
           <div className="text-xs text-muted">{timeAgo(item.finishedAt)} · BerserkGym</div>
         </div>
       </header>

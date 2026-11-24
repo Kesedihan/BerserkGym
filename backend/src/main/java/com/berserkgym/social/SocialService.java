@@ -24,7 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SocialService {
 
+    public enum ConnectionType { FRIENDS, FOLLOWERS, FOLLOWING }
+
     private final FriendshipRepository friendships;
+    private final FollowRepository follows;
     private final UserRepository users;
     private final WorkoutSessionRepository sessions;
     private final RoutineRepository routines;
@@ -34,10 +37,11 @@ public class SocialService {
     private final NotificationService notifications;
     private final Clock clock;
 
-    public SocialService(FriendshipRepository friendships, UserRepository users, WorkoutSessionRepository sessions,
+    public SocialService(FriendshipRepository friendships, FollowRepository follows, UserRepository users, WorkoutSessionRepository sessions,
                          RoutineRepository routines, WorkoutLikeRepository likes, WorkoutCommentRepository comments, StreakService streaks,
                          NotificationService notifications, Clock clock) {
         this.friendships = friendships;
+        this.follows = follows;
         this.users = users;
         this.sessions = sessions;
         this.routines = routines;
@@ -82,6 +86,45 @@ public class SocialService {
         List<FriendRequestDto> outgoing = friendships.outgoing(me).stream()
                 .map(f -> new FriendRequestDto(f.getId(), UserSummary.of(f.getAddressee()), f.getCreatedAt())).toList();
         return new FriendsOverview(friends, incoming, outgoing);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserSummary> connections(Long profileId, ConnectionType type, int page, int size) {
+        int boundedSize = Math.max(1, Math.min(size, 50));
+        PageRequest pageable = PageRequest.of(Math.max(0, page), boundedSize);
+        List<Long> ids = switch (type) {
+            case FRIENDS -> friendships.acceptedOf(profileId).stream()
+                    .map(friendship -> friendship.other(profileId).getId()).skip((long) pageable.getPageNumber() * boundedSize)
+                    .limit(boundedSize).toList();
+            case FOLLOWERS -> follows.followerIds(profileId, pageable);
+            case FOLLOWING -> follows.followingIds(profileId, pageable);
+        };
+        Map<Long, User> usersById = users.findAllById(ids).stream()
+                .filter(User::isEnabled).filter(User::hasAthleteAccess)
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+        return ids.stream().map(usersById::get).filter(Objects::nonNull).map(UserSummary::of).toList();
+    }
+
+    @Transactional
+    public boolean follow(Long me, Long targetId) {
+        if (me.equals(targetId)) {
+            throw ApiException.badRequest("SELF_FOLLOW", "No puedes seguirte a ti mismo");
+        }
+        User target = users.findById(targetId).filter(User::isEnabled).filter(User::hasAthleteAccess)
+                .orElseThrow(() -> ApiException.notFound("Usuario"));
+        if (!follows.existsByFollowerIdAndFollowedId(me, targetId)) {
+            Follow follow = new Follow();
+            follow.setFollower(users.getReferenceById(me));
+            follow.setFollowed(target);
+            follow.setCreatedAt(clock.instant());
+            follows.save(follow);
+        }
+        return true;
+    }
+
+    @Transactional
+    public void unfollow(Long me, Long targetId) {
+        follows.deleteByFollowerIdAndFollowedId(me, targetId);
     }
 
     @Transactional
@@ -139,12 +182,14 @@ public class SocialService {
 
     @Transactional(readOnly = true)
     public List<FeedItem> feed(Long me, int page, int size) {
-        List<Long> authors = new ArrayList<>(friendships.friendIds(me));
+        Set<Long> authors = new LinkedHashSet<>(friendships.friendIds(me));
+        authors.addAll(follows.followingIds(me));
         authors.add(me);
-        List<WorkoutSession> list = sessions.findFeed(authors, PageRequest.of(page, Math.min(size, 50)));
+        List<WorkoutSession> list = sessions.findFeed(authors, PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, 50))));
         if (list.isEmpty()) {
             return List.of();
         }
+
         List<Long> ids = list.stream().map(WorkoutSession::getId).toList();
         List<Long> routineIds = list.stream().map(WorkoutSession::getRoutine).filter(Objects::nonNull)
                 .map(Routine::getId).distinct().toList();
@@ -230,8 +275,9 @@ public class SocialService {
     private WorkoutSession visibleSession(Long me, Long sessionId) {
         WorkoutSession s = sessions.findById(sessionId).orElseThrow(() -> ApiException.notFound("Entrenamiento"));
         Long author = s.getUser().getId();
-        if (!author.equals(me) && !friendships.friendIds(me).contains(author)) {
-            throw ApiException.forbidden("Solo tus amigos pueden ver este entrenamiento");
+        if (!author.equals(me) && !friendships.friendIds(me).contains(author)
+                && !follows.existsByFollowerIdAndFollowedId(me, author)) {
+            throw ApiException.forbidden("Solo tus amigos o seguidores pueden ver este entrenamiento");
         }
         return s;
     }

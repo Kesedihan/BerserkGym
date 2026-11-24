@@ -16,6 +16,7 @@ import com.berserkgym.routine.RoutineRepository;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.workout.WorkoutDtos.CompleteWorkoutRequest;
+import com.berserkgym.workout.WorkoutDtos.MuscleExercise;
 import com.berserkgym.workout.WorkoutDtos.SetRequest;
 import java.time.Clock;
 import java.time.Instant;
@@ -27,6 +28,29 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class WorkoutServiceTest {
+
+    @Test
+    void returnsOnlyExercisesTheAthleteHasTrainedForTheSelectedMuscle() {
+        WorkoutSetRepository sets = mock(WorkoutSetRepository.class);
+        WorkoutSetRepository.MuscleExerciseSummary summary = mock(WorkoutSetRepository.MuscleExerciseSummary.class);
+        when(summary.getExerciseId()).thenReturn(12L);
+        when(summary.getExerciseName()).thenReturn("Press de banca");
+        when(summary.getSetCount()).thenReturn(8L);
+        when(summary.getTotalVolumeKg()).thenReturn(4_000.0);
+        when(summary.getBestEstimatedOneRmKg()).thenReturn(100.0);
+        when(sets.trainedExercisesByMuscle(7L, MuscleGroup.CHEST)).thenReturn(List.of(summary));
+
+        WorkoutService service = new WorkoutService(mock(WorkoutSessionRepository.class), sets,
+                mock(ExerciseRepository.class), mock(RoutineRepository.class), mock(UserRepository.class),
+                mock(RankService.class), mock(StreakService.class), mock(XpService.class),
+                mock(ChallengeService.class), Clock.systemUTC());
+
+        List<MuscleExercise> exercises = service.trainedExercisesByMuscle(7L, MuscleGroup.CHEST);
+
+        org.assertj.core.api.Assertions.assertThat(exercises)
+                .containsExactly(new MuscleExercise(12L, "Press de banca", 8L, 4_000.0, 100.0));
+        verify(sets).trainedExercisesByMuscle(7L, MuscleGroup.CHEST);
+    }
 
     @Test
     void sendsActualWeightToMaxWeightChallengeButKeepsEstimatedOneRmForMuscleRanks() {

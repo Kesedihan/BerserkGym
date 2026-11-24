@@ -24,6 +24,7 @@ const RanksPage = lazy(() => import('./features/ranks/RanksPage'));
 const CommunityPage = lazy(() => import('./features/community/CommunityPage'));
 const ChallengeDetailPage = lazy(() => import('./features/community/ChallengeDetailPage'));
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage'));
+const PublicProfilePage = lazy(() => import('./features/profile/PublicProfilePage'));
 // Administración
 const DashboardPage = lazy(() => import('./features/admin/DashboardPage'));
 const UsersPage = lazy(() => import('./features/admin/UsersPage'));
@@ -109,6 +110,7 @@ export function App() {
             <Route path="community" element={<CommunityPage />} />
             <Route path="community/challenges/:id" element={<ChallengeDetailPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="users/:id" element={<PublicProfilePage />} />
           </Route>
 
           <Route path="admin" element={<RequireRoles roles={['ADMIN', 'TRAINER', 'RECEPTION']}><StaffShell /></RequireRoles>}>
