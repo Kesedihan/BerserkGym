@@ -244,52 +244,20 @@ export default function UserDetailPage() {
         </dl>
       </div>}
 
-      {canManageMembership && <>
-      <h2 className="display mt-8 text-[26px]">Renovación</h2>
-      <p className="mt-1 text-sm text-muted">
-        Tras confirmar el pago, suma el plazo elegido desde su vencimiento actual.
-        {sub.status !== 'EXPIRED' && sub.daysLeft ? ` No pierde los ${sub.daysLeft} días restantes.` : ' Como ya venció, el periodo empieza hoy.'}
-      </p>
-      <Segmented
-        className="mt-4"
-        size="sm"
-        value={term}
-        onChange={setTerm}
-        options={termLabels}
-      />
-      <Segmented
-        className="mt-2"
-        size="sm"
-        value={method}
-        onChange={setMethod}
-        options={(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((m) => ({ value: m, label: PAYMENT_LABEL[m] }))}
-      />
-      <Button block className="mt-3" loading={renew.isPending} disabled={!pricing} onClick={() => renew.mutate()} icon={<CalendarCheck className="size-5" />}>
-        Plan Renovado
-      </Button>
-      <p className="mt-2 text-xs text-subtle">
-        Nueva vigencia prevista: {fmtDate(nextExpiry.toISOString())} · {fmtMoney(termFees[term])}
-      </p>
-      <ErrorBox message={renew.error ? apiError(renew.error).message : null} />
-      <ErrorBox message={pricingError ? apiError(pricingError).message : null} />
-
-      {isAdmin && (
-        <div className="mt-4">
+      {isAdmin && canManageMembership && (
+        <div className="card mt-4 p-4">
+          <h2 className="font-semibold">Plan personalizado</h2>
+          <p className="mt-1 text-xs text-muted">Asigna a este socio un plan con nombre, precio y duración propios.</p>
           <Button
             variant="secondary"
             block
+            className="mt-3"
             onClick={() => setCustomPlanOpen((open) => !open)}
           >
-            {customPlanOpen ? 'Cancelar plan personalizado' : 'Asignar plan personalizado'}
+            {customPlanOpen ? 'Cancelar' : 'Asignar plan personalizado'}
           </Button>
           {customPlanOpen && (
-            <div className="card mt-3 space-y-3 p-4">
-              <div>
-                <h3 className="font-semibold">Plan personalizado para {u.user.nickname}</h3>
-                <p className="mt-1 text-xs text-muted">
-                  Se suma después del vencimiento vigente; si no tiene plan activo, empieza hoy. Duración en días.
-                </p>
-              </div>
+            <div className="mt-3 space-y-3">
               <Field label="Nombre del plan">
                 <Input value={customName} maxLength={80} onChange={(event) => setCustomName(event.target.value)} placeholder="Ej. Plan estudiante" />
               </Field>
@@ -320,6 +288,35 @@ export default function UserDetailPage() {
           )}
         </div>
       )}
+
+      {canManageMembership && <>
+      <h2 className="display mt-8 text-[26px]">Renovación</h2>
+      <p className="mt-1 text-sm text-muted">
+        Tras confirmar el pago, suma el plazo elegido desde su vencimiento actual.
+        {sub.status !== 'EXPIRED' && sub.daysLeft ? ` No pierde los ${sub.daysLeft} días restantes.` : ' Como ya venció, el periodo empieza hoy.'}
+      </p>
+      <Segmented
+        className="mt-4"
+        size="sm"
+        value={term}
+        onChange={setTerm}
+        options={termLabels}
+      />
+      <Segmented
+        className="mt-2"
+        size="sm"
+        value={method}
+        onChange={setMethod}
+        options={(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((m) => ({ value: m, label: PAYMENT_LABEL[m] }))}
+      />
+      <Button block className="mt-3" loading={renew.isPending} disabled={!pricing} onClick={() => renew.mutate()} icon={<CalendarCheck className="size-5" />}>
+        Plan Renovado
+      </Button>
+      <p className="mt-2 text-xs text-subtle">
+        Nueva vigencia prevista: {fmtDate(nextExpiry.toISOString())} · {fmtMoney(termFees[term])}
+      </p>
+      <ErrorBox message={renew.error ? apiError(renew.error).message : null} />
+      <ErrorBox message={pricingError ? apiError(pricingError).message : null} />
 
       <div className="card mt-6 p-5">
         <h2 className="display text-[24px]">Recordatorio push</h2>
