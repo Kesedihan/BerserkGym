@@ -135,12 +135,12 @@ export default function WorkoutSessionPage() {
   return (
     <div className="pb-10">
       <BackBar right={<button onClick={discard} className="text-sm text-muted hover:text-danger">Descartar</button>} />
-      <div className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div className="w-full min-w-0 sm:flex-1">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-brand">Entrenamiento en curso</div>
-          <h1 className="display mt-1 truncate text-[40px]">{draft.title}</h1>
+          <h1 className="display mt-1 break-words text-[clamp(2rem,8vw,40px)] leading-tight">{draft.title}</h1>
         </div>
-        <div className="text-right">
+        <div className="ml-auto shrink-0 text-right">
           <div className="display text-4xl tabular-nums">
             {pad2(Math.floor(elapsed / 3600))}:{pad2(Math.floor((elapsed % 3600) / 60))}:{pad2(elapsed % 60)}
           </div>

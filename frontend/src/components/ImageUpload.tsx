@@ -1,5 +1,6 @@
 import { Camera, ImagePlus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Sheet } from '@/components/ui';
 import { compressImage } from '@/lib/image-upload';
 
 export function ImageUploadField({
@@ -67,21 +68,99 @@ export function ImageGalleryUpload({
   maxImages?: number;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraReady, setCameraReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
-  const upload = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const selected = Array.from(files);
+  useEffect(() => {
+    if (!cameraOpen) return;
+    let active = true;
+    setCameraReady(false);
+
+    const startCamera = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError('Este navegador no permite abrir la cámara. Usa una conexión segura o sube una foto.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+        if (!active) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+      } catch (cause) {
+        if (!active) return;
+        const name = cause instanceof DOMException ? cause.name : '';
+        setCameraError(
+          name === 'NotAllowedError'
+            ? 'Permite el acceso a la cámara en tu navegador e inténtalo de nuevo.'
+            : name === 'NotFoundError'
+              ? 'No se encontró una cámara disponible en este dispositivo.'
+              : 'No se pudo abrir la cámara. Revisa sus permisos e inténtalo de nuevo.',
+        );
+      }
+    };
+
+    void startCamera();
+    return () => {
+      active = false;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
+  }, [cameraOpen]);
+
+  const upload = async (selected: File[]): Promise<boolean> => {
+    if (!selected.length) return false;
     if (value.length + selected.length > maxImages) {
       setError(`Puedes agregar hasta ${maxImages} fotos.`);
-      return;
+      return false;
     }
     try {
       const photos = await Promise.all(selected.map((file) => compressImage(file, { maxBytes: 2_000_000, maxDimension: 1920 })));
       onChange([...value, ...photos]);
       setError(null);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron procesar las imágenes.');
+      return false;
     }
+  };
+
+  const capturePhoto = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      setCameraError('La cámara todavía se está iniciando. Espera un momento e inténtalo de nuevo.');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      setCameraError('No se pudo capturar la imagen.');
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setCameraError('No se pudo crear la foto. Inténtalo de nuevo.');
+        return;
+      }
+      const photo = new File([blob], `entrenamiento-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      void upload([photo]).then((uploaded) => {
+        if (uploaded) setCameraOpen(false);
+      });
+    }, 'image/jpeg', 0.92);
   };
 
   return (
@@ -114,27 +193,40 @@ export function ImageGalleryUpload({
               className="sr-only"
               onChange={(e) => {
                 const input = e.currentTarget;
-                void upload(input.files).finally(() => { input.value = ''; });
+                void upload(Array.from(input.files ?? [])).finally(() => { input.value = ''; });
               }}
             />
           </label>
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm font-semibold text-muted hover:text-ink">
+          <button
+            type="button"
+            onClick={() => {
+              setCameraError(null);
+              setCameraOpen(true);
+            }}
+            className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm font-semibold text-muted hover:text-ink"
+          >
             <Camera className="size-4 text-brand" /> Tomar foto
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              onChange={(e) => {
-                const input = e.currentTarget;
-                void upload(input.files).finally(() => { input.value = ''; });
-              }}
-            />
-          </label>
+          </button>
         </div>
       )}
       <p className="text-xs text-subtle">Hasta {maxImages} fotos, máximo 2 MB cada una. Se comprimen automáticamente y quedan adjuntas al entrenamiento.</p>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      <Sheet open={cameraOpen} onClose={() => setCameraOpen(false)} title="Tomar foto" eyebrow="Cámara">
+        <div className="space-y-4">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            onCanPlay={() => setCameraReady(true)}
+            className="aspect-[3/4] max-h-[60dvh] w-full rounded-xl bg-black object-cover"
+          />
+          {cameraError && <p role="alert" className="text-sm text-danger">{cameraError}</p>}
+          <Button block disabled={!cameraReady || !!cameraError} onClick={capturePhoto} icon={<Camera className="size-4" />}>
+            Capturar y adjuntar
+          </Button>
+        </div>
+      </Sheet>
     </div>
   );
 }
