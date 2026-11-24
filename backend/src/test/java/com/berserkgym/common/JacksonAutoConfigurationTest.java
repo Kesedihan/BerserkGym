@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import com.berserkgym.exercise.ExerciseCatalogBootstrap;
 import com.berserkgym.exercise.ExerciseRepository;
 import com.berserkgym.gamification.StrengthStandards;
+import com.berserkgym.social.StoryMediaStorage;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -27,11 +28,12 @@ class JacksonAutoConfigurationTest {
                     assertThat(context).hasSingleBean(JsonMapper.class);
                     assertThat(context).hasSingleBean(ExerciseCatalogBootstrap.class);
                     assertThat(context).hasSingleBean(StrengthStandards.class);
+                    assertThat(context).hasSingleBean(StoryMediaStorage.class);
                 });
     }
 
     @Configuration(proxyBeanMethods = false)
-    @Import({ExerciseCatalogBootstrap.class, StrengthStandards.class})
+    @Import({ExerciseCatalogBootstrap.class, StrengthStandards.class, StoryMediaStorage.class})
     static class ConsumersConfiguration {
 
         @Bean

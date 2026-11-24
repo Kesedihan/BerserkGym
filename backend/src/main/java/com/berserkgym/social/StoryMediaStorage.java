@@ -1,7 +1,5 @@
 package com.berserkgym.social;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -14,6 +12,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class StoryMediaStorage {
@@ -22,12 +23,12 @@ public class StoryMediaStorage {
     private final String serviceKey;
     private final String bucket;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public StoryMediaStorage(@Value("${berserk.storage.supabase-url:}") String baseUrl,
                              @Value("${berserk.storage.supabase-service-role-key:}") String serviceKey,
                              @Value("${berserk.storage.stories-bucket:berserk-stories}") String bucket,
-                             ObjectMapper objectMapper) {
+                             JsonMapper objectMapper) {
         this.baseUrl = baseUrl == null ? "" : baseUrl.replaceAll("/+$", "");
         this.serviceKey = serviceKey == null ? "" : serviceKey;
         this.bucket = bucket;
@@ -55,7 +56,7 @@ public class StoryMediaStorage {
             }
             String value = signed.asText();
             return value.startsWith("http://") || value.startsWith("https://") ? value : baseUrl + value;
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se pudo leer la respuesta del almacenamiento", e);
         }
     }
