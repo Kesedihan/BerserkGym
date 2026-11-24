@@ -94,6 +94,13 @@ public class ExerciseController {
     }
 
     private void apply(Exercise e, ExerciseRequest req) {
+        if (req.muscleGroup() != MuscleGroup.CARDIO
+                && !MuscleGroup.rankableGroups().contains(req.muscleGroup())) {
+            throw ApiException.badRequest("INVALID_MUSCLE_GROUP", "Selecciona un músculo específico para este ejercicio");
+        }
+        if (req.muscleGroup() == MuscleGroup.CARDIO && Boolean.TRUE.equals(req.rankable())) {
+            throw ApiException.badRequest("INVALID_RANKING", "Los ejercicios de cardio no suman rangos musculares");
+        }
         ImageDataUrls.validateReference(req.imageUrl());
         e.setName(req.name().trim());
         e.setMuscleGroup(req.muscleGroup());
@@ -106,6 +113,6 @@ public class ExerciseController {
         e.setLiftKey(req.liftKey());
         e.setDescription(req.description());
         e.setImageUrl(req.imageUrl());
-        if (req.rankable() != null) e.setRankable(req.rankable());
+        e.setRankable(req.muscleGroup() != MuscleGroup.CARDIO && (req.rankable() == null || req.rankable()));
     }
 }

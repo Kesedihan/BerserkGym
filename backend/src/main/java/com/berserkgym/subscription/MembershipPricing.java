@@ -31,12 +31,33 @@ public class MembershipPricing {
     @Column(name = "monthly_fee", nullable = false)
     private BigDecimal monthlyFee;
 
+    @Column(name = "daily_plan_name", nullable = false, length = 80)
+    private String dailyPlanName;
+
+    @Column(name = "weekly_plan_name", nullable = false, length = 80)
+    private String weeklyPlanName;
+
+    @Column(name = "fortnightly_plan_name", nullable = false, length = 80)
+    private String fortnightlyPlanName;
+
+    @Column(name = "monthly_plan_name", nullable = false, length = 80)
+    private String monthlyPlanName;
+
     public BigDecimal feeFor(MembershipTerm term) {
         return switch (term) {
             case DAY -> dailyFee;
             case WEEK -> weeklyFee;
             case FORTNIGHT -> fortnightlyFee;
             case MONTH -> monthlyFee;
+        };
+    }
+
+    public String planNameFor(MembershipTerm term) {
+        return switch (term) {
+            case DAY -> dailyPlanName;
+            case WEEK -> weeklyPlanName;
+            case FORTNIGHT -> fortnightlyPlanName;
+            case MONTH -> monthlyPlanName;
         };
     }
 }

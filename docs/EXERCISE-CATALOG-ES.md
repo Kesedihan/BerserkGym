@@ -5,6 +5,15 @@ La columna **Nombre propuesto** es el texto que muestra la aplicación; el nombr
 Se conservaron los identificadores para no romper rutinas ni registros existentes. Esta lista es una copia de revisión:
 los cambios definitivos deben aplicarse también en el campo `nameEs` del NDJSON.
 
+## Asociación muscular usada por los rangos
+
+El catálogo asigna cada ejercicio al músculo principal indicado por su objetivo, no solo por la categoría amplia del ejercicio.
+Así, Hip Thrust (0058 y 3236) y Peso muerto con barra (0032) se registran en glúteos; el peso muerto con pierna recta (0116),
+cuyo objetivo principal son los isquiotibiales, se registra en ese grupo. Aductores, abductores y cuello tienen grupos de
+rango específicos; los 1.324 ejercicios se validan para evitar asociaciones genéricas a brazos o piernas. Al iniciar el
+backend, los grupos de los ejercicios del catálogo se sincronizan con estas asociaciones para corregir registros importados
+anteriormente. Cardio permanece fuera de los rangos musculares.
+
 ## Pecho (163)
 
 | ID | Nombre propuesto | Nombre original |

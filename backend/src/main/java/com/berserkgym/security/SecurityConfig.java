@@ -10,6 +10,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -42,19 +44,42 @@ public class SecurityConfig {
                                 "/pass", "/train/**", "/ranks", "/community/**", "/profile", "/admin", "/admin/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/api/admin/users", "/api/admin/users/counts", "/api/admin/users/*",
-                                "/api/admin/routines", "/api/admin/plans")
+                                "/api/admin/dashboard", "/api/admin/attendance",
+                                "/api/admin/users", "/api/admin/users/counts", "/api/admin/users/*")
+                        .hasAnyRole("ADMIN", "TRAINER", "RECEPTION")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/routines", "/api/admin/plans")
                         .hasAnyRole("ADMIN", "TRAINER")
                         .requestMatchers(HttpMethod.POST, "/api/admin/routines", "/api/admin/plans")
                         .hasAnyRole("ADMIN", "TRAINER")
                         .requestMatchers(HttpMethod.PUT, "/api/admin/routines/*")
                         .hasAnyRole("ADMIN", "TRAINER")
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/users/*/role", "/api/admin/users/*/athlete-access")
+                        .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/users/*/renew", "/api/admin/users/*/remind",
+                                "/api/admin/users/remind")
+                        .hasAnyRole("ADMIN", "RECEPTION")
                         .requestMatchers("/api/admin/access/**")
-                        .hasAnyRole("ADMIN", "TRAINER")
-                        .requestMatchers("/api/admin/medals/**", "/api/admin/medal-metrics/**")
-                        .hasAnyRole("ADMIN", "TRAINER")
+                        .hasAnyRole("ADMIN", "TRAINER", "RECEPTION")
+                        .requestMatchers("/api/admin/medals", "/api/admin/medals/**")
+                        .hasAnyRole("ADMIN", "TRAINER", "RECEPTION")
+                        .requestMatchers("/api/admin/equipment/**", "/api/admin/equipment", "/api/admin/maintenance/**")
+                        .hasAnyRole("ADMIN", "RECEPTION")
+                        .requestMatchers("/api/admin/notes/**", "/api/admin/notes")
+                        .hasAnyRole("ADMIN", "RECEPTION")
+                        .requestMatchers("/api/admin/pricing", "/api/admin/motivations", "/api/admin/motivations/**")
+                        .hasAnyRole("ADMIN", "RECEPTION")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .anyRequest().authenticated())
+                        .anyRequest().access((authentication, context) -> {
+                            var current = authentication.get();
+                            if (!current.isAuthenticated() || current instanceof AnonymousAuthenticationToken) {
+                                return new AuthorizationDecision(false);
+                            }
+                            Object principal = current.getPrincipal();
+                            if (principal instanceof AuthUser user && user.isReception() && !user.hasAthleteAccess()) {
+                                return new AuthorizationDecision(receptionSelfServiceAllowed(context.getRequest()));
+                            }
+                            return new AuthorizationDecision(true);
+                        }))
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
                                 writeError(res, 401, "UNAUTHORIZED", "Sesión no válida o expirada"))
@@ -94,5 +119,15 @@ public class SecurityConfig {
         res.setContentType("application/json;charset=UTF-8");
         res.getWriter().write("{\"status\":%d,\"code\":\"%s\",\"message\":\"%s\",\"timestamp\":\"%s\"}"
                 .formatted(status, code, message, Instant.now()));
+    }
+
+    private static boolean receptionSelfServiceAllowed(jakarta.servlet.http.HttpServletRequest request) {
+        String path = request.getServletPath();
+        return (path.equals("/api/me") && (request.getMethod().equals("GET") || request.getMethod().equals("PUT")))
+                || (path.equals("/api/me/password") && request.getMethod().equals("POST"))
+                || (path.equals("/api/notifications") && request.getMethod().equals("GET"))
+                || (path.equals("/api/notifications/read-all") && request.getMethod().equals("POST"))
+                || (path.matches("/api/notifications/\\d+/read") && request.getMethod().equals("POST"))
+                || (path.equals("/api/devices") && request.getMethod().equals("POST"));
     }
 }

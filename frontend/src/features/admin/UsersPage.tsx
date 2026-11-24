@@ -7,7 +7,7 @@ import { AdminHeader } from '@/components/layout/AppHeader';
 import { Avatar, Badge, Button, cx, Input, PageTitle, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
-import { SUB_STATUS_LABEL } from '@/lib/labels';
+import { MEMBERSHIP_TERM_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-store';
 import type { AdminUserRow, SubscriptionStatus } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
@@ -19,17 +19,27 @@ export const STATUS_TONE: Record<SubscriptionStatus, 'neutral' | 'warn' | 'dange
 /** RF-17 / HU-11: directorio filtrable por estado de suscripción. */
 export default function UsersPage() {
   const [params, setParams] = useSearchParams();
+  const scope = params.get('directory') === 'PERSONAL' ? 'PERSONAL' : 'MEMBERS';
   const status = (params.get('status') as Filter) || 'ALL';
   const [q, setQ] = useState('');
   const deferred = useDeferredValue(q);
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState<AdminUserRow[]>([]);
-  const { data, isLoading, isFetching } = useAdminUsers(status, deferred, page);
+  const { data, isLoading, isFetching } = useAdminUsers(status, deferred, page, scope);
   const { data: counts } = useUserCounts();
-  const isAdmin = useAuth((s) => s.user?.role === 'ADMIN');
+  const currentRole = useAuth((s) => s.user?.role);
+  const isAdmin = currentRole === 'ADMIN';
+  const canSeePersonal = isAdmin || currentRole === 'RECEPTION';
   const navigate = useNavigate();
   const remindAll = useMutation({ mutationFn: () => api.post<{ sent: number }>('/admin/users/remind', { status: 'EXPIRING' }).then((r) => r.data) });
 
+  useEffect(() => {
+    setPage(0);
+    setRows([]);
+  }, [scope]);
+  useEffect(() => {
+    if (!canSeePersonal && scope === 'PERSONAL') setParams({}, { replace: true });
+  }, [canSeePersonal, scope, setParams]);
   useEffect(() => setPage(0), [status, deferred]);
   useEffect(() => {
     if (data) setRows((prev) => (data.page === 0 ? data.items : [...prev.filter((p) => !data.items.some((i) => i.user.id === p.user.id)), ...data.items]));
@@ -45,29 +55,44 @@ export default function UsersPage() {
   return (
     <div>
       <AdminHeader action={<AdminMenu />} />
-      <PageTitle title="Tu comunidad, al día." subtitle={`${counts?.all ?? '—'} usuarios registrados · Control de suscripciones`} />
+      <PageTitle title="Socios y personal." subtitle={`${counts?.all ?? '—'} atletas registrados · Control del gimnasio`} />
 
       <Input className="mt-6" icon={<Search className="size-5" />} placeholder="Buscar nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
 
-      <div className="mt-3 grid grid-cols-4 gap-1 rounded-2xl border border-line bg-surface p-1">
-        {tabs.map((t) => (
+      <div className={cx('mt-3 grid gap-1 rounded-2xl border border-line bg-surface p-1', canSeePersonal ? 'grid-cols-2' : 'grid-cols-1')}>
+        {(['MEMBERS', 'PERSONAL'] as const).map((value) => (
+          (!canSeePersonal && value === 'PERSONAL') ? null : (
           <button
-            key={t.value}
-            onClick={() => setParams(t.value === 'ALL' ? {} : { status: t.value }, { replace: true })}
-            className={cx('rounded-xl py-2 text-center transition', status === t.value ? 'bg-surface-3' : 'text-muted')}
+            key={value}
+            onClick={() => setParams(value === 'PERSONAL' ? { directory: value } : {}, { replace: true })}
+            className={cx('rounded-xl py-2 text-center text-xs font-semibold transition', scope === value ? 'bg-surface-3 text-ink' : 'text-muted')}
           >
-            <div className="text-xs font-semibold">{t.label}</div>
-            <div className={cx('text-xs', status === t.value ? 'text-ink' : 'text-subtle')}>{t.count ?? '—'}</div>
+            {value === 'MEMBERS' ? 'Socios' : 'Personal'}
           </button>
+          )
         ))}
       </div>
-      {counts && (
+      {scope === 'MEMBERS' && (
+        <div className="mt-3 grid grid-cols-4 gap-1 rounded-2xl border border-line bg-surface p-1">
+          {tabs.map((t) => (
+            <button
+              key={t.value}
+              onClick={() => setParams(t.value === 'ALL' ? {} : { status: t.value }, { replace: true })}
+              className={cx('rounded-xl py-2 text-center transition', status === t.value ? 'bg-surface-3' : 'text-muted')}
+            >
+              <div className="text-xs font-semibold">{t.label}</div>
+              <div className={cx('text-xs', status === t.value ? 'text-ink' : 'text-subtle')}>{t.count ?? '—'}</div>
+            </button>
+          ))}
+        </div>
+      )}
+      {scope === 'MEMBERS' && counts && (
         <p className="mt-3 text-xs text-muted">
           Por Vencer: quedan {counts.thresholdDays} días o menos. Los {counts.active + counts.expiring} planes al día incluyen {counts.active} activos y {counts.expiring} por vencer.
         </p>
       )}
 
-      {isAdmin && status === 'EXPIRING' && (counts?.expiring ?? 0) > 0 && (
+      {scope === 'MEMBERS' && isAdmin && status === 'EXPIRING' && (counts?.expiring ?? 0) > 0 && (
         <Button variant="secondary" size="md" block className="mt-4" loading={remindAll.isPending} icon={<BellRing className="size-4" />} onClick={() => remindAll.mutate()}>
           {remindAll.isSuccess ? `Recordatorio enviado a ${remindAll.data.sent} usuarios` : 'Enviar recordatorio push a todos'}
         </Button>
@@ -75,9 +100,11 @@ export default function UsersPage() {
 
       <div className="mb-3 mt-8 flex items-end justify-between">
         <h2 className="display text-[26px]">Directorio</h2>
-        <span className="flex items-center gap-1 pb-1 text-xs text-[#ff6f61]">
-          Por vencimiento <ArrowUpDown className="size-3.5" />
-        </span>
+        {scope === 'MEMBERS' && (
+          <span className="flex items-center gap-1 pb-1 text-xs text-[#ff6f61]">
+            Por vencimiento <ArrowUpDown className="size-3.5" />
+          </span>
+        )}
       </div>
 
       {isLoading && !rows.length ? (
@@ -92,6 +119,8 @@ export default function UsersPage() {
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold">{u.user.fullName}</span>
                     {u.user.role === 'TRAINER' && <Badge tone="brand">Entrenador</Badge>}
+                    {u.user.role === 'RECEPTION' && <Badge tone="brand">Recepción</Badge>}
+                    {scope === 'PERSONAL' && u.user.athleteAccess && <Badge tone="neutral">Atleta</Badge>}
                   </div>
                   <div className="truncate text-xs text-muted">
                     {u.user.memberCode} · {u.user.nickname}
@@ -100,15 +129,24 @@ export default function UsersPage() {
                 <ChevronRight className="size-5 text-subtle" />
               </div>
               <div className="mt-3 flex items-center justify-between text-xs">
-                <Badge tone={STATUS_TONE[u.status]}>{SUB_STATUS_LABEL[u.status]}</Badge>
-                <span className="text-muted">
-                  {u.expiresAt ? fmtDate(u.expiresAt) : 'Sin plan'}
-                  {u.status === 'EXPIRING' && u.daysLeft != null ? ` · ${u.daysLeft === 0 ? 'Hoy' : `En ${u.daysLeft} días`}` : ''}
-                  {u.status === 'EXPIRED' ? ' · Sin acceso' : ''}
-                </span>
+                {scope === 'PERSONAL' ? (
+                  <>
+                    <Badge tone={u.enabled ? 'neutral' : 'danger'}>{u.enabled ? 'Habilitado' : 'Bloqueado'}</Badge>
+                    <span className="text-muted">{u.user.athleteAccess ? 'Módulo Atleta activo' : 'Solo Recepción'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Badge tone={STATUS_TONE[u.status]}>{SUB_STATUS_LABEL[u.status]}</Badge>
+                    <span className="text-muted">
+                      {u.expiresAt ? fmtDate(u.expiresAt) : 'Sin plan'}
+                      {u.status === 'EXPIRING' && u.daysLeft != null ? ` · ${u.daysLeft === 0 ? 'Hoy' : `En ${u.daysLeft} días`}` : ''}
+                      {u.status === 'EXPIRED' ? ' · Sin acceso' : ''}
+                    </span>
+                  </>
+                )}
               </div>
               <div className="mt-2 text-xs text-subtle">
-                {u.planName?.split(' · ')[0] ?? 'Plan'} · {fmtMoney(u.monthlyFee)} / {u.phone}
+                {scope === 'PERSONAL' ? u.phone : `${u.planName ?? 'Plan'} · ${fmtMoney(u.fee)}${u.term ? ` / ${MEMBERSHIP_TERM_LABEL[u.term]}` : ''} · ${u.phone}`}
               </div>
             </button>
           ))}
@@ -119,11 +157,11 @@ export default function UsersPage() {
       {data && (
         <>
           <p className="mt-4 text-xs text-muted">
-            Mostrando {rows.length} de {data.totalItems} · {tabs.find((t) => t.value === status)?.label}
+            Mostrando {rows.length} de {data.totalItems} · {scope === 'PERSONAL' ? 'Personal' : tabs.find((t) => t.value === status)?.label}
           </p>
           {data.hasNext && (
             <Button variant="secondary" block className="mt-3" loading={isFetching} onClick={() => setPage((p) => p + 1)} icon={<ChevronDown className="size-4" />}>
-              Cargar más usuarios
+              Cargar más
             </Button>
           )}
         </>

@@ -28,6 +28,7 @@ public class JwtService {
 
     private static final String TYPE = "typ";
     private static final String ROLE = "role";
+    private static final String ATHLETE_ACCESS = "athleteAccess";
 
     private final SecretKey key;
     private final AppProperties.Jwt cfg;
@@ -45,6 +46,7 @@ public class JwtService {
                 .subject(user.getId().toString())
                 .claim(TYPE, "access")
                 .claim(ROLE, user.getRole().name())
+                .claim(ATHLETE_ACCESS, user.hasAthleteAccess())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(cfg.accessTtl())))
                 .signWith(key)
@@ -56,7 +58,8 @@ public class JwtService {
     }
 
     public Optional<AuthUser> parseAccess(String token) {
-        return parse(token, "access").map(c -> new AuthUser(Long.valueOf(c.getSubject()), Role.valueOf(c.get(ROLE, String.class))));
+        return parse(token, "access").map(c -> new AuthUser(Long.valueOf(c.getSubject()),
+                Role.valueOf(c.get(ROLE, String.class)), Boolean.TRUE.equals(c.get(ATHLETE_ACCESS, Boolean.class))));
     }
 
     public record QrToken(String token, Instant expiresAt) {}

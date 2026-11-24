@@ -1,15 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Bell, BellOff, CalendarCheck, CheckCircle2, Clock, Dumbbell, Lock, Pencil, Send, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, Bell, BellOff, CalendarCheck, CheckCircle2, Clock, Dumbbell, Lock, Send, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminUser, useMembershipPricing } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Sheet, Spinner, Toggle } from '@/components/ui';
+import { Avatar, Badge, Button, cx, ErrorBox, PageTitle, Segmented, Spinner, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtDateLong, fmtMoney, fmtTime } from '@/lib/format';
-import { PAYMENT_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
+import { MEMBERSHIP_TERM_LABEL, PAYMENT_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-store';
-import type { AdminUserDetail, MembershipTerm, PaymentMethod, RenewalResult } from '@/types/api';
+import type { AdminUserDetail, MembershipTerm, PaymentMethod, RenewalResult, Role } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 import { STATUS_TONE } from './UsersPage';
 
@@ -32,12 +32,15 @@ export default function UserDetailPage() {
   const id = Number(useParams().id);
   const { data: u, isLoading, error } = useAdminUser(id);
   const isAdmin = useAuth((s) => s.user?.role === 'ADMIN');
-  const { data: pricing, error: pricingError } = useMembershipPricing(isAdmin);
+  const isReception = useAuth((s) => s.user?.role === 'RECEPTION');
+  const { data: pricing, error: pricingError } = useMembershipPricing(isAdmin || isReception);
   const [method, setMethod] = useState<PaymentMethod>('CARD');
   const [term, setTerm] = useState<MembershipTerm>('MONTH');
-  const [editing, setEditing] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
+  useEffect(() => {
+    if (u?.subscription.term) setTerm(u.subscription.term);
+  }, [u?.subscription.term]);
 
   const renew = useMutation({
     mutationFn: () => api.post<RenewalResult>(`/admin/users/${id}/renew`, { term, method }).then((r) => r.data),
@@ -51,22 +54,28 @@ export default function UserDetailPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'user', id] }),
   });
   const update = useMutation({
-    mutationFn: (body: { planName?: string; monthlyFee?: number; enabled?: boolean }) =>
+    mutationFn: (body: { enabled?: boolean }) =>
       api.patch<AdminUserDetail>(`/admin/users/${id}`, body).then((r) => r.data),
     onSuccess: (d) => {
       qc.setQueryData(['admin', 'user', id], d);
       qc.invalidateQueries({ queryKey: ['admin', 'users'] });
       qc.invalidateQueries({ queryKey: ['admin', 'user-counts'] });
-      setEditing(false);
     },
   });
   const updateRole = useMutation({
-    mutationFn: (role: 'USER' | 'TRAINER') =>
+    mutationFn: (role: Role) =>
       api.patch<{ user: AdminUserDetail['user'] }>(`/admin/users/${id}/role`, { role }).then((r) => r.data),
     onSuccess: ({ user }) => {
       qc.setQueryData<AdminUserDetail>(['admin', 'user', id], (current) => current ? { ...current, user } : current);
       qc.invalidateQueries({ queryKey: ['admin', 'users'] });
-      qc.invalidateQueries({ queryKey: ['admin', 'user-counts'] });
+    },
+  });
+  const updateAthleteAccess = useMutation({
+    mutationFn: (enabled: boolean) =>
+      api.patch<{ user: AdminUserDetail['user'] }>(`/admin/users/${id}/athlete-access`, { enabled }).then((r) => r.data),
+    onSuccess: ({ user }) => {
+      qc.setQueryData<AdminUserDetail>(['admin', 'user', id], (current) => current ? { ...current, user } : current);
+      qc.invalidateQueries({ queryKey: ['admin', 'users'] });
     },
   });
 
@@ -74,6 +83,8 @@ export default function UserDetailPage() {
   if (error || !u) return <ErrorBox message={apiError(error).message} />;
 
   const sub = u.subscription;
+  const hasMembership = u.user.role !== 'RECEPTION' || u.user.athleteAccess;
+  const canManageMembership = (isAdmin || isReception) && hasMembership;
   const base = sub.expiresAt && sub.status !== 'EXPIRED' ? new Date(`${sub.expiresAt}T00:00:00`) : new Date(Date.now() - 86_400_000);
   const nextExpiry = expiryForTerm(base, term);
   const termFees: Record<MembershipTerm, number | undefined> = {
@@ -96,8 +107,8 @@ export default function UserDetailPage() {
 
   return (
     <div className="pb-6">
-      <AdminHeader action={<AdminMenu />} back={{ label: 'Usuarios', to: '/admin/users' }} />
-      <PageTitle title="Ficha de socio." subtitle="Consulta sus datos y acompaña su progreso." />
+      <AdminHeader action={<AdminMenu />} back={{ label: u.user.role === 'RECEPTION' ? 'Personal' : 'Socios', to: `/admin/users?directory=${u.user.role === 'RECEPTION' ? 'PERSONAL' : 'MEMBERS'}` }} />
+      <PageTitle title={u.user.role === 'RECEPTION' ? 'Ficha de personal.' : 'Ficha de socio.'} subtitle="Consulta sus datos y acompaña su progreso." />
 
       <div className="card mt-6 p-4">
         <div className="flex items-center gap-4">
@@ -111,8 +122,11 @@ export default function UserDetailPage() {
           </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Badge tone={STATUS_TONE[sub.status]}>{SUB_STATUS_LABEL[sub.status]}</Badge>
+          {u.user.role === 'RECEPTION'
+            ? <Badge tone="brand">Recepción</Badge>
+            : <Badge tone={STATUS_TONE[sub.status]}>{SUB_STATUS_LABEL[sub.status]}</Badge>}
           {u.user.role === 'TRAINER' && <Badge tone="brand">Entrenador</Badge>}
+          {u.user.role === 'RECEPTION' && u.user.athleteAccess && <Badge tone="neutral">Atleta</Badge>}
           {!u.enabled && <Badge tone="danger"><Lock className="mr-1 inline size-3" />Cuenta bloqueada</Badge>}
         </div>
         {isAdmin && (
@@ -126,15 +140,50 @@ export default function UserDetailPage() {
         )}
         {isAdmin && (
           <div className="mt-4 border-t border-line pt-4">
-            <Button
-              variant="secondary"
-              block
-              loading={updateRole.isPending}
-              onClick={() => updateRole.mutate(u.user.role === 'TRAINER' ? 'USER' : 'TRAINER')}
-              icon={<ShieldCheck className="size-4" />}
-            >
-              {u.user.role === 'TRAINER' ? 'Quitar rol de entrenador' : 'Asignar como entrenador'}
-            </Button>
+            {u.user.role === 'RECEPTION' ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-semibold">Acceso al módulo Atleta</div>
+                    <div className="text-xs text-subtle">Al activarlo, la persona podrá cambiar entre Recepción y Atleta.</div>
+                  </div>
+                  <Toggle checked={u.user.athleteAccess} onChange={(v) => updateAthleteAccess.mutate(v)} />
+                </div>
+                <ErrorBox message={updateAthleteAccess.error ? apiError(updateAthleteAccess.error).message : null} />
+                <Button
+                  variant="secondary"
+                  block
+                  className="mt-4"
+                  loading={updateRole.isPending}
+                  onClick={() => updateRole.mutate('USER')}
+                  icon={<ShieldCheck className="size-4" />}
+                >
+                  Quitar rol de Recepción
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="secondary"
+                  block
+                  loading={updateRole.isPending}
+                  onClick={() => updateRole.mutate(u.user.role === 'TRAINER' ? 'USER' : 'TRAINER')}
+                  icon={<ShieldCheck className="size-4" />}
+                >
+                  {u.user.role === 'TRAINER' ? 'Quitar rol de entrenador' : 'Asignar como entrenador'}
+                </Button>
+                <Button
+                  variant="secondary"
+                  block
+                  className="mt-3"
+                  loading={updateRole.isPending}
+                  onClick={() => updateRole.mutate('RECEPTION')}
+                  icon={<ShieldCheck className="size-4" />}
+                >
+                  Asignar rol de Recepción
+                </Button>
+              </>
+            )}
             {updateRole.isSuccess && (
               <p className="mt-2 text-center text-xs text-ok">Rol actualizado. Debe volver a iniciar sesión para cargar sus permisos.</p>
             )}
@@ -143,7 +192,7 @@ export default function UserDetailPage() {
         )}
       </div>
 
-      {isAdmin && <div className={cx('card mt-4 p-5', box.cls)}>
+      {canManageMembership && <div className={cx('card mt-4 p-5', box.cls)}>
         <div className={cx('flex items-center gap-2 font-semibold', box.tone)}>
           {box.icon} {box.title}
         </div>
@@ -155,18 +204,15 @@ export default function UserDetailPage() {
         )}
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex justify-between"><dt className="text-muted">Plan actual</dt><dd className="font-semibold">{sub.planName ?? '—'}</dd></div>
-          <div className="flex justify-between"><dt className="text-muted">Cuota</dt><dd className="font-semibold">{fmtMoney(sub.monthlyFee)} / mes</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Cuota pagada</dt><dd className="font-semibold">{fmtMoney(sub.fee)}{sub.term ? ` / ${MEMBERSHIP_TERM_LABEL[sub.term]}` : ''}</dd></div>
           <div className="flex justify-between">
             <dt className="text-muted">Último pago</dt>
-            <dd className="font-semibold">{u.lastPayment ? `${fmtDate(u.lastPayment.paidAt)} · ${fmtMoney(u.lastPayment.amount)}` : '—'}</dd>
+            <dd className="font-semibold">{u.lastPayment ? `${fmtDate(u.lastPayment.paidAt)} · ${fmtMoney(u.lastPayment.amount)} / ${MEMBERSHIP_TERM_LABEL[u.lastPayment.term]}` : '—'}</dd>
           </div>
         </dl>
-        <button type="button" onClick={() => setEditing(true)} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#ff6f61]">
-          <Pencil className="size-4" /> Editar plan y cuota
-        </button>
       </div>}
 
-      {isAdmin && <>
+      {canManageMembership && <>
       <h2 className="display mt-8 text-[26px]">Renovación</h2>
       <p className="mt-1 text-sm text-muted">
         Tras confirmar el pago, suma el plazo elegido desde su vencimiento actual.
@@ -224,55 +270,12 @@ export default function UserDetailPage() {
           <div className="flex justify-between"><dt className="text-muted">Plan de entrenamiento</dt><dd className="font-semibold">{u.trainingPlan ?? '—'}</dd></div>
         </dl>
       </div>
-      <Button variant="secondary" block className="mt-4" onClick={() => navigate(`/admin/routines/new?athlete=${u.user.id}`)} icon={<Dumbbell className="size-4" />}>
-        Crear y asignar rutina
-      </Button>
-      <ErrorBox message={update.error ? apiError(update.error).message : null} />
-
-      {isAdmin && <PlanSheet
-        open={editing}
-        onClose={() => setEditing(false)}
-        planName={sub.planName ?? ''}
-        monthlyFee={sub.monthlyFee}
-        saving={update.isPending}
-        onSave={(planName, monthlyFee) => update.mutate({ planName, monthlyFee })}
-      />}
-    </div>
-  );
-}
-
-function PlanSheet({ open, onClose, planName, monthlyFee, saving, onSave }: {
-  open: boolean;
-  onClose: () => void;
-  planName: string;
-  monthlyFee: number | null;
-  saving: boolean;
-  onSave: (planName: string, monthlyFee: number) => void;
-}) {
-  const [name, setName] = useState(planName);
-  const [fee, setFee] = useState(monthlyFee == null ? '' : String(monthlyFee));
-  const [prevOpen, setPrevOpen] = useState(open);
-  if (open !== prevOpen) {
-    setPrevOpen(open);
-    if (open) {
-      setName(planName);
-      setFee(monthlyFee == null ? '' : String(monthlyFee));
-    }
-  }
-  const valid = name.trim().length > 0 && Number(fee) >= 0 && fee !== '';
-  return (
-    <Sheet open={open} onClose={onClose} title="Editar plan" subtitle="Se aplica a las próximas renovaciones.">
-      <div className="space-y-4">
-        <Field label="Nombre del plan">
-          <Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label="Cuota mensual">
-          <Input type="number" inputMode="decimal" min={0} step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} />
-        </Field>
-        <Button block loading={saving} disabled={!valid} onClick={() => onSave(name.trim(), Number(fee))}>
-          Guardar cambios
+      {(u.user.role === 'ADMIN' || u.user.role === 'TRAINER') && (
+        <Button variant="secondary" block className="mt-4" onClick={() => navigate(`/admin/routines/new?athlete=${u.user.id}`)} icon={<Dumbbell className="size-4" />}>
+          Crear y asignar rutina
         </Button>
-      </div>
-    </Sheet>
+      )}
+      <ErrorBox message={update.error ? apiError(update.error).message : null} />
+    </div>
   );
 }

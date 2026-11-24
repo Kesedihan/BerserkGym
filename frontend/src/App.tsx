@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { ADMIN_NAV, ADMIN_TOOLS, ATHLETE_NAV, Shell, TRAINER_TOOLS } from './components/layout/Shell';
+import { ADMIN_NAV, ADMIN_TOOLS, ATHLETE_NAV, RECEPTION_NAV, RECEPTION_TOOLS, Shell, TRAINER_TOOLS } from './components/layout/Shell';
 import { Spinner } from './components/ui';
 import { ProfileSetupGate } from './components/ProfileSetupGate';
 import { useAuth } from './lib/auth-store';
@@ -38,21 +38,22 @@ const ExercisesAdminPage = lazy(() => import('./features/admin/ExercisesAdminPag
 const AdminSettingsPage = lazy(() => import('./features/admin/AdminSettingsPage'));
 const AdminMedalsPage = lazy(() => import('./features/admin/AdminMedalsPage'));
 
-function homeForRole(role: Role) {
-  return role === 'ADMIN' ? '/admin' : role === 'TRAINER' ? '/admin/users' : '/';
+function homeForUser(user: { role: Role }) {
+  return user.role === 'USER' ? '/' : user.role === 'TRAINER' ? '/admin/users' : user.role === 'ADMIN' || user.role === 'RECEPTION' ? '/admin' : '/';
 }
 
 function RequireRoles({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { accessToken, user } = useAuth();
   const location = useLocation();
   if (!accessToken || !user) return <Navigate to="/welcome" replace state={{ from: location.pathname }} />;
-  if (!roles.includes(user.role)) return <Navigate to={homeForRole(user.role)} replace />;
+  const allowed = roles.some((role) => role === user.role || (role === 'USER' && user.athleteAccess));
+  if (!allowed) return <Navigate to={homeForUser(user)} replace />;
   return <>{children}</>;
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
   const user = useAuth((s) => s.user);
-  if (user) return <Navigate to={homeForRole(user.role)} replace />;
+  if (user) return <Navigate to={homeForUser(user)} replace />;
   return <>{children}</>;
 }
 
@@ -63,9 +64,14 @@ function AthleteShell() {
 
 function StaffShell() {
   const role = useAuth((s) => s.user?.role);
+  const shell = <Shell
+    nav={role === 'TRAINER' ? ATHLETE_NAV : role === 'RECEPTION' ? RECEPTION_NAV : ADMIN_NAV}
+    tools={role === 'TRAINER' ? TRAINER_TOOLS : role === 'RECEPTION' ? RECEPTION_TOOLS : ADMIN_TOOLS}
+  />;
+  if (role === 'RECEPTION') return shell;
   return (
     <ProfileSetupGate>
-      <Shell nav={role === 'TRAINER' ? ATHLETE_NAV : ADMIN_NAV} tools={role === 'TRAINER' ? TRAINER_TOOLS : ADMIN_TOOLS} />
+      {shell}
     </ProfileSetupGate>
   );
 }
@@ -105,19 +111,19 @@ export function App() {
             <Route path="profile" element={<ProfilePage />} />
           </Route>
 
-          <Route path="admin" element={<RequireRoles roles={['ADMIN', 'TRAINER']}><StaffShell /></RequireRoles>}>
+          <Route path="admin" element={<RequireRoles roles={['ADMIN', 'TRAINER', 'RECEPTION']}><StaffShell /></RequireRoles>}>
             <Route index element={<StaffLanding />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="users/:id" element={<UserDetailPage />} />
-            <Route path="users/:id/renewed" element={<RequireRoles roles={['ADMIN']}><RenewalSuccessPage /></RequireRoles>} />
+            <Route path="users/:id/renewed" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><RenewalSuccessPage /></RequireRoles>} />
             <Route path="access" element={<AccessPage />} />
             <Route path="access/result" element={<AccessResultPage />} />
-            <Route path="routines" element={<AdminRoutinesPage />} />
-            <Route path="routines/new" element={<AdminRoutineEditorPage />} />
-            <Route path="routines/:id/edit" element={<AdminRoutineEditorPage />} />
-            <Route path="equipment" element={<RequireRoles roles={['ADMIN']}><EquipmentPage /></RequireRoles>} />
+            <Route path="routines" element={<RequireRoles roles={['ADMIN', 'TRAINER']}><AdminRoutinesPage /></RequireRoles>} />
+            <Route path="routines/new" element={<RequireRoles roles={['ADMIN', 'TRAINER']}><AdminRoutineEditorPage /></RequireRoles>} />
+            <Route path="routines/:id/edit" element={<RequireRoles roles={['ADMIN', 'TRAINER']}><AdminRoutineEditorPage /></RequireRoles>} />
+            <Route path="equipment" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><EquipmentPage /></RequireRoles>} />
             <Route path="exercises" element={<RequireRoles roles={['ADMIN']}><ExercisesAdminPage /></RequireRoles>} />
-            <Route path="settings" element={<RequireRoles roles={['ADMIN']}><AdminSettingsPage /></RequireRoles>} />
+            <Route path="settings" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><AdminSettingsPage /></RequireRoles>} />
             <Route path="medals" element={<AdminMedalsPage />} />
           </Route>
 

@@ -28,6 +28,10 @@ public class Payment {
     private BigDecimal amount;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private MembershipTerm term;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private PaymentMethod method;
 

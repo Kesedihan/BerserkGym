@@ -1,6 +1,7 @@
 package com.berserkgym.exercise;
 
 import com.berserkgym.exercise.Exercise.LiftKey;
+import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Map;
 
@@ -98,7 +99,8 @@ final class ExerciseCatalogMapper {
         return switch (category.toLowerCase(Locale.ROOT)) {
             case "chest" -> MuscleGroup.CHEST;
             case "back" -> MuscleGroup.BACK;
-            case "shoulders", "neck" -> MuscleGroup.SHOULDERS;
+            case "shoulders" -> MuscleGroup.SHOULDERS;
+            case "neck" -> MuscleGroup.NECK;
             case "upper arms", "lower arms" -> MuscleGroup.ARMS;
             case "waist" -> MuscleGroup.CORE;
             case "upper legs" -> MuscleGroup.LEGS;
@@ -109,31 +111,39 @@ final class ExerciseCatalogMapper {
     }
 
     static MuscleGroup muscleGroup(String category, String target) {
-        String normalizedCategory = category.toLowerCase(Locale.ROOT);
-        String normalizedTarget = target == null ? "" : target.toLowerCase(Locale.ROOT);
+        String normalizedCategory = normalize(category);
+        String normalizedTarget = normalize(target);
         if ("upper arms".equals(normalizedCategory)) {
             if (normalizedTarget.contains("triceps")) return MuscleGroup.TRICEPS;
             if (normalizedTarget.contains("biceps") || normalizedTarget.contains("brachialis")) return MuscleGroup.BICEPS;
+            if (normalizedTarget.contains("forearm")) return MuscleGroup.FOREARMS;
         } else if ("lower arms".equals(normalizedCategory)) {
             return MuscleGroup.FOREARMS;
         } else if ("upper legs".equals(normalizedCategory)) {
-            if (normalizedTarget.contains("glute")) return MuscleGroup.GLUTES;
+            if (normalizedTarget.contains("glute") || normalizedTarget.contains("hip extensor")) return MuscleGroup.GLUTES;
             if (normalizedTarget.contains("hamstring")) return MuscleGroup.HAMSTRINGS;
             if (normalizedTarget.contains("quad")) return MuscleGroup.QUADRICEPS;
+            if (normalizedTarget.contains("adductor")) return MuscleGroup.ADDUCTORS;
+            if (normalizedTarget.contains("abductor")) return MuscleGroup.ABDUCTORS;
         }
         return muscleGroup(normalizedCategory);
     }
 
     static String equipment(String source) {
-        return EQUIPMENT.getOrDefault(source.toLowerCase(Locale.ROOT), source);
+        return EQUIPMENT.getOrDefault(normalize(source), source);
     }
 
     static String muscle(String source) {
-        String normalized = source.toLowerCase(Locale.ROOT);
+        String normalized = normalize(source);
         return MUSCLES.getOrDefault(normalized, source);
     }
 
     static LiftKey liftKey(String sourceId) {
         return BENCHMARK_LIFTS.get(sourceId);
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : Normalizer.normalize(value, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).trim();
     }
 }

@@ -30,14 +30,25 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     boolean existsByRole(Role role);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update User u set u.monthlyFee = :monthlyFee")
-    int updateMonthlyFeeForAll(@Param("monthlyFee") BigDecimal monthlyFee);
+    @Query("""
+            update User u set u.planName = case u.membershipTerm
+                when com.berserkgym.subscription.MembershipTerm.DAY then :dailyPlanName
+                when com.berserkgym.subscription.MembershipTerm.WEEK then :weeklyPlanName
+                when com.berserkgym.subscription.MembershipTerm.FORTNIGHT then :fortnightlyPlanName
+                when com.berserkgym.subscription.MembershipTerm.MONTH then :monthlyPlanName
+                else u.planName end
+            where u.membershipTerm is not null
+            """)
+    int updatePlanNamesForMembershipTerms(@Param("dailyPlanName") String dailyPlanName,
+                                          @Param("weeklyPlanName") String weeklyPlanName,
+                                          @Param("fortnightlyPlanName") String fortnightlyPlanName,
+                                          @Param("monthlyPlanName") String monthlyPlanName);
 
     Optional<User> findFirstByRoleOrderByIdAsc(Role role);
 
     @Query("""
             select u from User u
-            where u.role in (com.berserkgym.user.Role.USER, com.berserkgym.user.Role.TRAINER)
+            where u.athleteAccess = true and u.role <> com.berserkgym.user.Role.ADMIN
               and u.enabled = true and u.id <> :excludeId
               and (lower(u.nickname) like :q or lower(u.fullName) like :q)
             order by u.nickname
@@ -73,7 +84,13 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     @Query("""
             select u from User u
-            where u.role in (com.berserkgym.user.Role.USER, com.berserkgym.user.Role.TRAINER)
+            where u.athleteAccess = true and u.role <> com.berserkgym.user.Role.ADMIN and u.enabled = true
+            """)
+    List<User> findEnabledAthletes();
+
+    @Query("""
+            select u from User u
+            where u.athleteAccess = true and u.role <> com.berserkgym.user.Role.ADMIN
               and u.enabled = true and u.strengthReferenceSex = :sex
               and u.weightKg >= :minWeight and (:maxWeight is null or u.weightKg < :maxWeight)
             """)

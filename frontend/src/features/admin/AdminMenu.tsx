@@ -30,15 +30,15 @@ export function AdminMenu() {
   };
   return (
     <>
-      <IconButton aria-label={user?.role === 'TRAINER' ? 'Menú de entrenador' : 'Menú de administración'} onClick={() => setOpen(true)} className="text-gold">
+      <IconButton aria-label={user?.role === 'TRAINER' ? 'Menú de entrenador' : user?.role === 'RECEPTION' ? 'Menú de recepción' : 'Menú de administración'} onClick={() => setOpen(true)} className="text-gold">
         <ShieldCheck className="size-5" />
       </IconButton>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Modo gestión" eyebrow={user?.role === 'TRAINER' ? 'Entrenador' : 'Administración'}>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Modo gestión" eyebrow={user?.role === 'TRAINER' ? 'Entrenador' : user?.role === 'RECEPTION' ? 'Recepción' : 'Administración'}>
         <div className="card flex items-center gap-3 p-4">
           <Avatar initials={user?.initials ?? '?'} />
           <div>
             <div className="font-semibold">{user?.fullName}</div>
-            <div className="text-xs text-muted">{user?.role === 'TRAINER' ? 'Entrenador' : 'Administrador'} · {user?.memberCode}</div>
+            <div className="text-xs text-muted">{user?.role === 'TRAINER' ? 'Entrenador' : user?.role === 'RECEPTION' ? 'Recepción' : 'Administrador'} · {user?.memberCode}</div>
           </div>
         </div>
         {user?.role === 'ADMIN' && (
@@ -90,7 +90,7 @@ export function AdminMenu() {
             Retos oficiales
           </Button>
         )}
-        {(user?.role === 'ADMIN' || user?.role === 'TRAINER') && (
+        {(user?.role === 'ADMIN' || user?.role === 'TRAINER' || user?.role === 'RECEPTION') && (
           <Button
             variant="secondary"
             block

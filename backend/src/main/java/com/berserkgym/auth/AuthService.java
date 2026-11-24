@@ -4,7 +4,6 @@ import com.berserkgym.auth.AuthDtos.*;
 import com.berserkgym.common.ApiException;
 import com.berserkgym.common.AppProperties;
 import com.berserkgym.security.JwtService;
-import com.berserkgym.subscription.MembershipPricingRepository;
 import com.berserkgym.user.BodyWeightLog;
 import com.berserkgym.user.BodyWeightLogRepository;
 import com.berserkgym.user.Role;
@@ -35,12 +34,11 @@ public class AuthService {
     private final JwtService jwt;
     private final MessageSender messages;
     private final AppProperties props;
-    private final MembershipPricingRepository pricing;
     private final Clock clock;
 
     public AuthService(UserRepository users, BodyWeightLogRepository weightLogs, RefreshTokenRepository refreshTokens,
                        PasswordResetTokenRepository resetTokens, PasswordEncoder encoder, JwtService jwt,
-                       MessageSender messages, AppProperties props, MembershipPricingRepository pricing, Clock clock) {
+                       MessageSender messages, AppProperties props, Clock clock) {
         this.users = users;
         this.weightLogs = weightLogs;
         this.refreshTokens = refreshTokens;
@@ -49,7 +47,6 @@ public class AuthService {
         this.jwt = jwt;
         this.messages = messages;
         this.props = props;
-        this.pricing = pricing;
         this.clock = clock;
     }
 
@@ -88,9 +85,6 @@ public class AuthService {
         u.setHeightCm(req.heightCm());
         u.setBirthYear(req.birthDate().getYear());
         u.setStrengthReferenceSex(req.strengthReferenceSex());
-        u.setPlanName(props.subscription().defaultPlanName());
-        u.setMonthlyFee(pricing.findById(1L)
-                .orElseThrow(() -> new IllegalStateException("No hay tarifas configuradas")).getMonthlyFee());
         u.setCreatedAt(clock.instant());
         users.save(u);
         u.setMemberCode(memberCode(u.getId()));

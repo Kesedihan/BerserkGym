@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, Save, Search, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMembershipPricing, useMotivationalMessages } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
 import { Button, ErrorBox, Field, Input, PageTitle, Spinner, TextArea, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtMoney } from '@/lib/format';
-import type { MembershipPricing, MotivationalMessage } from '@/types/api';
+import { useAuth } from '@/lib/auth-store';
+import type { MembershipPricing, MotivationalMessage, UserSummary } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 
 type FeeDraft = Record<keyof MembershipPricing, string>;
@@ -17,6 +18,15 @@ const RATE_FIELDS: { key: keyof MembershipPricing; label: string; term: string }
   { key: 'fortnightlyFee', label: 'Quincena', term: '15 días' },
   { key: 'monthlyFee', label: 'Mes', term: '1 mes calendario' },
 ];
+
+const PLAN_NAME_FIELDS: { key: keyof MembershipPricing; label: string }[] = [
+  { key: 'dailyPlanName', label: 'Nombre del plan de día' },
+  { key: 'weeklyPlanName', label: 'Nombre del plan de semana' },
+  { key: 'fortnightlyPlanName', label: 'Nombre del plan de quincena' },
+  { key: 'monthlyPlanName', label: 'Nombre del plan de mes' },
+];
+
+const EMPTY_RECEPTION_FORM = { fullName: '', nickname: '', phone: '', email: '', password: '' };
 
 export default function AdminSettingsPage() {
   const pricingQuery = useMembershipPricing();
@@ -29,9 +39,11 @@ export default function AdminSettingsPage() {
     messageStatus === 'all' ? undefined : messageStatus === 'active',
   );
   const queryClient = useQueryClient();
+  const isAdmin = useAuth((s) => s.user?.role === 'ADMIN');
   const [fees, setFees] = useState<FeeDraft>();
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [newMessage, setNewMessage] = useState('');
+  const [receptionForm, setReceptionForm] = useState(EMPTY_RECEPTION_FORM);
 
   useEffect(() => {
     if (pricingQuery.data) {
@@ -40,6 +52,10 @@ export default function AdminSettingsPage() {
         weeklyFee: String(pricingQuery.data.weeklyFee),
         fortnightlyFee: String(pricingQuery.data.fortnightlyFee),
         monthlyFee: String(pricingQuery.data.monthlyFee),
+        dailyPlanName: pricingQuery.data.dailyPlanName,
+        weeklyPlanName: pricingQuery.data.weeklyPlanName,
+        fortnightlyPlanName: pricingQuery.data.fortnightlyPlanName,
+        monthlyPlanName: pricingQuery.data.monthlyPlanName,
       });
     }
   }, [pricingQuery.data]);
@@ -87,12 +103,21 @@ export default function AdminSettingsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'motivations'] }),
   });
 
+  const createReception = useMutation({
+    mutationFn: (body: typeof receptionForm) => api.post<UserSummary>('/admin/staff/reception', body).then((r) => r.data),
+    onSuccess: () => {
+      setReceptionForm(EMPTY_RECEPTION_FORM);
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+    },
+  });
+
   if (pricingQuery.isLoading || messagesQuery.isLoading) return <Spinner />;
   if (pricingQuery.error || messagesQuery.error || !fees || !messagesQuery.data) {
     return <ErrorBox message={apiError(pricingQuery.error ?? messagesQuery.error).message} />;
   }
 
-  const validFees = RATE_FIELDS.every(({ key }) => fees[key].trim() !== '' && Number.isFinite(Number(fees[key])) && Number(fees[key]) >= 0);
+  const validFees = RATE_FIELDS.every(({ key }) => fees[key].trim() !== '' && Number.isFinite(Number(fees[key])) && Number(fees[key]) >= 0)
+    && PLAN_NAME_FIELDS.every(({ key }) => fees[key].trim().length > 0 && fees[key].trim().length <= 80);
   const submitFees = () => {
     if (!validFees) return;
     savePricing.mutate({
@@ -100,6 +125,10 @@ export default function AdminSettingsPage() {
       weeklyFee: Number(fees.weeklyFee),
       fortnightlyFee: Number(fees.fortnightlyFee),
       monthlyFee: Number(fees.monthlyFee),
+      dailyPlanName: fees.dailyPlanName.trim(),
+      weeklyPlanName: fees.weeklyPlanName.trim(),
+      fortnightlyPlanName: fees.fortnightlyPlanName.trim(),
+      monthlyPlanName: fees.monthlyPlanName.trim(),
     });
   };
 
@@ -109,8 +138,8 @@ export default function AdminSettingsPage() {
       <PageTitle title="Ajustes del gimnasio." subtitle="Tarifas, plazos y mensajes que ven tus atletas." />
 
       <section className="card mt-6 p-5">
-        <h2 className="display text-[26px]">Tarifas de suscripción</h2>
-        <p className="mt-1 text-sm text-muted">Las nuevas tarifas se aplican a todos los socios cuando renuevan.</p>
+        <h2 className="display text-[26px]">Planes de suscripción</h2>
+        <p className="mt-1 text-sm text-muted">El nombre y la tarifa de cada período se muestran según lo que pagó el socio. Los cambios de tarifa se aplican al renovar.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {RATE_FIELDS.map(({ key, label, term }) => (
             <Field key={key} label={`${label} · ${term}`}>
@@ -126,12 +155,63 @@ export default function AdminSettingsPage() {
             </Field>
           ))}
         </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          {PLAN_NAME_FIELDS.map(({ key, label }) => (
+            <Field key={key} label={label}>
+              <Input maxLength={80} value={fees[key]} onChange={(e) => setFees({ ...fees, [key]: e.target.value })} />
+            </Field>
+          ))}
+        </div>
         <ErrorBox message={savePricing.error ? apiError(savePricing.error).message : null} />
-        {savePricing.isSuccess && <p className="mt-3 text-sm text-ok">Tarifas actualizadas.</p>}
+        {savePricing.isSuccess && <p className="mt-3 text-sm text-ok">Planes actualizados.</p>}
         <Button block className="mt-4" loading={savePricing.isPending} disabled={!validFees} onClick={submitFees} icon={<Save className="size-4" />}>
-          Guardar tarifas
+          Guardar planes
         </Button>
       </section>
+
+      {isAdmin && (
+        <section className="card mt-8 p-5">
+          <h2 className="display text-[26px]">Crear personal</h2>
+          <p className="mt-1 text-sm text-muted">Crea una cuenta de Recepción sin acceso de atleta. Ese acceso se puede asignar después desde Socios.</p>
+          <form
+            className="mt-4 space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              createReception.mutate(receptionForm);
+            }}
+          >
+            <Field label="Rol">
+              <select
+                aria-label="Rol del nuevo usuario"
+                value="RECEPTION"
+                className="h-14 w-full rounded-2xl border border-line bg-surface px-4 text-[15px] text-ink"
+              >
+                <option value="RECEPTION">Recepción</option>
+              </select>
+            </Field>
+            <Field label="Nombre completo">
+              <Input required maxLength={120} value={receptionForm.fullName} onChange={(e) => setReceptionForm({ ...receptionForm, fullName: e.target.value })} />
+            </Field>
+            <Field label="Apodo o identificador">
+              <Input required minLength={3} maxLength={40} value={receptionForm.nickname} onChange={(e) => setReceptionForm({ ...receptionForm, nickname: e.target.value })} />
+            </Field>
+            <Field label="Teléfono colombiano">
+              <Input required type="tel" maxLength={24} value={receptionForm.phone} onChange={(e) => setReceptionForm({ ...receptionForm, phone: e.target.value })} placeholder="300 123 4567" />
+            </Field>
+            <Field label="Correo (opcional)">
+              <Input type="email" maxLength={160} value={receptionForm.email} onChange={(e) => setReceptionForm({ ...receptionForm, email: e.target.value })} />
+            </Field>
+            <Field label="Contraseña temporal" hint="Mínimo 8 caracteres, con al menos una letra y un número.">
+              <Input required type="password" minLength={8} maxLength={72} value={receptionForm.password} onChange={(e) => setReceptionForm({ ...receptionForm, password: e.target.value })} />
+            </Field>
+            <ErrorBox message={createReception.error ? apiError(createReception.error).message : null} />
+            {createReception.isSuccess && <p className="text-sm text-ok">Usuario de Recepción creado. Ya aparece en Socios · Personal.</p>}
+            <Button type="submit" block loading={createReception.isPending} disabled={!receptionForm.fullName.trim() || !receptionForm.nickname.trim() || !receptionForm.phone.trim() || receptionForm.password.length < 8} icon={<UserPlus className="size-4" />}>
+              Crear usuario de Recepción
+            </Button>
+          </form>
+        </section>
+      )}
 
       <section className="mt-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

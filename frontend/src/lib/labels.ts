@@ -1,4 +1,4 @@
-import type { DayOfWeek, EquipmentStatus, GoalType, Level, Mechanic, MuscleGroup, PaymentMethod, SubscriptionStatus } from '@/types/api';
+import type { DayOfWeek, EquipmentStatus, GoalType, Level, Mechanic, MembershipTerm, MuscleGroup, PaymentMethod, SubscriptionStatus } from '@/types/api';
 
 export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   CHEST: 'Pecho',
@@ -11,9 +11,12 @@ export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   CORE: 'Core',
   QUADRICEPS: 'Cuádriceps',
   HAMSTRINGS: 'Isquiotibiales',
+  ADDUCTORS: 'Aductores',
+  ABDUCTORS: 'Abductores',
   LEGS: 'Piernas (sin detallar)',
   GLUTES: 'Glúteos',
   CALVES: 'Gemelos',
+  NECK: 'Cuello',
   CARDIO: 'Cardio',
 };
 
@@ -54,6 +57,13 @@ export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   CASH: 'Efectivo',
   CARD: 'Tarjeta',
   TRANSFER: 'Transferencia',
+};
+
+export const MEMBERSHIP_TERM_LABEL: Record<MembershipTerm, string> = {
+  DAY: 'día',
+  WEEK: 'semana',
+  FORTNIGHT: 'quincena',
+  MONTH: 'mes',
 };
 
 export const DAYS: DayOfWeek[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];

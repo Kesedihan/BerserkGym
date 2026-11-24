@@ -7,7 +7,6 @@ import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
 import com.berserkgym.routine.RoutineDtos.*;
 import com.berserkgym.security.AuthUser;
-import com.berserkgym.user.Role;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.user.UserSummary;
@@ -250,7 +249,7 @@ public class RoutineService {
 
     private User findAthlete(Long id) {
         return users.findById(id)
-                .filter(user -> user.getRole() == Role.USER || user.getRole() == Role.TRAINER)
+                .filter(User::hasAthleteAccess)
                 .orElseThrow(() -> ApiException.notFound("Atleta"));
     }
 

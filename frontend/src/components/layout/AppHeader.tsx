@@ -30,7 +30,7 @@ export function AdminHeader({ action, back }: { action?: ReactNode; back?: { lab
           Modo gestión
         </Badge>
         <span className="truncate text-right text-xs text-muted">
-          {user?.fullName.split(' ')[0]} · {user?.role === 'TRAINER' ? 'Entrenador' : 'Administrador'}
+          {user?.fullName.split(' ')[0]} · {user?.role === 'TRAINER' ? 'Entrenador' : user?.role === 'RECEPTION' ? 'Recepción' : 'Administrador'}
         </span>
       </div>
       {back ? (

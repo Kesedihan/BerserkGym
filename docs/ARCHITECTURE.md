@@ -32,7 +32,7 @@ API `/api` comparten dominio; en desarrollo local se pueden ejecutar por separad
 | Paquete | Responsabilidad | Requisitos |
 |---|---|---|
 | `auth` | Registro, login, refresh token rotativo, recuperación con código de 6 dígitos | RF-01, RF-02 |
-| `security` | JWT (HS256), filtro de autenticación, roles `USER` / `ADMIN`, CORS | RF-03, RNF-01 |
+| `security` | JWT (HS256), filtro de autenticación, roles `USER` / `TRAINER` / `RECEPTION` / `ADMIN`, CORS | RF-03, RNF-01 |
 | `user` | Usuario, perfil, peso corporal, endpoint de Inicio | RF-13 |
 | `subscription` | Estado del plan (Activo / Por vencer / Vencido), renovación, pagos, recordatorios | RF-04, RF-17 |
 | `access` | Pase QR firmado y rotativo, validación en recepción, registro de asistencia | RF-05, RF-18, CU-01 |
@@ -80,7 +80,9 @@ Todo ocurre en **una sola transacción** de `WorkoutService.complete`:
 
 - Contraseñas con BCrypt. Access token de 1 h y refresh token de 30 días **rotativo**: solo se guarda su
   hash SHA-256 y, si se reutiliza uno ya rotado, se cierran todas las sesiones del usuario.
-- `/api/admin/**` exige rol `ADMIN`. El resto de `/api/**` exige autenticación salvo `/api/auth/**`.
+- Las rutas de administración se autorizan por módulo. `RECEPTION` solo accede a Panel, Socios, Accesos, Equipos,
+  Ajustes y Medallas; la creación de cuentas y los cambios de rol son exclusivos de `ADMIN`. El resto de `/api/**`
+  exige autenticación salvo `/api/auth/**`.
 - HTTPS lo pone Render. Swagger UI en `/swagger-ui.html`.
 
 ### Base de datos
@@ -100,8 +102,10 @@ features/auth|home|training|ranks|community|profile|admin   Una carpeta por secc
 ```
 
 - **Navegación**: barra inferior de 5 accesos en móvil (Entrenar, Rangos, **Inicio**, Comunidad, Perfil;
-  en admin: Panel, Usuarios, **Accesos**, Rutinas, Equipos) y barra lateral en escritorio.
-- **Rutas** protegidas por rol: un `ADMIN` entra a `/admin`, un atleta a `/`.
+  en admin: Panel, Socios, **Accesos**, Rutinas, Equipos; en Recepción: Panel, Socios, **Accesos**, Equipos, Ajustes)
+  y barra lateral en escritorio.
+- **Rutas** protegidas por rol: un `ADMIN` entra a `/admin`; Recepción puede alternar entre `/admin` y `/` solo
+  cuando `athlete_access` está habilitado.
 - **Tiempo casi real**: Inicio, el feed, el catálogo y los accesos recientes se refrescan cada 15–60 s y al
   volver a la ventana. Si se necesita tiempo real estricto, el siguiente paso es WebSocket o SSE.
 - **Diseño**: tokens del Figma en `index.css` (`@theme` de Tailwind v4): fondo `#121212`, marca `#D32F2F`

@@ -40,7 +40,7 @@ class LeaderboardServiceTest {
     void setUp() {
         service = new LeaderboardService(users, sets, sessions, streaks, days,
                 Clock.fixed(Instant.parse("2026-01-15T12:00:00Z"), ZoneOffset.UTC));
-        when(users.findByRoleInAndEnabledTrue(List.of(Role.USER, Role.TRAINER)))
+        when(users.findEnabledAthletes())
                 .thenReturn(List.of(athlete(1L, "Luz"), athlete(2L, "Sol")));
     }
 

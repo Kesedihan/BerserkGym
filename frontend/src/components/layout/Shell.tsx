@@ -1,5 +1,5 @@
 import { Award, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, User, Users, Wrench, type LucideIcon } from 'lucide-react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
@@ -43,16 +43,53 @@ export const ADMIN_TOOLS: NavItem[] = [
   { to: '/admin/medals', label: 'Medallas', icon: Award },
 ];
 
+export const RECEPTION_NAV: NavItem[] = [
+  { to: '/admin', label: 'Panel', icon: LayoutGrid, end: true },
+  { to: '/admin/users', label: 'Socios', icon: Users },
+  { to: '/admin/access', label: 'Accesos', icon: ScanLine, center: true },
+  { to: '/admin/equipment', label: 'Equipos', icon: Wrench },
+  { to: '/admin/settings', label: 'Ajustes', icon: Settings },
+];
+
+export const RECEPTION_TOOLS: NavItem[] = [
+  { to: '/admin/medals', label: 'Medallas', icon: Award },
+];
+
 /**
  * Estructura común: barra inferior fija de 5 accesos en móvil (como en Figma) y
  * barra lateral en escritorio (RNF-03: web responsiva coherente con la app).
  */
 export function Shell({ nav, tools }: { nav: NavItem[]; tools?: NavItem[] }) {
+  const user = useAuth((s) => s.user);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const showModuleSwitch = user?.role === 'RECEPTION' && user.athleteAccess;
+  const athleteModuleActive = !location.pathname.startsWith('/admin');
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-7xl">
       <SideNav nav={nav} />
       <main className="safe-top w-full min-w-0 flex-1 px-3 pb-32 pt-5 min-[375px]:px-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
         <div className="mx-auto w-full max-w-2xl lg:max-w-4xl">
+          {showModuleSwitch && (
+            <nav aria-label="Cambiar módulo" className="mb-5 grid grid-cols-2 rounded-2xl border border-line bg-surface p-1">
+              <button
+                type="button"
+                aria-pressed={!athleteModuleActive}
+                onClick={() => navigate('/admin')}
+                className={cx('rounded-xl px-3 py-2 text-sm font-semibold transition', !athleteModuleActive ? 'bg-surface-3 text-ink' : 'text-muted')}
+              >
+                Módulo Recepción
+              </button>
+              <button
+                type="button"
+                aria-pressed={athleteModuleActive}
+                onClick={() => navigate('/')}
+                className={cx('rounded-xl px-3 py-2 text-sm font-semibold transition', athleteModuleActive ? 'bg-surface-3 text-ink' : 'text-muted')}
+              >
+                Módulo Atleta
+              </button>
+            </nav>
+          )}
           {tools && (
             <nav aria-label="Accesos rápidos del panel" className="mb-5 flex gap-2 overflow-x-auto">
               {tools.map((item) => (
@@ -158,7 +195,7 @@ function SideNav({ nav }: { nav: NavItem[] }) {
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{user?.nickname}</div>
           <div className="text-xs text-subtle">
-            {user?.role === 'ADMIN' ? 'Administrador' : user?.role === 'TRAINER' ? 'Entrenador' : 'Atleta'}
+            {user?.role === 'ADMIN' ? 'Administrador' : user?.role === 'TRAINER' ? 'Entrenador' : user?.role === 'RECEPTION' ? 'Recepción' : 'Atleta'}
           </div>
         </div>
         <button onClick={logout} className="text-subtle hover:text-ink" aria-label="Cerrar sesión">

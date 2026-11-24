@@ -41,7 +41,8 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             WHERE source_id = ? AND name IS DISTINCT FROM ?
             """;
     private static final String UPDATE_MUSCLE_GROUPS_SQL = """
-            UPDATE exercises SET muscle_group = ?
+            UPDATE exercises
+            SET muscle_group = ?, rankable = CASE WHEN muscle_group IS DISTINCT FROM ? THEN ? ELSE rankable END
             WHERE source_id = ? AND muscle_group IS DISTINCT FROM ?
             """;
 
@@ -150,8 +151,10 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
                 DatasetExercise item = dataset.get(index);
                 String group = ExerciseCatalogMapper.muscleGroup(item.category(), item.target()).name();
                 ps.setString(1, group);
-                ps.setString(2, item.sourceId());
-                ps.setString(3, group);
+                ps.setString(2, group);
+                ps.setBoolean(3, !MuscleGroup.CARDIO.name().equals(group));
+                ps.setString(4, item.sourceId());
+                ps.setString(5, group);
             }
 
             @Override

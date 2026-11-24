@@ -1,6 +1,7 @@
 package com.berserkgym.user;
 
 import jakarta.persistence.*;
+import com.berserkgym.subscription.MembershipTerm;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -62,12 +63,19 @@ public class User {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    @Column(name = "athlete_access", nullable = false)
+    private boolean athleteAccess = true;
+
     // --- Suscripción (RF-04, RF-17) ---
     @Column(name = "plan_name")
     private String planName;
 
     @Column(name = "monthly_fee")
     private BigDecimal monthlyFee;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "membership_term", length = 16)
+    private MembershipTerm membershipTerm;
 
     /** Último día (inclusive) con acceso permitido. Null = nunca ha pagado. */
     @Column(name = "plan_expires_at")
@@ -83,9 +91,14 @@ public class User {
         return role == Role.ADMIN;
     }
 
+    public boolean hasAthleteAccess() {
+        return role != Role.ADMIN && athleteAccess;
+    }
+
     public String initials() {
         // Atletas: iniciales del apodo público ("Marcos R." -> MR). Staff: del nombre real ("Diego Ramírez" -> DR).
-        boolean useNickname = role != Role.ADMIN && nickname != null && !nickname.isBlank();
+        boolean useNickname = (role == Role.USER || role == Role.TRAINER)
+                && nickname != null && !nickname.isBlank();
         return Initials.of(useNickname ? nickname : fullName);
     }
 }

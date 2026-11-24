@@ -38,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminUserService {
 
     public enum StatusFilter { ALL, ACTIVE, EXPIRING, EXPIRED }
+    public enum DirectoryScope { MEMBERS, PERSONAL }
 
     private final UserRepository users;
     private final SubscriptionService subscriptions;
@@ -66,15 +67,16 @@ public class AdminUserService {
         this.clock = clock;
     }
 
-    public record AdminUserRow(UserSummary user, String phone, String email, String planName, BigDecimal monthlyFee,
+    public record AdminUserRow(UserSummary user, String phone, String email, String planName, BigDecimal fee,
+                               MembershipTerm term,
                                LocalDate expiresAt, Long daysLeft, SubscriptionStatus status, boolean enabled) {}
 
     public record StatusCounts(long all, long active, long expiring, long expired, int thresholdDays) {}
 
-    public record PaymentDto(Long id, BigDecimal amount, PaymentMethod method, String reference, LocalDate previousExpiry,
+    public record PaymentDto(Long id, BigDecimal amount, MembershipTerm term, PaymentMethod method, String reference, LocalDate previousExpiry,
                              LocalDate periodStart, LocalDate periodEnd, String registeredBy, Instant paidAt) {
         static PaymentDto of(Payment p) {
-            return p == null ? null : new PaymentDto(p.getId(), p.getAmount(), p.getMethod(), p.getReference(),
+            return p == null ? null : new PaymentDto(p.getId(), p.getAmount(), p.getTerm(), p.getMethod(), p.getReference(),
                     p.getPreviousExpiry(), p.getPeriodStart(), p.getPeriodEnd(),
                     p.getRegisteredBy() == null ? null : p.getRegisteredBy().getFullName(), p.getPaidAt());
         }
@@ -98,8 +100,8 @@ public class AdminUserService {
     public record RoleUpdateResult(UserSummary user) {}
 
     @Transactional(readOnly = true)
-    public PageResponse<AdminUserRow> list(StatusFilter status, String q, int page, int size) {
-        var spec = spec(status, q);
+    public PageResponse<AdminUserRow> list(StatusFilter status, String q, int page, int size, DirectoryScope scope) {
+        var spec = spec(status, q, scope);
         var result = users.findAll(spec, PageRequest.of(page, Math.min(size, 100),
                 Sort.by(Sort.Order.asc("planExpiresAt").nullsFirst(), Sort.Order.asc("fullName"))));
         return PageResponse.of(result, this::row);
@@ -107,14 +109,16 @@ public class AdminUserService {
 
     @Transactional(readOnly = true)
     public StatusCounts counts() {
-        return new StatusCounts(users.count(spec(StatusFilter.ALL, null)), users.count(spec(StatusFilter.ACTIVE, null)),
-                users.count(spec(StatusFilter.EXPIRING, null)), users.count(spec(StatusFilter.EXPIRED, null)),
+        return new StatusCounts(users.count(spec(StatusFilter.ALL, null, DirectoryScope.MEMBERS)),
+                users.count(spec(StatusFilter.ACTIVE, null, DirectoryScope.MEMBERS)),
+                users.count(spec(StatusFilter.EXPIRING, null, DirectoryScope.MEMBERS)),
+                users.count(spec(StatusFilter.EXPIRED, null, DirectoryScope.MEMBERS)),
                 subscriptions.threshold());
     }
 
     @Transactional(readOnly = true)
     public AdminUserDetail detail(Long id) {
-        User u = find(id);
+        User u = findAccount(id);
         TrainingPlan plan = plans.findFirstByAthleteIdAndActiveTrueOrderByStartDateDesc(id).orElse(null);
         SubscriptionView sub = subscriptions.view(u);
         return new AdminUserDetail(UserSummary.of(u), u.getPhone(), u.getEmail(), u.getCreatedAt(), u.isEnabled(),
@@ -129,7 +133,7 @@ public class AdminUserService {
     /** CU-04 paso 3-4: "Marcar Plan Renovado". */
     @Transactional
     public RenewalResult renew(Long adminId, Long userId, RenewRequest req) {
-        User u = find(userId);
+        User u = findAthlete(userId);
         User admin = users.findById(adminId).orElseThrow();
         MembershipTerm term = req == null ? MembershipTerm.MONTH : req.term();
         Payment p = subscriptions.renew(u, term, req == null ? null : req.method(), admin);
@@ -138,7 +142,7 @@ public class AdminUserService {
 
     @Transactional
     public void remind(Long userId) {
-        subscriptions.sendReminder(find(userId));
+        subscriptions.sendReminder(findAthlete(userId));
     }
 
     /** CU-04 paso 2: recordatorio a varios usuarios (seleccionados o todos los "Por vencer"). */
@@ -146,7 +150,7 @@ public class AdminUserService {
     public BulkReminderResult remindBulk(BulkReminderRequest req) {
         List<User> targets = req.userIds() != null && !req.userIds().isEmpty()
                 ? users.findAllById(req.userIds())
-                : users.findAll(spec(req.status() == null ? StatusFilter.EXPIRING : req.status(), null));
+                : users.findAll(spec(req.status() == null ? StatusFilter.EXPIRING : req.status(), null, DirectoryScope.MEMBERS));
         List<User> recipients = targets.stream().filter(AdminUserService::isAthlete).toList();
         recipients.forEach(subscriptions::sendReminder);
         return new BulkReminderResult(recipients.size());
@@ -154,7 +158,7 @@ public class AdminUserService {
 
     @Transactional
     public AdminUserDetail update(Long userId, AdminUserUpdate req) {
-        User u = find(userId);
+        User u = findAccount(userId);
         if (req.planName() != null) u.setPlanName(req.planName());
         if (req.monthlyFee() != null) u.setMonthlyFee(req.monthlyFee());
         if (req.enabled() != null) {
@@ -168,27 +172,50 @@ public class AdminUserService {
 
     @Transactional
     public RoleUpdateResult updateRole(Long userId, Role role) {
-        if (role != Role.USER && role != Role.TRAINER) {
-            throw ApiException.badRequest("INVALID_ROLE", "Solo se puede asignar o quitar el rol de entrenador");
+        if (role != Role.USER && role != Role.TRAINER && role != Role.RECEPTION) {
+            throw ApiException.badRequest("INVALID_ROLE", "No se puede asignar ese rol desde Socios");
         }
-        User user = find(userId);
+        User user = findAccount(userId);
+        if (role == Role.RECEPTION) {
+            user.setAthleteAccess(false);
+        } else {
+            user.setAthleteAccess(true);
+        }
         user.setRole(role);
+        refreshTokens.revokeAllForUser(user.getId());
         return new RoleUpdateResult(UserSummary.of(user));
     }
 
-    private User find(Long id) {
-        return users.findById(id).filter(AdminUserService::isAthlete).orElseThrow(() -> ApiException.notFound("Usuario"));
+    @Transactional
+    public RoleUpdateResult updateAthleteAccess(Long userId, boolean enabled) {
+        User user = findAccount(userId);
+        if (user.getRole() != Role.RECEPTION) {
+            throw ApiException.badRequest("INVALID_ROLE", "El acceso de atleta solo se configura para Recepción");
+        }
+        user.setAthleteAccess(enabled);
+        refreshTokens.revokeAllForUser(user.getId());
+        return new RoleUpdateResult(UserSummary.of(user));
+    }
+
+    private User findAccount(Long id) {
+        return users.findById(id).filter(user -> isAthlete(user) || user.getRole() == Role.RECEPTION)
+                .orElseThrow(() -> ApiException.notFound("Usuario"));
+    }
+
+    private User findAthlete(Long id) {
+        return users.findById(id).filter(AdminUserService::isAthlete)
+                .orElseThrow(() -> ApiException.notFound("Socio"));
     }
 
     private static boolean isAthlete(User user) {
-        return user.getRole() == Role.USER || user.getRole() == Role.TRAINER;
+        return user.hasAthleteAccess();
     }
 
     private AdminUserRow row(User u) {
         LocalDate today = LocalDate.now(clock);
         Long daysLeft = u.getPlanExpiresAt() == null ? null : ChronoUnit.DAYS.between(today, u.getPlanExpiresAt());
         return new AdminUserRow(UserSummary.of(u), u.getPhone(), u.getEmail(), u.getPlanName(), u.getMonthlyFee(),
-                u.getPlanExpiresAt(), daysLeft, subscriptions.status(u), u.isEnabled());
+                u.getMembershipTerm(), u.getPlanExpiresAt(), daysLeft, subscriptions.status(u), u.isEnabled());
     }
 
     private String reminderPreview(User u, SubscriptionView sub) {
@@ -202,18 +229,25 @@ public class AdminUserService {
                 : u.getNickname() + ", tu plan vence el " + date + ". Renueva en recepción y sigue superándote.";
     }
 
-    private Specification<User> spec(StatusFilter status, String q) {
+    private Specification<User> spec(StatusFilter status, String q, DirectoryScope scope) {
         LocalDate today = LocalDate.now(clock);
         LocalDate limit = today.plusDays(subscriptions.threshold());
         return (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
-            ps.add(root.get("role").in(Role.USER, Role.TRAINER));
+            if (scope == DirectoryScope.PERSONAL) {
+                ps.add(cb.equal(root.get("role"), Role.RECEPTION));
+            } else {
+                ps.add(cb.or(root.get("role").in(Role.USER, Role.TRAINER),
+                        cb.and(cb.equal(root.get("role"), Role.RECEPTION), cb.isTrue(root.get("athleteAccess")))));
+            }
             var exp = root.<LocalDate>get("planExpiresAt");
-            switch (status == null ? StatusFilter.ALL : status) {
-                case ACTIVE -> ps.add(cb.greaterThan(exp, limit));
-                case EXPIRING -> ps.add(cb.between(exp, today, limit));
-                case EXPIRED -> ps.add(cb.or(cb.isNull(exp), cb.lessThan(exp, today)));
-                case ALL -> { }
+            if (scope != DirectoryScope.PERSONAL) {
+                switch (status == null ? StatusFilter.ALL : status) {
+                    case ACTIVE -> ps.add(cb.greaterThan(exp, limit));
+                    case EXPIRING -> ps.add(cb.between(exp, today, limit));
+                    case EXPIRED -> ps.add(cb.or(cb.isNull(exp), cb.lessThan(exp, today)));
+                    case ALL -> { }
+                }
             }
             if (q != null && !q.isBlank()) {
                 String like = "%" + q.trim().toLowerCase(Locale.ROOT) + "%";

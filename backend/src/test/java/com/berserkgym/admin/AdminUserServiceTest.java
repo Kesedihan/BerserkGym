@@ -48,7 +48,26 @@ class AdminUserServiceTest {
 
         assertThatThrownBy(() -> service.updateRole(7L, Role.ADMIN))
                 .isInstanceOf(com.berserkgym.common.ApiException.class)
-                .hasMessageContaining("Solo se puede asignar o quitar el rol de entrenador");
+                .hasMessageContaining("No se puede asignar ese rol");
+    }
+
+    @Test
+    void receptionCanReceiveAthleteAccessOnlyAfterAdminEnablesIt() {
+        UserRepository users = mock(UserRepository.class);
+        User user = new User();
+        user.setId(7L);
+        user.setRole(Role.USER);
+        user.setFullName("Atleta");
+        user.setNickname("atleta");
+        when(users.findById(7L)).thenReturn(Optional.of(user));
+
+        AdminUserService service = service(users);
+        var reception = service.updateRole(7L, Role.RECEPTION);
+        var enabled = service.updateAthleteAccess(7L, true);
+
+        assertThat(reception.user().role()).isEqualTo(Role.RECEPTION);
+        assertThat(reception.user().athleteAccess()).isFalse();
+        assertThat(enabled.user().athleteAccess()).isTrue();
     }
 
     private static AdminUserService service(UserRepository users) {

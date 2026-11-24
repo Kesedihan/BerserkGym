@@ -31,10 +31,6 @@ public class MedalDefinition {
     @Column(nullable = false, length = 24)
     private MedalMetric metric;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "metric_definition_id")
-    private MedalMetricDefinition metricDefinition;
-
     @Column(nullable = false)
     private double target;
 

@@ -8,6 +8,15 @@ public enum MembershipTerm {
     FORTNIGHT,
     MONTH;
 
+    public String label() {
+        return switch (this) {
+            case DAY -> "Día";
+            case WEEK -> "Semana";
+            case FORTNIGHT -> "Quincena";
+            case MONTH -> "Mes";
+        };
+    }
+
     public LocalDate addTo(LocalDate date) {
         return switch (this) {
             case DAY -> date.plusDays(1);

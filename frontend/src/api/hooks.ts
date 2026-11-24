@@ -143,10 +143,10 @@ export function useCompleteWorkout() {
 export const useDashboard = (weekStart?: string) =>
   useQuery({ queryKey: ['admin', 'dashboard', weekStart], queryFn: () => get<T.Dashboard>('/admin/dashboard', { weekStart }), placeholderData: keepPreviousData, refetchInterval: 120_000 });
 
-export const useAdminUsers = (status: string, q: string, page: number) =>
+export const useAdminUsers = (status: string, q: string, page: number, scope: 'MEMBERS' | 'PERSONAL' = 'MEMBERS') =>
   useQuery({
-    queryKey: ['admin', 'users', status, q, page],
-    queryFn: () => get<T.Page<T.AdminUserRow>>('/admin/users', { status, q: q || undefined, page, size: 20 }),
+    queryKey: ['admin', 'users', scope, status, q, page],
+    queryFn: () => get<T.Page<T.AdminUserRow>>('/admin/users', { status, scope, q: q || undefined, page, size: 20 }),
     placeholderData: keepPreviousData,
   });
 
@@ -182,9 +182,6 @@ export const useMotivationalMessages = (page: number, q: string, active?: boolea
 
 export const useAdminMedals = () =>
   useQuery({ queryKey: ['admin', 'medals'], queryFn: () => get<T.MedalDefinition[]>('/admin/medals') });
-
-export const useAdminMedalMetrics = () =>
-  useQuery({ queryKey: ['admin', 'medal-metrics'], queryFn: () => get<T.MedalMetricDefinition[]>('/admin/medal-metrics') });
 
 export const useAdminRoutines = (kind: T.RoutineKind) =>
   useQuery({ queryKey: ['admin', 'routines', kind], queryFn: () => get<T.RoutineSummary[]>('/admin/routines', { kind }) });

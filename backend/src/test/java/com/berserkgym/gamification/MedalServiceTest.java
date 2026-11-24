@@ -62,22 +62,18 @@ class MedalServiceTest {
     }
 
     @Test
-    void calculatesCustomMetricFromItsSelectedAutomaticSource() {
+    void calculatesCustomMedalsFromBuiltInAutomaticSources() {
         WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
         StreakService streaks = mock(StreakService.class);
         FriendshipRepository friendships = mock(FriendshipRepository.class);
         ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
         MedalDefinitionRepository definitions = mock(MedalDefinitionRepository.class);
-        MedalMetricDefinition metric = new MedalMetricDefinition();
-        metric.setName("Músculos activos");
-        metric.setSourceMetric(MedalMetric.BALANCED_MUSCLES);
         MedalDefinition definition = new MedalDefinition();
         definition.setId(43L);
         definition.setName("Equilibrio personal");
         definition.setDescription("Sube dos músculos.");
         definition.setIcon("scale");
-        definition.setMetric(MedalMetric.WORKOUTS);
-        definition.setMetricDefinition(metric);
+        definition.setMetric(MedalMetric.BALANCED_MUSCLES);
         definition.setTarget(2);
         when(streaks.view(7L)).thenReturn(new StreakView(0, 0, null, false, 1, false, null, false));
         when(definitions.findByActiveTrueOrderById()).thenReturn(List.of(definition));
@@ -94,6 +90,6 @@ class MedalServiceTest {
 
         assertThat(medal.progress()).isEqualTo(2);
         assertThat(medal.earned()).isTrue();
-        assertThat(medal.criterion()).isEqualTo("Músculos activos");
+        assertThat(medal.criterion()).isEqualTo("Grupos musculares equilibrados");
     }
 }

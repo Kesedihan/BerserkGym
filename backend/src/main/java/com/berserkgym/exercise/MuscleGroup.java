@@ -12,13 +12,16 @@ public enum MuscleGroup {
     CORE,
     QUADRICEPS,
     HAMSTRINGS,
+    ADDUCTORS,
+    ABDUCTORS,
     LEGS,
     GLUTES,
     CALVES,
+    NECK,
     CARDIO;
 
     public static java.util.List<MuscleGroup> rankableGroups() {
         return java.util.List.of(CHEST, BACK, SHOULDERS, BICEPS, TRICEPS, FOREARMS, CORE,
-                QUADRICEPS, HAMSTRINGS, GLUTES, CALVES);
+                QUADRICEPS, HAMSTRINGS, ADDUCTORS, ABDUCTORS, GLUTES, CALVES, NECK);
     }
 }

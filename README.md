@@ -177,11 +177,12 @@ en `backend/src/main/resources/data/EXERCISE-DATA-LICENSE.md`. Los nombres revis
 el nombre original como referencia, están en [docs/EXERCISE-CATALOG-ES.md](docs/EXERCISE-CATALOG-ES.md).
 
 El catálogo compartido puede buscarse desde Entrenar y usarse en rutinas personales o asignadas. Cada usuario puede
-guardar ejercicios en su lista. El mapa muscular mantiene 10 niveles para cada uno de los 8 grupos, con umbrales de
-volumen histórico de 0, 5.000, 15.000, 35.000, 60.000, 100.000, 150.000, 220.000, 300.000 y 400.000 kg. Cada serie
-completada suma carga × repeticiones al grupo principal; los 144 ejercicios cuyo objetivo principal son glúteos
-alimentan ese grupo en vez del de piernas. Este mapa mide trabajo acumulado, no fuerza máxima. Cardio no suma a esos
-grupos. En ejercicios de peso corporal se usa el peso del perfil cuando no se especifica una carga.
+guardar ejercicios en su lista. El mapa muscular mantiene 10 niveles para cada uno de los 14 grupos específicos (incluidos aductores, abductores y
+cuello), con umbrales de volumen histórico de 0, 5.000, 15.000, 35.000, 60.000, 100.000, 150.000, 220.000, 300.000
+y 400.000 kg. Cada serie completada suma carga × repeticiones al músculo principal indicado por el catálogo; los 144
+ejercicios cuyo objetivo principal son glúteos alimentan ese grupo en vez del de piernas. Los grupos genéricos
+"Brazos" y "Piernas" no se aceptan al crear ejercicios. Este mapa mide trabajo acumulado, no fuerza máxima. Cardio no
+suma a los rangos. En ejercicios de peso corporal se usa el peso del perfil cuando no se especifica una carga.
 
 La fuerza relativa se muestra aparte para press de banca, sentadilla con barra y peso muerto. Usa el mejor 1RM
 estimado por Epley a partir de series de 1–10 repeticiones, dividido por el peso corporal actual. Si la persona
@@ -190,9 +191,14 @@ OpenPowerlifting por edad, peso y sexo de competencia. La muestra son resultados
 las etiquetas son orientativas y la estatura no participa. La referencia y su licencia/detalles están en
 `backend/src/main/resources/data/OPENPOWERLIFTING-STRENGTH-REFERENCE.md`.
 
-En **Panel → Ajustes** el administrador puede editar las tarifas por día, semana, quincena (15 días) y mes, y
-crear, activar, desactivar o eliminar los mensajes motivacionales de Inicio. Al actualizar la tarifa mensual,
-se sincroniza la cuota de los socios y se aplica en su siguiente renovación.
+En **Panel → Ajustes** se pueden editar el nombre y la tarifa de los planes por día, semana, quincena (15 días) y
+mes, y crear, activar, desactivar o eliminar los mensajes motivacionales de Inicio. Cada pago guarda su período,
+nombre y valor; cambiar las tarifas no modifica pagos anteriores ni la cuota ya pagada. Los nuevos nombres de plan
+se reflejan en los socios del mismo período.
+
+El Administrador también puede crear cuentas de **Recepción** desde Ajustes o asignar ese rol desde Socios.
+Recepción tiene acceso a Panel, Socios, Accesos, Equipos, Ajustes y Medallas. El acceso al módulo Atleta se asigna
+por separado desde la ficha de Recepción; cuando está habilitado aparece un selector para alternar entre módulos.
 
 ## Pendiente de configurar (necesita tus credenciales)
 

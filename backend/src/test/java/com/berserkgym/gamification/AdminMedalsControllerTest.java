@@ -15,7 +15,7 @@ class AdminMedalsControllerTest {
     @Test
     void listsSystemMedalsEvenWhenNoCustomMedalsExist() {
         AdminMedalsController controller = new AdminMedalsController(
-                mock(MedalDefinitionRepository.class), mock(MedalMetricDefinitionRepository.class), mock(UserRepository.class));
+                mock(MedalDefinitionRepository.class), mock(UserRepository.class));
 
         assertThat(controller.list())
                 .hasSize(12)
@@ -24,28 +24,20 @@ class AdminMedalsControllerTest {
     }
 
     @Test
-    void associatesCustomMetricWithTheNewMedal() {
+    void createsMedalsUsingOnlyBuiltInMetrics() {
         MedalDefinitionRepository definitions = mock(MedalDefinitionRepository.class);
-        MedalMetricDefinitionRepository metrics = mock(MedalMetricDefinitionRepository.class);
         UserRepository users = mock(UserRepository.class);
         User admin = new User();
         admin.setId(1L);
         when(users.findById(1L)).thenReturn(Optional.of(admin));
-        MedalMetricDefinition metric = new MedalMetricDefinition();
-        metric.setId(8L);
-        metric.setName("Asistencia constante");
-        metric.setSourceMetric(MedalMetric.MONTHLY_WORKOUTS);
-        metric.setActive(true);
-        when(metrics.findById(8L)).thenReturn(Optional.of(metric));
         when(definitions.save(any(MedalDefinition.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        AdminMedalsController controller = new AdminMedalsController(definitions, metrics, users);
+        AdminMedalsController controller = new AdminMedalsController(definitions, users);
 
         var result = controller.create(new AuthUser(1L, Role.ADMIN),
                 new AdminMedalsController.MedalRequest("Constancia", "Entrena este mes.", "calendar",
-                        MedalMetric.MONTHLY_WORKOUTS, 8L, 10.0, true));
+                        MedalMetric.MONTHLY_WORKOUTS, 10.0, true));
 
-        assertThat(result.metricDefinitionId()).isEqualTo(8L);
-        assertThat(result.metricLabel()).isEqualTo("Asistencia constante");
-        verify(definitions).save(argThat(definition -> definition.getMetricDefinition() == metric));
+        assertThat(result.metricLabel()).isEqualTo("Entrenos del mes");
+        verify(definitions).save(argThat(definition -> definition.getMetric() == MedalMetric.MONTHLY_WORKOUTS));
     }
 }

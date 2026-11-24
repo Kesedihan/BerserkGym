@@ -4,7 +4,6 @@ import com.berserkgym.exercise.Exercise.LiftKey;
 import com.berserkgym.gamification.ActivityDayRepository;
 import com.berserkgym.gamification.StreakRepository;
 import com.berserkgym.gamification.StreakService;
-import com.berserkgym.user.Role;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.user.UserSummary;
@@ -73,7 +72,7 @@ public class LeaderboardService {
                     .collect(Collectors.toMap(r -> (Long) r[0], r -> ((Number) r[1]).doubleValue()));
         };
 
-        Map<Long, User> athletes = users.findByRoleInAndEnabledTrue(List.of(Role.USER, Role.TRAINER)).stream()
+        Map<Long, User> athletes = users.findEnabledAthletes().stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
         List<Map.Entry<Long, Double>> sorted = values.entrySet().stream()
                 .filter(e -> athletes.containsKey(e.getKey()) && e.getValue() > 0)

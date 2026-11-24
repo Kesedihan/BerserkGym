@@ -49,6 +49,8 @@ class ExerciseCatalogBootstrapTest {
                 verify(statement).setBoolean(13, true);
                 assertThat(catalogLiftKeys(batch)).containsEntry("0025", "BENCH")
                         .containsEntry("1436", "SQUAT").containsEntry("0032", "DEADLIFT");
+                assertThat(catalogMuscleGroups(batch)).containsEntry("0032", "GLUTES")
+                        .containsEntry("0058", "GLUTES").containsEntry("0116", "HAMSTRINGS");
                 assertThat(catalogNames(batch))
                         .containsEntry("0025", "Press banca con barra")
                         .containsEntry("0282", "Abdominales en banco declinado")
@@ -63,8 +65,10 @@ class ExerciseCatalogBootstrapTest {
             } else if (sql.contains("SET muscle_group =")) {
                 assertThat(batch.getBatchSize()).isEqualTo(1324);
                 verify(statement).setString(1, "CORE");
-                verify(statement).setString(2, "0001");
-                verify(statement).setString(3, "CORE");
+                verify(statement).setString(2, "CORE");
+                verify(statement).setBoolean(3, true);
+                verify(statement).setString(4, "0001");
+                verify(statement).setString(5, "CORE");
             } else {
                 assertThat(batch.getBatchSize()).isEqualTo(134);
                 verify(statement).setString(eq(1), contains("/exercises/3_4_Sit-Up/0.jpg"));
@@ -94,6 +98,20 @@ class ExerciseCatalogBootstrapTest {
             }
         }
         return liftKeys;
+    }
+
+    private static Map<String, String> catalogMuscleGroups(BatchPreparedStatementSetter batch) throws Exception {
+        Map<String, String> groups = new HashMap<>();
+        for (int i = 0; i < batch.getBatchSize(); i++) {
+            PreparedStatement row = mock(PreparedStatement.class);
+            batch.setValues(row, i);
+            ArgumentCaptor<String> sourceId = ArgumentCaptor.forClass(String.class);
+            ArgumentCaptor<String> group = ArgumentCaptor.forClass(String.class);
+            verify(row).setString(eq(1), sourceId.capture());
+            verify(row).setString(eq(3), group.capture());
+            groups.put(sourceId.getValue(), group.getValue());
+        }
+        return groups;
     }
 
     private static Map<String, String> catalogNames(BatchPreparedStatementSetter batch) throws Exception {
@@ -138,8 +156,10 @@ class ExerciseCatalogBootstrapTest {
             } else if (sql.contains("SET muscle_group =")) {
                 assertThat(batch.getBatchSize()).isEqualTo(1324);
                 verify(statement).setString(1, "CORE");
-                verify(statement).setString(2, "0001");
-                verify(statement).setString(3, "CORE");
+                verify(statement).setString(2, "CORE");
+                verify(statement).setBoolean(3, true);
+                verify(statement).setString(4, "0001");
+                verify(statement).setString(5, "CORE");
             } else {
                 assertThat(batch.getBatchSize()).isEqualTo(134);
                 verify(statement).setString(3, "0001");

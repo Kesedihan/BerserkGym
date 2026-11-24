@@ -3,6 +3,7 @@ package com.berserkgym.admin;
 import com.berserkgym.admin.AdminUserService.*;
 import com.berserkgym.admin.DashboardService.Dashboard;
 import com.berserkgym.admin.DashboardService.Heatmap;
+import com.berserkgym.common.ApiException;
 import com.berserkgym.common.PageResponse;
 import com.berserkgym.security.AuthUser;
 import com.berserkgym.user.Role;
@@ -42,11 +43,16 @@ public class AdminController {
     // --- Usuarios y pagos (RF-17) ---
 
     @GetMapping("/users")
-    public PageResponse<AdminUserRow> list(@RequestParam(defaultValue = "ALL") StatusFilter status,
+    public PageResponse<AdminUserRow> list(@AuthenticationPrincipal AuthUser me,
+                                           @RequestParam(defaultValue = "ALL") StatusFilter status,
                                            @RequestParam(required = false) String q,
                                            @RequestParam(defaultValue = "0") int page,
-                                           @RequestParam(defaultValue = "20") int size) {
-        return users.list(status, q, page, size);
+                                           @RequestParam(defaultValue = "20") int size,
+                                           @RequestParam(defaultValue = "MEMBERS") DirectoryScope scope) {
+        if (scope == DirectoryScope.PERSONAL && !me.isAdmin() && !me.isReception()) {
+            throw ApiException.forbidden("No tienes permiso para ver el personal del gimnasio");
+        }
+        return users.list(status, q, page, size, scope);
     }
 
     @GetMapping("/users/counts")
@@ -55,8 +61,13 @@ public class AdminController {
     }
 
     @GetMapping("/users/{id}")
-    public AdminUserDetail detail(@PathVariable Long id) {
-        return users.detail(id);
+    public AdminUserDetail detail(@AuthenticationPrincipal AuthUser me, @PathVariable Long id) {
+        AdminUserDetail detail = users.detail(id);
+        if (detail.user().role() == Role.RECEPTION && !detail.user().athleteAccess()
+                && !me.isAdmin() && !me.isReception()) {
+            throw ApiException.forbidden("No tienes permiso para ver este perfil de personal");
+        }
+        return detail;
     }
 
     @PatchMapping("/users/{id}")
@@ -69,6 +80,14 @@ public class AdminController {
     @PatchMapping("/users/{id}/role")
     public AdminUserService.RoleUpdateResult updateRole(@PathVariable Long id, @Valid @RequestBody UserRoleRequest req) {
         return users.updateRole(id, req.role());
+    }
+
+    public record AthleteAccessRequest(boolean enabled) {}
+
+    @PatchMapping("/users/{id}/athlete-access")
+    public AdminUserService.RoleUpdateResult updateAthleteAccess(@PathVariable Long id,
+                                                                  @Valid @RequestBody AthleteAccessRequest req) {
+        return users.updateAthleteAccess(id, req.enabled());
     }
 
     @PostMapping("/users/{id}/renew")

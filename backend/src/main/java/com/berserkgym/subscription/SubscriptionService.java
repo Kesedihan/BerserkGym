@@ -36,8 +36,8 @@ public class SubscriptionService {
         this.clock = clock;
     }
 
-    public record SubscriptionView(SubscriptionStatus status, String planName, BigDecimal monthlyFee,
-                                   LocalDate expiresAt, Long daysLeft, String message) {}
+    public record SubscriptionView(SubscriptionStatus status, String planName, BigDecimal fee,
+                                   MembershipTerm term, LocalDate expiresAt, Long daysLeft, String message) {}
 
     public int threshold() {
         return props.subscription().expiringThresholdDays();
@@ -65,7 +65,7 @@ public class SubscriptionService {
             case EXPIRING -> daysLeft == 0 ? "Tu plan vence hoy" : "Tu plan vence en " + daysLeft + (daysLeft == 1 ? " día" : " días");
             case EXPIRED -> exp == null ? "Activa tu plan en recepción" : "Tu suscripción ha vencido";
         };
-        return new SubscriptionView(st, u.getPlanName(), u.getMonthlyFee(), exp, daysLeft, message);
+        return new SubscriptionView(st, u.getPlanName(), u.getMonthlyFee(), u.getMembershipTerm(), exp, daysLeft, message);
     }
 
     public String dailyMotivation() {
@@ -84,6 +84,7 @@ public class SubscriptionService {
         Payment p = new Payment();
         p.setUser(user);
         p.setAmount(amount);
+        p.setTerm(term);
         p.setMethod(method != null ? method : PaymentMethod.CASH);
         p.setPreviousExpiry(previous);
         p.setPeriodStart(base.plusDays(1));
@@ -94,10 +95,9 @@ public class SubscriptionService {
         p.setReference("REN-%d-%02d%02d-%d".formatted(today.getYear(), today.getMonthValue(), today.getDayOfMonth(), p.getId()));
 
         user.setPlanExpiresAt(newExpiry);
-        if (user.getPlanName() == null) {
-            user.setPlanName(props.subscription().defaultPlanName());
-        }
-        user.setMonthlyFee(rates.getMonthlyFee());
+        user.setPlanName(rates.planNameFor(term));
+        user.setMembershipTerm(term);
+        user.setMonthlyFee(amount);
 
         notifications.notify(user, NotificationType.PLAN_RENEWED, "Plan renovado",
                 "Tu suscripción está al día hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!", true);

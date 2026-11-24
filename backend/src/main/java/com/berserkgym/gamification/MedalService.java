@@ -93,13 +93,12 @@ public class MedalService {
                     value, systemMedal.target(), systemMedal.metric().label()));
         }
         for (MedalDefinition definition : definitions.findByActiveTrueOrderById()) {
-            MedalMetric metric = definition.getMetricDefinition() == null
-                    ? definition.getMetric() : definition.getMetricDefinition().getSourceMetric();
+            MedalMetric metric = definition.getMetric();
             double value = metrics.get(metric);
             double progress = Math.min(value, definition.getTarget());
             result.add(new Medal("CUSTOM_" + definition.getId(), definition.getName(), definition.getDescription(),
                     definition.getIcon(), progress, definition.getTarget(), value >= definition.getTarget(),
-                    definition.getMetricDefinition() == null ? metric.label() : definition.getMetricDefinition().getName(), true));
+                    metric.label(), true));
         }
         return List.copyOf(result);
     }

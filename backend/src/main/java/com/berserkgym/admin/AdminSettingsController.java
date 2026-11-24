@@ -34,16 +34,22 @@ public class AdminSettingsController {
         this.motivationalMessages = motivationalMessages;
     }
 
-    public record PricingDto(BigDecimal dailyFee, BigDecimal weeklyFee, BigDecimal fortnightlyFee, BigDecimal monthlyFee) {
+    public record PricingDto(BigDecimal dailyFee, BigDecimal weeklyFee, BigDecimal fortnightlyFee, BigDecimal monthlyFee,
+                             String dailyPlanName, String weeklyPlanName, String fortnightlyPlanName, String monthlyPlanName) {
         static PricingDto of(MembershipPricing p) {
-            return new PricingDto(p.getDailyFee(), p.getWeeklyFee(), p.getFortnightlyFee(), p.getMonthlyFee());
+            return new PricingDto(p.getDailyFee(), p.getWeeklyFee(), p.getFortnightlyFee(), p.getMonthlyFee(),
+                    p.getDailyPlanName(), p.getWeeklyPlanName(), p.getFortnightlyPlanName(), p.getMonthlyPlanName());
         }
     }
 
     public record PricingRequest(@NotNull @DecimalMin("0") BigDecimal dailyFee,
                                  @NotNull @DecimalMin("0") BigDecimal weeklyFee,
                                  @NotNull @DecimalMin("0") BigDecimal fortnightlyFee,
-                                 @NotNull @DecimalMin("0") BigDecimal monthlyFee) {}
+                                 @NotNull @DecimalMin("0") BigDecimal monthlyFee,
+                                 @NotBlank @Size(max = 80) String dailyPlanName,
+                                 @NotBlank @Size(max = 80) String weeklyPlanName,
+                                 @NotBlank @Size(max = 80) String fortnightlyPlanName,
+                                 @NotBlank @Size(max = 80) String monthlyPlanName) {}
 
     public record MessageRequest(@NotBlank @Size(max = 240) String text, Boolean active) {}
 
@@ -68,7 +74,12 @@ public class AdminSettingsController {
         current.setWeeklyFee(req.weeklyFee());
         current.setFortnightlyFee(req.fortnightlyFee());
         current.setMonthlyFee(req.monthlyFee());
-        users.updateMonthlyFeeForAll(req.monthlyFee());
+        current.setDailyPlanName(req.dailyPlanName().trim());
+        current.setWeeklyPlanName(req.weeklyPlanName().trim());
+        current.setFortnightlyPlanName(req.fortnightlyPlanName().trim());
+        current.setMonthlyPlanName(req.monthlyPlanName().trim());
+        users.updatePlanNamesForMembershipTerms(current.getDailyPlanName(), current.getWeeklyPlanName(),
+                current.getFortnightlyPlanName(), current.getMonthlyPlanName());
         return PricingDto.of(current);
     }
 

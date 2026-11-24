@@ -1,10 +1,10 @@
 // Tipos que reflejan los DTO de la API Spring Boot (paquete com.berserkgym.*)
 
-export type Role = 'USER' | 'TRAINER' | 'ADMIN';
+export type Role = 'USER' | 'TRAINER' | 'RECEPTION' | 'ADMIN';
 export type SubscriptionStatus = 'ACTIVE' | 'EXPIRING' | 'EXPIRED';
 export type MuscleGroup =
   | 'CHEST' | 'BACK' | 'SHOULDERS' | 'BICEPS' | 'TRICEPS' | 'FOREARMS' | 'ARMS'
-  | 'CORE' | 'QUADRICEPS' | 'HAMSTRINGS' | 'LEGS' | 'GLUTES' | 'CALVES' | 'CARDIO';
+  | 'CORE' | 'QUADRICEPS' | 'HAMSTRINGS' | 'ADDUCTORS' | 'ABDUCTORS' | 'LEGS' | 'GLUTES' | 'CALVES' | 'NECK' | 'CARDIO';
 export type Mechanic = 'COMPOUND' | 'ISOLATION' | 'GUIDED' | 'UNKNOWN';
 export type EquipmentStatus = 'AVAILABLE' | 'MAINTENANCE' | 'OUT_OF_SERVICE';
 export type Level = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'ALL';
@@ -20,6 +20,10 @@ export interface MembershipPricing {
   weeklyFee: number;
   fortnightlyFee: number;
   monthlyFee: number;
+  dailyPlanName: string;
+  weeklyPlanName: string;
+  fortnightlyPlanName: string;
+  monthlyPlanName: string;
 }
 
 export interface MotivationalMessage {
@@ -36,6 +40,7 @@ export interface UserSummary {
   initials: string;
   avatarUrl: string | null;
   role: Role;
+  athleteAccess: boolean;
 }
 
 export interface AuthResponse {
@@ -55,7 +60,8 @@ export interface ApiError {
 export interface SubscriptionView {
   status: SubscriptionStatus;
   planName: string | null;
-  monthlyFee: number | null;
+  fee: number | null;
+  term: MembershipTerm | null;
   expiresAt: string | null;
   daysLeft: number | null;
   message: string;
@@ -378,20 +384,10 @@ export interface MedalDefinition {
   description: string;
   icon: string;
   metric: MedalMetric;
-  metricDefinitionId: number | null;
   metricLabel: string;
   target: number;
   active: boolean;
   editable: boolean;
-}
-
-export interface MedalMetricDefinition {
-  id: number;
-  name: string;
-  description: string;
-  sourceMetric: MedalMetric;
-  sourceLabel: string;
-  active: boolean;
 }
 
 export interface RanksView {
@@ -570,7 +566,8 @@ export interface AdminUserRow {
   phone: string;
   email: string | null;
   planName: string | null;
-  monthlyFee: number | null;
+  fee: number | null;
+  term: MembershipTerm | null;
   expiresAt: string | null;
   daysLeft: number | null;
   status: SubscriptionStatus;
@@ -588,6 +585,7 @@ export interface StatusCounts {
 export interface PaymentDto {
   id: number;
   amount: number;
+  term: MembershipTerm;
   method: PaymentMethod;
   reference: string;
   previousExpiry: string | null;
