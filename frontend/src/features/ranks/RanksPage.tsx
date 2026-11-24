@@ -1,5 +1,5 @@
 import { Calendar, ChevronDown, Crown, Dumbbell, Flame, Lock, Mountain, Scale, Shield, Star, Swords, Users, Weight, type LucideIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMe, useRanks } from '@/api/hooks';
 import { BodyMap } from '@/components/BodyMap';
 import { LevelCard } from '@/components/gamification';
@@ -21,36 +21,76 @@ const SIDE_LABELS: Record<'front' | 'back', { left: MuscleGroup[]; right: Muscle
   back: { left: ['SHOULDERS', 'TRICEPS', 'HAMSTRINGS'], right: ['BACK', 'FOREARMS', 'GLUTES', 'CALVES'] },
 };
 
-const RANK_BANDS = [
-  { name: 'Hierro', range: '0–40%' },
-  { name: 'Bronce', range: '40–65%' },
-  { name: 'Plata', range: '65–80%' },
-  { name: 'Oro', range: '80–90%' },
-  { name: 'Rubí', range: '90–95%' },
-  { name: 'Esmeralda', range: '95–98%' },
-  { name: 'Diamante', range: '98–99,5%' },
-  { name: 'Campeón', range: '99,5–99,9%' },
-  { name: 'Simétrico', range: '99,9–100%' },
+const RANK_TIERS = [
+  { name: 'Hierro', lower: 0, upper: 40 },
+  { name: 'Bronce', lower: 40, upper: 65 },
+  { name: 'Plata', lower: 65, upper: 80 },
+  { name: 'Oro', lower: 80, upper: 90 },
+  { name: 'Rubí', lower: 90, upper: 95 },
+  { name: 'Esmeralda', lower: 95, upper: 98 },
+  { name: 'Diamante', lower: 98, upper: 99.5 },
+  { name: 'Campeón', lower: 99.5, upper: 99.9 },
+  { name: 'Simétrico', lower: 99.9, upper: 100 },
 ];
+const SUBLEVELS = ['I', 'II', 'III'];
+const percentile = (value: number) => `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(value)}%`;
+const RANK_BANDS = RANK_TIERS.flatMap((tier) => {
+  if (tier.name === 'Simétrico') return [{ name: tier.name, range: `${percentile(tier.lower)}–${percentile(tier.upper)}` }];
+  const width = (tier.upper - tier.lower) / SUBLEVELS.length;
+  return SUBLEVELS.map((sublevel, index) => {
+    const lower = tier.lower + width * index;
+    const upper = lower + width;
+    return { name: `${tier.name} ${sublevel}`, range: `${percentile(lower)}–${percentile(upper)}` };
+  });
+});
 
-function LevelTag({ rank, align }: { rank?: MuscleRank; align: 'left' | 'right' }) {
+function LevelTag({
+  rank,
+  align,
+  active,
+  onActiveChange,
+}: {
+  rank?: MuscleRank;
+  align: 'left' | 'right';
+  active: boolean;
+  onActiveChange: (muscle: MuscleGroup | null) => void;
+}) {
   if (!rank) return null;
   const tone = rank.rankName === 'Simétrico' || rank.rankName === 'Campeón'
     ? 'text-gold border-gold' : rank.rankName ? 'text-[#ff8a80] border-brand' : 'text-ink border-subtle';
   return (
-    <div className={cx('w-full', align === 'right' && 'text-right')}>
+    <button
+      type="button"
+      aria-pressed={active}
+      onMouseEnter={() => onActiveChange(rank.muscle)}
+      onMouseLeave={() => onActiveChange(null)}
+      onFocus={() => onActiveChange(rank.muscle)}
+      onBlur={() => onActiveChange(null)}
+      onClick={() => onActiveChange(rank.muscle)}
+      className={cx(
+        'w-full rounded-xl border p-3 text-left transition duration-200',
+        align === 'right' && 'text-right',
+        active
+          ? 'border-gold/70 bg-[#27272A] shadow-[0_0_16px_rgba(234,179,8,0.12)]'
+          : 'border-[#3F3F46] bg-[#1E1E1E] hover:border-white/30 hover:bg-[#242426]',
+      )}
+    >
       <div className="text-sm text-muted">{MUSCLE_LABEL[rank.muscle]}</div>
       <div className={cx('display border-b pb-1 text-[22px]', tone)}>
         {rank.rankName ? `${rank.rankName} ${rank.rankSublevel ?? ''}` : `Nivel de volumen ${rank.level}`}
       </div>
       <div className="mt-1 text-[10px] leading-tight text-subtle">
-        {rank.rankName && `Nivel muscular ${rank.level} · `}
-        {fmtNumber(rank.totalVolumeKg)} kg de volumen · {rank.rankName ? 'rango comparativo' : 'sin cohorte comparativa'}
+        {rank.rankName && rank.percentile != null
+          ? `Percentil ${fmtNumber(rank.percentile, 1)} · ${fmtNumber(rank.cohortSize)} ${rank.comparisonSource === 'OPENPOWERLIFTING' ? 'resultados de referencia' : 'atletas comparables'}`
+          : `${fmtNumber(rank.totalVolumeKg)} kg de volumen · sin cohorte comparativa`}
       </div>
+      {rank.comparisonSource === 'LOCAL_COHORT' && rank.cohortSize < 10 && (
+        <div className="mt-0.5 text-[9px] text-gold">Muestra local inicial</div>
+      )}
       {rank.comparisonSource === 'OPENPOWERLIFTING' && (
         <div className="mt-0.5 text-[9px] font-medium text-gold">Estándar competitivo</div>
       )}
-    </div>
+    </button>
   );
 }
 
@@ -70,7 +110,7 @@ function PercentileRankCard({ rank }: { rank: OverallRank }) {
             ? 'Necesitamos tu sexo de referencia y peso corporal para comparar rangos.'
             : rank.status === 'NO_RANK_DATA'
               ? 'Todavía no hay marcas para comparar. Press de banca, sentadilla y peso muerto se contrastan con resultados reales de OpenPowerlifting.'
-              : 'No inventamos atletas para completar la comparación. Los tres levantamientos principales usan resultados reales de OpenPowerlifting; los rangos musculares comparativos aparecen cuando haya una muestra local fiable.'}
+              : 'Para comparar un músculo se necesitan al menos dos atletas con sexo y peso corporal similares. Los levantamientos con estándares reales usan resultados de OpenPowerlifting.'}
         </p>
       </div>
     );
@@ -84,10 +124,13 @@ function PercentileRankCard({ rank }: { rank: OverallRank }) {
         </div>
         <div className="text-right">
           <div className="font-semibold">{rank.topPercent != null ? `Top ${fmtNumber(rank.topPercent, 1)}%` : 'Sin percentil'}</div>
-          <div className="mt-0.5 text-xs text-muted">{fmtNumber(rank.cohortSize)} personas</div>
+          <div className="mt-0.5 text-xs text-muted">{fmtNumber(rank.cohortSize)} atletas en cohorte local</div>
         </div>
       </div>
       <ProgressBar className="mt-3" value={rank.progressPct} tone="gold" />
+      {rank.cohortSize < 10 && (
+        <p className="mt-2 text-[11px] text-gold">Muestra exploratoria; el percentil será más estable con más atletas comparables.</p>
+      )}
       <p className="mt-2 text-xs text-subtle">
         {rank.category ? `Categoría: ${rank.category}. ` : `Comparación por sexo y peso (${rank.weightBand}). `}
         Promedio equilibrado de los grupos musculares. La fuerza reciente aporta más peso, con un piso del 85% de tu mejor marca histórica.
@@ -101,9 +144,15 @@ export default function RanksPage() {
   const { data, isLoading, error } = useRanks();
   const { data: me } = useMe();
   const [side, setSide] = useState<'front' | 'back'>('front');
+  const [mapSex, setMapSex] = useState<'M' | 'F'>(me?.strengthReferenceSex ?? 'M');
+  const [activeMuscle, setActiveMuscle] = useState<MuscleGroup | null>(null);
   const [selectedMedal, setSelectedMedal] = useState<Medal | null>(null);
 
   const byMuscle = useMemo(() => Object.fromEntries((data?.muscles ?? []).map((m) => [m.muscle, m])) as Record<MuscleGroup, MuscleRank>, [data]);
+  useEffect(() => {
+    if (me?.strengthReferenceSex) setMapSex(me.strengthReferenceSex);
+  }, [me?.strengthReferenceSex]);
+  useEffect(() => setActiveMuscle(null), [side]);
   if (isLoading) return <Spinner />;
   if (error || !data) return <ErrorBox message={apiError(error).message} />;
 
@@ -121,42 +170,68 @@ export default function RanksPage() {
       <StrengthRanks lifts={data.strengthLifts} />
 
       <div className="card mt-4 p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tu mapa de rangos musculares</span>
-          <Segmented
-            size="sm"
-            className="w-44 rounded-xl"
-            value={side}
-            onChange={setSide}
-            options={[
-              { value: 'front', label: 'Frente' },
-              { value: 'back', label: 'Espalda' },
-            ]}
-          />
+          <div className="flex flex-wrap gap-2">
+            <Segmented
+              size="sm"
+              className="w-40 rounded-xl"
+              value={side}
+              onChange={setSide}
+              options={[
+                { value: 'front', label: 'Frente' },
+                { value: 'back', label: 'Espalda' },
+              ]}
+            />
+            <Segmented
+              size="sm"
+              className="w-40 rounded-xl"
+              value={mapSex}
+              onChange={setMapSex}
+              options={[
+                { value: 'M', label: 'Hombre' },
+                { value: 'F', label: 'Mujer' },
+              ]}
+            />
+          </div>
         </div>
-        <div className="mt-3 grid grid-cols-[1fr_1.4fr_1fr] items-center gap-2">
-          <div className="flex h-full flex-col justify-around gap-6 py-4">
+        <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(220px,0.8fr)_minmax(0,1fr)]">
+          <div className="order-1 mx-auto w-full max-w-[300px] lg:order-2 lg:max-w-none">
+            <BodyMap
+              ranks={data.muscles}
+              side={side}
+              sex={mapSex}
+              activeMuscle={activeMuscle}
+              onActiveMuscleChange={setActiveMuscle}
+            />
+          </div>
+          <div className="order-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:order-1 lg:flex lg:flex-col lg:justify-around">
             {labels.left.map((m) => (
-              <div key={m} className="text-left">
-                <LevelTag rank={byMuscle[m]} align="left" />
-              </div>
+              <LevelTag
+                key={m}
+                rank={byMuscle[m]}
+                align="left"
+                active={activeMuscle === m}
+                onActiveChange={setActiveMuscle}
+              />
             ))}
           </div>
-          <div className="aspect-[1/2] w-full rounded-2xl bg-[radial-gradient(ellipse_at_center,#232327,#161618)]">
-            <BodyMap ranks={data.muscles} side={side} sex={me?.strengthReferenceSex ?? 'M'} />
-          </div>
-          <div className="flex h-full flex-col justify-around gap-6 py-4">
+          <div className="order-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-col lg:justify-around">
             {labels.right.map((m) => (
-              <div key={m} className="text-right">
-                <LevelTag rank={byMuscle[m]} align="right" />
-              </div>
+              <LevelTag
+                key={m}
+                rank={byMuscle[m]}
+                align="right"
+                active={activeMuscle === m}
+                onActiveChange={setActiveMuscle}
+              />
             ))}
           </div>
         </div>
         <div className="mt-3 flex justify-between text-[11px] text-muted">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#88745c]" /> Hierro</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#c19c2e]" /> Oro</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#f0e9ff]" /> Simétrico</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#78716C]" /> Hierro</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#EAB308]" /> Oro</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#FAFAFA]" /> Simétrico</span>
         </div>
         <p className="mt-2 text-[11px] text-subtle">
           El color representa el rango comparativo cuando hay cohorte; si aún no la hay, representa el nivel de volumen.
@@ -167,57 +242,28 @@ export default function RanksPage() {
       <details className="card mt-3 overflow-hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
           <span>
-            <span className="block font-semibold">Ver todos los rangos y niveles</span>
-            <span className="mt-0.5 block text-xs text-muted">Tus músculos, nivel global y escala completa de rangos</span>
+            <span className="block font-semibold">Niveles de usuario por percentil</span>
+            <span className="mt-0.5 block text-xs text-muted">Tu rango global y la escala completa de niveles</span>
           </span>
           <ChevronDown className="size-5 shrink-0 text-muted" />
         </summary>
         <div className="border-t border-line p-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl bg-surface-2 p-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">Nivel de usuario</div>
-              <div className="mt-1 font-semibold text-gold">{data.level.title} · Nivel {pad2(data.level.level)}</div>
-              <div className="mt-1 text-xs text-muted">
-                Rango global: {data.overallRank.name
-                  ? `${data.overallRank.name}${data.overallRank.sublevel ? ` ${data.overallRank.sublevel}` : ''}`
-                  : 'Aún sin percentil comparativo'}
-              </div>
-            </div>
-            <div className="rounded-xl bg-surface-2 p-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">Cómo se calcula</div>
-              <div className="mt-1 text-xs text-muted">
-                El nivel muscular depende del volumen registrado. El rango con subnivel compara fuerza relativa cuando existe una muestra fiable.
-              </div>
+          <div className="rounded-xl bg-surface-2 p-3">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">Tu nivel de usuario</div>
+            <div className="mt-1 font-semibold text-gold">{data.level.title} · Nivel {pad2(data.level.level)}</div>
+            <div className="mt-1 text-xs text-muted">
+              Rango global por percentil: {data.overallRank.name
+                ? `${data.overallRank.name}${data.overallRank.sublevel ? ` ${data.overallRank.sublevel}` : ''}`
+                : 'Aún sin percentil comparativo'}
             </div>
           </div>
 
-          <h3 className="mt-5 text-sm font-semibold">Niveles de todos los músculos</h3>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {data.muscles.map((rank) => (
-              <div key={rank.muscle} className="rounded-xl bg-surface-2 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-semibold">{MUSCLE_LABEL[rank.muscle]}</span>
-                  <span className="shrink-0 text-right text-xs font-semibold text-gold">
-                    Nivel {rank.level}
-                    <span className="block font-normal text-muted">
-                      {rank.rankName ? `${rank.rankName} ${rank.rankSublevel ?? ''}` : 'Sin percentil'}
-                    </span>
-                  </span>
-                </div>
-                <ProgressBar className="mt-2" value={rank.progressPct} />
-                <div className="mt-1 text-[10px] text-muted">
-                  {fmtNumber(rank.totalVolumeKg)} kg
-                  {rank.remainingKg != null ? ` · ${fmtNumber(rank.remainingKg)} kg para nivel ${rank.level + 1}` : ' · Nivel máximo de volumen'}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <h3 className="mt-5 text-sm font-semibold">Rangos por percentil</h3>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <h3 className="mt-5 text-sm font-semibold">Rangos de usuario por percentil</h3>
+          <p className="mt-1 text-xs text-muted">Cada rango se divide en tres subniveles, excepto Simétrico.</p>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {RANK_BANDS.map((band) => (
               <div key={band.name} className="rounded-lg border border-line px-3 py-2">
-                <div className="text-xs font-semibold">{band.name} I–III</div>
+                <div className="text-xs font-semibold">{band.name}</div>
                 <div className="mt-0.5 text-[10px] text-muted">{band.range} de la cohorte</div>
               </div>
             ))}

@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RankService {
 
-    private static final int MIN_RANK_COHORT_SIZE = 10;
+    private static final int MIN_RANK_COHORT_SIZE = 2;
 
     private final MuscleProgressRepository progress;
     private final NotificationService notifications;
@@ -235,7 +235,7 @@ public class RankService {
         }
         Map<MuscleGroup, LiftKey> referenceLifts = Map.of(
                 MuscleGroup.CHEST, LiftKey.BENCH,
-                MuscleGroup.BACK, LiftKey.DEADLIFT,
+                MuscleGroup.GLUTES, LiftKey.DEADLIFT,
                 MuscleGroup.QUADRICEPS, LiftKey.SQUAT);
         Map<MuscleGroup, StrengthPercentile> result = new EnumMap<>(MuscleGroup.class);
         for (Map.Entry<MuscleGroup, LiftKey> entry : referenceLifts.entrySet()) {
