@@ -488,6 +488,7 @@ export interface CommentDto {
 export interface FeedItem {
   id: number;
   author: UserSummary;
+  authorLevel: string;
   title: string;
   note: string | null;
   photoUrls: string[];

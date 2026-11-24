@@ -1,10 +1,11 @@
 import { Calendar, ChevronDown, Crown, Dumbbell, Flame, Lock, Mountain, Scale, Shield, Star, Swords, Users, Weight, type LucideIcon } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useMe, useMuscleExercises, useRanks } from '@/api/hooks';
 import { BodyMap } from '@/components/BodyMap';
 import { LevelCard } from '@/components/gamification';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsButton } from '@/components/NotificationsButton';
+import { RankBadge, rankBadgeColor } from '@/components/RankBadge';
 import { cx, ErrorBox, PageTitle, ProgressBar, Segmented, Sheet, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtKg, fmtNumber, pad2 } from '@/lib/format';
@@ -17,16 +18,16 @@ const MEDAL_ICON: Record<string, LucideIcon> = {
 };
 
 const RANK_TIERS = [
-  { name: 'Hierro', lower: 0, upper: 40 },
-  { name: 'Bronce', lower: 40, upper: 65 },
-  { name: 'Plata', lower: 65, upper: 80 },
-  { name: 'Oro', lower: 80, upper: 90 },
-  { name: 'Rubí', lower: 90, upper: 95 },
-  { name: 'Esmeralda', lower: 95, upper: 98 },
-  { name: 'Diamante', lower: 98, upper: 99.5 },
-  { name: 'Campeón', lower: 99.5, upper: 99.9 },
-  { name: 'Simétrico', lower: 99.9, upper: 100 },
-];
+  { id: 'iron', name: 'Hierro', lower: 0, upper: 40 },
+  { id: 'bronze', name: 'Bronce', lower: 40, upper: 65 },
+  { id: 'silver', name: 'Plata', lower: 65, upper: 80 },
+  { id: 'gold', name: 'Oro', lower: 80, upper: 90 },
+  { id: 'ruby', name: 'Rubí', lower: 90, upper: 95 },
+  { id: 'emerald', name: 'Esmeralda', lower: 95, upper: 98 },
+  { id: 'diamond', name: 'Diamante', lower: 98, upper: 99.5 },
+  { id: 'champion', name: 'Campeón', lower: 99.5, upper: 99.9 },
+  { id: 'symmetric', name: 'Simétrico', lower: 99.9, upper: 100 },
+] as const;
 const USER_LEVEL_TIERS = [
   { name: 'Novato', range: 'Nivel 1–2' },
   { name: 'Guerrero', range: 'Nivel 3–5' },
@@ -34,37 +35,6 @@ const USER_LEVEL_TIERS = [
   { name: 'Leyenda', range: 'Nivel 10+' },
 ];
 const percentile = (value: number) => `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(value)}%`;
-
-const BADGES: Record<string, { color: string; points: string }> = {
-  Hierro: { color: '#78716C', points: '24,2 39,10 39,28 24,42 9,28 9,10' },
-  Bronce: { color: '#B87333', points: '24,2 30,8 39,7 40,16 45,24 39,31 38,40 29,39 24,46 17,40 8,41 8,32 2,24 8,16 7,7 17,8' },
-  Plata: { color: '#CBD5E1', points: '24,2 43,16 36,40 12,40 5,16' },
-  Oro: { color: '#EAB308', points: '24,2 29,15 43,11 37,24 47,33 33,33 29,47 21,35 8,41 14,27 2,19 17,18' },
-  Rubí: { color: '#E11D48', points: '24,2 31,8 40,5 41,15 47,22 41,29 43,39 33,39 24,46 17,39 7,41 8,31 2,23 9,16 8,7 18,9' },
-  Esmeralda: { color: '#10B981', points: '24,2 41,10 39,29 24,44 9,29 7,10' },
-  Diamante: { color: '#38BDF8', points: '24,2 34,14 46,24 34,34 24,46 14,34 2,24 14,14' },
-  Campeón: { color: '#8B5CF6', points: '8,5 17,10 24,2 31,10 40,5 39,16 47,24 39,32 40,43 30,39 24,47 17,39 7,43 9,32 2,24 9,16' },
-  Simétrico: { color: '#FAFAFA', points: '24,2 30,18 47,18 34,28 39,45 24,35 9,45 14,28 1,18 18,18' },
-};
-
-function RankInsignia({ name, size = 56 }: { name: string | null; size?: number }) {
-  const badge = name ? BADGES[name] : null;
-  if (!badge) return <div className="size-14 rounded-full border border-line bg-surface-2" />;
-  return (
-    <svg
-      aria-label={`Insignia de rango ${name}`}
-      role="img"
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      className={name === 'Simétrico' ? 'drop-shadow-[0_0_8px_rgba(250,250,250,0.5)]' : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.45)]'}
-    >
-      <polygon points={badge.points} fill={badge.color} stroke="rgba(255,255,255,0.7)" strokeWidth="1.5" />
-      <circle cx="24" cy="24" r="8" fill="#121212" fillOpacity="0.72" stroke="rgba(255,255,255,0.7)" strokeWidth="1" />
-      <path d="m24 18 1.8 3.8 4.2.6-3 2.9.7 4.1-3.7-2-3.7 2 .7-4.1-3-2.9 4.2-.6z" fill="#FAFAFA" />
-    </svg>
-  );
-}
 
 function PercentileRankCard({ rank, rankedMuscles, totalMuscles }: { rank: OverallRank; rankedMuscles: number; totalMuscles: number }) {
   if (rank.status !== 'AVAILABLE') {
@@ -97,7 +67,7 @@ function PercentileRankCard({ rank, rankedMuscles, totalMuscles }: { rank: Overa
             Promedio percentil {rank.percentile != null ? percentile(rank.percentile) : ''}
           </div>
         </div>
-        <RankInsignia name={rank.name} size={64} />
+        <RankBadge rank={rank.name} size={64} />
         <div className="text-right">
           <div className="font-semibold">{rank.topPercent != null ? `Top ${fmtNumber(rank.topPercent, 1)}%` : 'Sin percentil'}</div>
           <div className="mt-0.5 text-xs text-muted">{rankedMuscles} de {totalMuscles} músculos con percentil</div>
@@ -195,7 +165,7 @@ export default function RanksPage() {
         {selectedMuscle && selectedRank && (
           <div className="space-y-5 py-2">
             <div className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4">
-              <RankInsignia name={selectedRank.rankName} />
+              <RankBadge rank={selectedRank.rankName} />
               <div className="min-w-0">
                 <div className="display text-2xl text-gold">
                   {selectedRank.rankName
@@ -283,18 +253,32 @@ export default function RanksPage() {
 
           <h3 className="mt-5 text-sm font-semibold">Rangos de usuario por percentil</h3>
           <p className="mt-1 text-xs text-muted">Niveles principales de comparación.</p>
+          <style>{`
+            [data-rank-card] {
+              border-color: color-mix(in srgb, var(--rank-color) 20%, transparent);
+              transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+            }
+            [data-rank-card]:hover {
+              border-color: color-mix(in srgb, var(--rank-color) 75%, transparent);
+              box-shadow: 0 0 16px color-mix(in srgb, var(--rank-color) 16%, transparent);
+            }
+          `}</style>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {RANK_TIERS.map((tier) => {
               const current = data.overallRank.name === tier.name;
               return (
                 <div
                   key={tier.name}
+                  data-rank-card
+                  style={{ '--rank-color': rankBadgeColor(tier.id) } as CSSProperties}
                   className={cx(
-                    'flex items-center gap-2 rounded-lg border px-3 py-2',
+                    'group flex items-center gap-2 rounded-lg border bg-surface-2 px-3 py-2',
                     current ? 'border-gold/70 bg-gold-soft/40' : 'border-line bg-surface-2',
                   )}
                 >
-                  <RankInsignia name={tier.name} size={36} />
+                  <span className="transition-transform duration-200 group-hover:scale-105">
+                    <RankBadge rank={tier.id} size={36} />
+                  </span>
                   <div className="min-w-0">
                     <div className={cx('text-xs font-semibold', current ? 'text-gold' : 'text-ink')}>{tier.name}</div>
                     <div className="mt-0.5 text-[10px] text-muted">{percentile(tier.lower)}–{percentile(tier.upper)}</div>

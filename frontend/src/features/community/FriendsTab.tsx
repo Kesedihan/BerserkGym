@@ -16,6 +16,10 @@ export function FriendsTab() {
   const search = useAthleteSearch(deferred);
   const { data: friends } = useFriends();
   const { data: feed, isLoading } = useFeed();
+  const feedQuery = deferred.trim().toLocaleLowerCase('es-CO');
+  const visibleFeed = feed?.filter((item) =>
+    !feedQuery || `${item.author.nickname} ${item.author.fullName}`.toLocaleLowerCase('es-CO').includes(feedQuery),
+  ) ?? [];
   const [compareFriendId, setCompareFriendId] = useState<number | null>(null);
   const comparison = useFriendRankComparison(compareFriendId);
   const compareFriend = friends?.friends.find((f) => f.user.id === compareFriendId)?.user;
@@ -49,7 +53,7 @@ export function FriendsTab() {
 
   return (
     <div>
-      <Input icon={<Search className="size-5" />} placeholder="Buscar usuarios por nombre o apodo" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input icon={<Search className="size-5" />} placeholder="Buscar usuarios o filtrar actividad por nombre o apodo" value={q} onChange={(e) => setQ(e.target.value)} />
 
       {q.trim().length >= 2 ? (
         <div className="card mt-3 divide-y divide-line">
@@ -131,16 +135,22 @@ export function FriendsTab() {
       )}
 
       <div className="mb-3 mt-8 flex items-end justify-between">
-        <h2 className="display text-[26px]">Actividad de amigos y seguidos</h2>
+        <h2 className="display text-[26px]">
+          {q.trim() ? `Actividad de “${q.trim()}”` : 'Actividad de amigos y seguidos'}
+        </h2>
         <span className="pb-1 text-xs text-muted">Más recientes</span>
       </div>
       {isLoading ? (
         <Spinner />
-      ) : !feed?.length ? (
-        <EmptyState icon={<Users className="size-6" />} title="Tu muro está vacío" text="Agrega amigos o sigue atletas para ver su actividad aquí." />
+      ) : !visibleFeed.length ? (
+        <EmptyState
+          icon={<Users className="size-6" />}
+          title={feedQuery ? 'Sin publicaciones coincidentes' : 'Tu muro está vacío'}
+          text={feedQuery ? 'No hay actividad reciente de ese usuario en tu muro.' : 'Agrega amigos o sigue atletas para ver su actividad aquí.'}
+        />
       ) : (
         <div className="space-y-4">
-          {feed.map((item, i) => (
+          {visibleFeed.map((item, i) => (
             <FeedCard key={item.id} item={item} expanded={i === 0} />
           ))}
         </div>
@@ -231,6 +241,9 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
         <div className="min-w-0 flex-1">
           <Link to={`/users/${item.author.id}`} className="block truncate font-semibold">{item.mine ? 'Tú' : item.author.nickname}</Link>
           <div className="text-xs text-muted">{timeAgo(item.finishedAt)} · BerserkGym</div>
+          <span className="mt-1 inline-flex rounded-full border border-gold/20 bg-gold-soft/20 px-2 py-0.5 text-[10px] font-semibold text-gold">
+            {item.authorLevel}
+          </span>
         </div>
       </header>
       <h3 className={cx('display mt-4', expanded ? 'text-[30px]' : 'text-xl')}>{item.title}</h3>

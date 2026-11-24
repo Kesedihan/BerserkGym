@@ -1,6 +1,7 @@
 package com.berserkgym.social;
 
 import com.berserkgym.common.ApiException;
+import com.berserkgym.gamification.XpService;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
@@ -211,7 +212,8 @@ public class SocialService {
                             .map(item -> new FeedRoutineExercise(item.getExercise().getName(), item.getSets(),
                                     item.getReps(), item.getWeightKg()))
                             .toList());
-            return new FeedItem(s.getId(), UserSummary.of(s.getUser()), s.getTitle(), s.getNote(), photoUrls, routineDto, s.getFinishedAt(),
+            return new FeedItem(s.getId(), UserSummary.of(s.getUser()), XpService.LevelInfo.of(s.getUser().getXp()).title(),
+                    s.getTitle(), s.getNote(), photoUrls, routineDto, s.getFinishedAt(),
                     s.getDurationMin(), s.getTotalVolumeKg(), s.getExerciseCount(),
                     s.getPrExercise() == null ? null : s.getPrExercise().getName(), s.getPrWeightKg(),
                     likeCounts.getOrDefault(s.getId(), 0L), liked.contains(s.getId()), cs.size(), latest,

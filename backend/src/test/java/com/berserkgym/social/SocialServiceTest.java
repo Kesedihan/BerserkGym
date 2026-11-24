@@ -8,9 +8,12 @@ import static org.mockito.Mockito.*;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.routine.RoutineRepository;
+import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
+import com.berserkgym.workout.WorkoutSession;
 import com.berserkgym.workout.WorkoutSessionRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -33,5 +36,36 @@ class SocialServiceTest {
         assertThat(service.feed(1L, 0, 20)).isEmpty();
 
         verify(sessions).findFeed(argThat(authors -> new ArrayList<>(authors).equals(List.of(2L, 3L, 1L))), any());
+    }
+
+    @Test
+    void feedIncludesAuthorGlobalLevelTitle() {
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        FollowRepository follows = mock(FollowRepository.class);
+        WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
+        WorkoutLikeRepository likes = mock(WorkoutLikeRepository.class);
+        WorkoutCommentRepository comments = mock(WorkoutCommentRepository.class);
+        User author = new User();
+        author.setId(2L);
+        author.setFullName("Atleta Berserk");
+        author.setNickname("Berserk");
+        author.setXp(5_000);
+        WorkoutSession workout = new WorkoutSession();
+        workout.setId(10L);
+        workout.setUser(author);
+        workout.setTitle("Entrenamiento libre");
+        workout.setFinishedAt(Instant.parse("2026-01-01T10:00:00Z"));
+        when(friendships.friendIds(1L)).thenReturn(List.of(2L));
+        when(follows.followingIds(1L)).thenReturn(List.of());
+        when(sessions.findFeed(anyCollection(), any())).thenReturn(List.of(workout));
+        when(likes.countBySessionIds(anyCollection())).thenReturn(List.of());
+        when(likes.likedByUser(anyLong(), anyCollection())).thenReturn(List.of());
+        when(comments.findBySessions(anyCollection())).thenReturn(List.of());
+        SocialService service = new SocialService(friendships, follows, mock(UserRepository.class), sessions,
+                mock(RoutineRepository.class), likes, comments, mock(StreakService.class),
+                mock(NotificationService.class), Clock.systemUTC());
+
+        assertThat(service.feed(1L, 0, 20)).singleElement()
+                .extracting("authorLevel").isEqualTo("Berserker");
     }
 }

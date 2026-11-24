@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMe, useProfile, usePublicProfile, useRanks, useStrength, useStreak, useTrainedExercises, useWeight } from '@/api/hooks';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ImageUploadField } from '@/components/ImageUpload';
+import { RankBadge } from '@/components/RankBadge';
 import { TrendChart } from '@/components/TrendChart';
 import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Select, Sheet, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
@@ -31,6 +32,7 @@ export default function ProfilePage() {
   if (error || !profile) return <ErrorBox message={apiError(error).message} />;
 
   const lvl = profile.level;
+  const percentileRank = ranks.data?.overallRank;
   return (
     <div>
       <AppHeader
@@ -51,6 +53,18 @@ export default function ProfilePage() {
             <div className="mt-1 text-sm font-bold uppercase text-gold">
               {lvl.title} · Nivel {pad2(lvl.level)}
             </div>
+            {percentileRank?.status === 'AVAILABLE' && percentileRank.name && (
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-surface-2 p-2">
+                <RankBadge rank={percentileRank.name} size={36} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] text-muted">Rango percentil</div>
+                  <div className="truncate text-sm font-semibold">{percentileRank.name}</div>
+                </div>
+                <div className="text-right text-xs font-semibold">
+                  {percentileRank.topPercent != null ? `Top ${fmtNumber(percentileRank.topPercent, 1)}%` : '—'}
+                </div>
+              </div>
+            )}
           </div>
           <button onClick={() => setSettings(true)} className="self-start text-muted" aria-label="Editar perfil">
             <Pencil className="size-5" />

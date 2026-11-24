@@ -30,7 +30,7 @@ public final class SocialDtos {
 
     public record FeedRoutine(String name, List<FeedRoutineExercise> exercises) {}
 
-    public record FeedItem(Long id, UserSummary author, String title, String note, List<String> photoUrls,
+    public record FeedItem(Long id, UserSummary author, String authorLevel, String title, String note, List<String> photoUrls,
                            FeedRoutine routine,
                            Instant finishedAt, int durationMin, double totalVolumeKg, int exerciseCount,
                            String prExerciseName, Double prWeightKg,
