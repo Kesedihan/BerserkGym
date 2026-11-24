@@ -88,6 +88,32 @@ public final class RankRules {
         return new RelativeStrengthGrade(level, strengthLabel(level), next, Math.max(0, Math.min(100, progress)));
     }
 
+    public static double percentileFromThresholds(double value, double[] percentileThresholds) {
+        if (percentileThresholds.length != 4) {
+            throw new IllegalArgumentException("Se requieren los percentiles 20, 50, 80 y 95");
+        }
+        double[] percentiles = {20, 50, 80, 95};
+        if (value <= 0) return 0;
+        for (int i = 0; i < percentileThresholds.length; i++) {
+            if (value == percentileThresholds[i]) {
+                while (i + 1 < percentileThresholds.length && percentileThresholds[i + 1] == value) i++;
+                return percentiles[i];
+            }
+        }
+        if (value < percentileThresholds[0]) {
+            return Math.min(20, value * 20 / percentileThresholds[0]);
+        }
+        for (int i = 0; i < percentileThresholds.length - 1; i++) {
+            double lower = percentileThresholds[i];
+            double upper = percentileThresholds[i + 1];
+            if (value <= upper) {
+                if (upper <= lower) return percentiles[i + 1];
+                return percentiles[i] + (value - lower) * (percentiles[i + 1] - percentiles[i]) / (upper - lower);
+            }
+        }
+        return 95;
+    }
+
     private static String strengthLabel(int level) {
         return switch (level) {
             case 1 -> "Base · bajo P20";

@@ -183,6 +183,9 @@ export const useMotivationalMessages = (page: number, q: string, active?: boolea
 export const useAdminMedals = () =>
   useQuery({ queryKey: ['admin', 'medals'], queryFn: () => get<T.MedalDefinition[]>('/admin/medals') });
 
+export const useAdminMedalMetrics = () =>
+  useQuery({ queryKey: ['admin', 'medal-metrics'], queryFn: () => get<T.MedalMetricDefinition[]>('/admin/medal-metrics') });
+
 export const useAdminRoutines = (kind: T.RoutineKind) =>
   useQuery({ queryKey: ['admin', 'routines', kind], queryFn: () => get<T.RoutineSummary[]>('/admin/routines', { kind }) });
 

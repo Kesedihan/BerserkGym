@@ -40,6 +40,10 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             UPDATE exercises SET name = ?
             WHERE source_id = ? AND name IS DISTINCT FROM ?
             """;
+    private static final String UPDATE_MUSCLE_GROUPS_SQL = """
+            UPDATE exercises SET muscle_group = ?
+            WHERE source_id = ? AND muscle_group IS DISTINCT FROM ?
+            """;
 
     private final ExerciseRepository exercises;
     private final JdbcTemplate jdbc;
@@ -67,6 +71,7 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             log.info("Catálogo externo ya presente: {} ejercicios", imported);
         }
         updateNames(dataset);
+        updateMuscleGroups(dataset);
         updateMissingImages(dataset);
     }
 
@@ -129,6 +134,24 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
                 ps.setString(1, item.nameEs());
                 ps.setString(2, item.sourceId());
                 ps.setString(3, item.nameEs());
+            }
+
+            @Override
+            public int getBatchSize() {
+                return dataset.size();
+            }
+        });
+    }
+
+    private void updateMuscleGroups(List<DatasetExercise> dataset) {
+        jdbc.batchUpdate(UPDATE_MUSCLE_GROUPS_SQL, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int index) throws SQLException {
+                DatasetExercise item = dataset.get(index);
+                String group = ExerciseCatalogMapper.muscleGroup(item.category(), item.target()).name();
+                ps.setString(1, group);
+                ps.setString(2, item.sourceId());
+                ps.setString(3, group);
             }
 
             @Override

@@ -5,10 +5,20 @@ public enum MuscleGroup {
     CHEST,
     BACK,
     SHOULDERS,
+    BICEPS,
+    TRICEPS,
+    FOREARMS,
     ARMS,
     CORE,
+    QUADRICEPS,
+    HAMSTRINGS,
     LEGS,
     GLUTES,
     CALVES,
-    CARDIO
+    CARDIO;
+
+    public static java.util.List<MuscleGroup> rankableGroups() {
+        return java.util.List.of(CHEST, BACK, SHOULDERS, BICEPS, TRICEPS, FOREARMS, CORE,
+                QUADRICEPS, HAMSTRINGS, GLUTES, CALVES);
+    }
 }

@@ -54,6 +54,20 @@ public class StrengthStandards {
         return Optional.ofNullable(benchmarks.getOrDefault(new CohortKey(sex, band, bodyweightBucket), Map.of()).get(lift));
     }
 
+    public Optional<String> category(StrengthReferenceSex sex, Integer birthYear, double bodyweightKg, LocalDate today) {
+        if (sex == null || birthYear == null || birthYear > today.getYear() || bodyweightKg < MIN_BODYWEIGHT_KG) {
+            return Optional.empty();
+        }
+        String band = ageBand(today.getYear() - birthYear);
+        if (band == null) return Optional.empty();
+        int bodyweightBucket = Math.min(MAX_OPEN_BODYWEIGHT_BUCKET_KG,
+                (int) Math.floor(bodyweightKg / 10) * 10);
+        String weightRange = bodyweightBucket >= MAX_OPEN_BODYWEIGHT_BUCKET_KG
+                ? "150+ kg" : bodyweightBucket + "–" + (bodyweightBucket + 9) + " kg";
+        String sexLabel = sex == StrengthReferenceSex.M ? "Masculino" : "Femenino";
+        return Optional.of(sexLabel + " · " + band + " años · " + weightRange);
+    }
+
     static String ageBand(int age) {
         if (age < 18) return null;
         if (age < 40) return "18-39";

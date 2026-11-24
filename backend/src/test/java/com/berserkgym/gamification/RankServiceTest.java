@@ -68,6 +68,18 @@ class RankServiceTest {
     }
 
     @Test
+    void showsTheRefinedMuscleGroupsInsteadOfGenericArmsAndLegs() {
+        User user = new User();
+        user.setId(5L);
+        when(progress.findByUserId(5L)).thenReturn(List.of());
+
+        assertThat(ranks.ranks(user)).extracting(RankService.MuscleRank::muscle)
+                .contains(MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.FOREARMS,
+                        MuscleGroup.QUADRICEPS, MuscleGroup.HAMSTRINGS)
+                .doesNotContain(MuscleGroup.ARMS, MuscleGroup.LEGS, MuscleGroup.CARDIO);
+    }
+
+    @Test
     void gluteVolumeAdvancesTheGluteRankIndependentlyFromLegs() {
         User user = new User();
         user.setId(5L);
@@ -136,25 +148,30 @@ class RankServiceTest {
     }
 
     @Test
-    void doesNotCallA200KgBenchPressIronWhenThereIsNoReliableLocalCohort() {
+    void ratesA200KgBenchPressWithRealStandardsWhenTheLocalCohortIsTooSmall() {
         User user = rankedUser(5L, 80.0);
         user.setBirthYear(1990);
         MuscleProgress chestProgress = muscleProgress(user, MuscleGroup.CHEST, 200.0, 2.5);
         when(progress.findByUserId(5L)).thenReturn(List.of(chestProgress));
         when(users.findRankCohort(StrengthReferenceSex.M, 80.0, 90.0)).thenReturn(List.of(user));
+        when(workoutSets.bestEstimatedLiftsByUserId(5L))
+                .thenReturn(List.<Object[]>of(new Object[]{LiftKey.BENCH, 200.0}));
+        when(strengthStandards.category(StrengthReferenceSex.M, 1990, 80.0, LocalDate.of(2026, 1, 1)))
+                .thenReturn(Optional.of("Masculino · 18-39 años · 80–89 kg"));
+        when(strengthStandards.find(StrengthReferenceSex.M, 1990, 80.0, LiftKey.BENCH,
+                LocalDate.of(2026, 1, 1)))
+                .thenReturn(Optional.of(new StrengthStandards.Benchmark(List.of(80.0, 100.0, 120.0, 140.0),
+                        500, "18-39", 80)));
 
         var profile = ranks.rankProfile(user);
         var chest = profile.muscles().stream().filter(rank -> rank.muscle() == MuscleGroup.CHEST).findFirst().orElseThrow();
 
         assertThat(profile.overall().status()).isEqualTo("NO_COHORT");
-        assertThat(chest.rankName()).isNull();
-
-        when(workoutSets.bestEstimatedLiftsByUserId(5L))
-                .thenReturn(List.<Object[]>of(new Object[]{LiftKey.BENCH, 200.0}));
-        when(strengthStandards.find(StrengthReferenceSex.M, 1990, 80.0, LiftKey.BENCH,
-                LocalDate.of(2026, 1, 1)))
-                .thenReturn(Optional.of(new StrengthStandards.Benchmark(List.of(80.0, 100.0, 120.0, 140.0),
-                        500, "18-39", 80)));
+        assertThat(profile.overall().category()).isEqualTo("Masculino · 18-39 años · 80–89 kg");
+        assertThat(chest.rankName()).isEqualTo("Esmeralda");
+        assertThat(chest.rankSublevel()).isEqualTo("I");
+        assertThat(chest.comparisonSource()).isEqualTo("OPENPOWERLIFTING");
+        assertThat(chest.percentile()).isEqualTo(95.0);
 
         assertThat(ranks.strengthLifts(user).getFirst().levelName()).isEqualTo("Élite · P95+");
     }

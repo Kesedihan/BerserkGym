@@ -2,7 +2,9 @@
 
 export type Role = 'USER' | 'TRAINER' | 'ADMIN';
 export type SubscriptionStatus = 'ACTIVE' | 'EXPIRING' | 'EXPIRED';
-export type MuscleGroup = 'CHEST' | 'BACK' | 'SHOULDERS' | 'ARMS' | 'CORE' | 'LEGS' | 'GLUTES' | 'CALVES' | 'CARDIO';
+export type MuscleGroup =
+  | 'CHEST' | 'BACK' | 'SHOULDERS' | 'BICEPS' | 'TRICEPS' | 'FOREARMS' | 'ARMS'
+  | 'CORE' | 'QUADRICEPS' | 'HAMSTRINGS' | 'LEGS' | 'GLUTES' | 'CALVES' | 'CARDIO';
 export type Mechanic = 'COMPOUND' | 'ISOLATION' | 'GUIDED' | 'UNKNOWN';
 export type EquipmentStatus = 'AVAILABLE' | 'MAINTENANCE' | 'OUT_OF_SERVICE';
 export type Level = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'ALL';
@@ -323,6 +325,7 @@ export interface MuscleRank {
   percentile: number | null;
   cohortSize: number;
   rankProgressPct: number;
+  comparisonSource: 'LOCAL_COHORT' | 'OPENPOWERLIFTING' | 'NONE';
 }
 
 export interface OverallRank {
@@ -332,8 +335,9 @@ export interface OverallRank {
   topPercent: number | null;
   cohortSize: number;
   progressPct: number;
-  status: 'AVAILABLE' | 'MISSING_REFERENCE_PROFILE' | 'NO_COHORT';
+  status: 'AVAILABLE' | 'MISSING_REFERENCE_PROFILE' | 'NO_COHORT' | 'NO_RANK_DATA';
   weightBand: string | null;
+  category: string | null;
 }
 
 export interface StrengthLiftRank {
@@ -363,16 +367,30 @@ export interface Medal {
   custom: boolean;
 }
 
-export type MedalMetric = 'WORKOUTS' | 'MONTHLY_WORKOUTS' | 'STREAK' | 'VOLUME_KG' | 'CHALLENGES' | 'FRIENDS';
+export type MedalMetric =
+  | 'WORKOUTS' | 'MONTHLY_WORKOUTS' | 'STREAK' | 'VOLUME_KG' | 'CHALLENGES' | 'FRIENDS'
+  | 'MUSCLE_LEVEL' | 'BALANCED_MUSCLES';
 
 export interface MedalDefinition {
-  id: number;
+  id: number | null;
+  code: string;
   name: string;
   description: string;
   icon: string;
   metric: MedalMetric;
+  metricDefinitionId: number | null;
   metricLabel: string;
   target: number;
+  active: boolean;
+  editable: boolean;
+}
+
+export interface MedalMetricDefinition {
+  id: number;
+  name: string;
+  description: string;
+  sourceMetric: MedalMetric;
+  sourceLabel: string;
   active: boolean;
 }
 

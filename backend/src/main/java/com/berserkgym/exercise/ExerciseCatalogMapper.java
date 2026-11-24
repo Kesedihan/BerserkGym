@@ -109,10 +109,19 @@ final class ExerciseCatalogMapper {
     }
 
     static MuscleGroup muscleGroup(String category, String target) {
-        if ("upper legs".equalsIgnoreCase(category) && "glutes".equalsIgnoreCase(target)) {
-            return MuscleGroup.GLUTES;
+        String normalizedCategory = category.toLowerCase(Locale.ROOT);
+        String normalizedTarget = target == null ? "" : target.toLowerCase(Locale.ROOT);
+        if ("upper arms".equals(normalizedCategory)) {
+            if (normalizedTarget.contains("triceps")) return MuscleGroup.TRICEPS;
+            if (normalizedTarget.contains("biceps") || normalizedTarget.contains("brachialis")) return MuscleGroup.BICEPS;
+        } else if ("lower arms".equals(normalizedCategory)) {
+            return MuscleGroup.FOREARMS;
+        } else if ("upper legs".equals(normalizedCategory)) {
+            if (normalizedTarget.contains("glute")) return MuscleGroup.GLUTES;
+            if (normalizedTarget.contains("hamstring")) return MuscleGroup.HAMSTRINGS;
+            if (normalizedTarget.contains("quad")) return MuscleGroup.QUADRICEPS;
         }
-        return muscleGroup(category);
+        return muscleGroup(normalizedCategory);
     }
 
     static String equipment(String source) {

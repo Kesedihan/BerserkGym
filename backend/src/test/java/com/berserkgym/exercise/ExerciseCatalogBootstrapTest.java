@@ -60,6 +60,11 @@ class ExerciseCatalogBootstrapTest {
                 verify(statement).setString(1, "Abdominales 3/4");
                 verify(statement).setString(2, "0001");
                 verify(statement).setString(3, "Abdominales 3/4");
+            } else if (sql.contains("SET muscle_group =")) {
+                assertThat(batch.getBatchSize()).isEqualTo(1324);
+                verify(statement).setString(1, "CORE");
+                verify(statement).setString(2, "0001");
+                verify(statement).setString(3, "CORE");
             } else {
                 assertThat(batch.getBatchSize()).isEqualTo(134);
                 verify(statement).setString(eq(1), contains("/exercises/3_4_Sit-Up/0.jpg"));
@@ -71,7 +76,7 @@ class ExerciseCatalogBootstrapTest {
 
         new ExerciseCatalogBootstrap(exercises, jdbc, JsonMapper.builder().build()).run(mock(ApplicationArguments.class));
 
-        verify(jdbc, times(3)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
+        verify(jdbc, times(4)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
         verify(exercises, times(2)).countBySourceIdIsNotNull();
     }
 
@@ -113,7 +118,7 @@ class ExerciseCatalogBootstrapTest {
 
         new ExerciseCatalogBootstrap(exercises, jdbc, JsonMapper.builder().build()).run(mock(ApplicationArguments.class));
 
-        verify(jdbc, times(3)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
+        verify(jdbc, times(4)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
         verify(exercises, times(2)).countBySourceIdIsNotNull();
     }
 
@@ -130,6 +135,11 @@ class ExerciseCatalogBootstrapTest {
                 verify(statement).setString(1, "Abdominales 3/4");
                 verify(statement).setString(2, "0001");
                 verify(statement).setString(3, "Abdominales 3/4");
+            } else if (sql.contains("SET muscle_group =")) {
+                assertThat(batch.getBatchSize()).isEqualTo(1324);
+                verify(statement).setString(1, "CORE");
+                verify(statement).setString(2, "0001");
+                verify(statement).setString(3, "CORE");
             } else {
                 assertThat(batch.getBatchSize()).isEqualTo(134);
                 verify(statement).setString(3, "0001");
@@ -139,6 +149,6 @@ class ExerciseCatalogBootstrapTest {
 
         new ExerciseCatalogBootstrap(exercises, jdbc, JsonMapper.builder().build()).run(mock(ApplicationArguments.class));
 
-        verify(jdbc, times(2)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
+        verify(jdbc, times(3)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
     }
 }

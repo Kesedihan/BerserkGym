@@ -47,7 +47,7 @@ export default function ChallengeDetailPage() {
       <div className="card mt-6 p-5">
         {c.goalType === 'ONE_RM' ? (
           <div>
-            <div className="text-xs text-muted">Mejor 1RM · {c.exerciseName}</div>
+            <div className="text-xs text-muted">Mejor peso registrado · {c.exerciseName}</div>
             <div className="text-2xl font-bold">
               {c.progressValue > 0 ? fmtNumber(c.progressValue) : 'Sin marca'} {c.progressValue > 0 ? c.unit : ''}
             </div>

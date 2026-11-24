@@ -6,7 +6,9 @@ public enum MedalMetric {
     STREAK("Mejor racha en días"),
     VOLUME_KG("Volumen histórico en kg"),
     CHALLENGES("Retos completados"),
-    FRIENDS("Amigos");
+    FRIENDS("Amigos"),
+    MUSCLE_LEVEL("Nivel muscular"),
+    BALANCED_MUSCLES("Grupos musculares equilibrados");
 
     private final String label;
 

@@ -29,4 +29,10 @@ class StrengthStandardsTest {
         assertThat(standards.find(StrengthReferenceSex.M, 2010, 70, LiftKey.SQUAT,
                 LocalDate.of(2026, 1, 1))).isEmpty();
     }
+
+    @Test
+    void exposesTheRealComparisonCategoryForTheUser() {
+        assertThat(standards.category(StrengthReferenceSex.M, 1990, 80, LocalDate.of(2026, 1, 1)))
+                .contains("Masculino · 18-39 años · 80–89 kg");
+    }
 }

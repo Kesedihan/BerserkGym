@@ -183,7 +183,7 @@ function RankingBoard({
           <div className="mt-2 flex justify-between text-xs">
             <span className="text-muted">
               {active.goalType === 'ONE_RM'
-                ? `Mejor 1RM · ${active.exerciseName}: ${active.progressValue > 0 ? `${fmtNumber(active.progressValue)} ${active.unit}` : 'sin marca'}`
+                ? `Mejor peso · ${active.exerciseName}: ${active.progressValue > 0 ? `${fmtNumber(active.progressValue)} ${active.unit}` : 'sin marca'}`
                 : `${active.collective ? 'Progreso del grupo' : 'Tu progreso'}: ${fmtNumber(active.progressValue)} / ${fmtNumber(active.targetValue ?? 0)} ${active.unit}`}
             </span>
             <span className="font-bold text-gold">+{active.xpReward} XP</span>

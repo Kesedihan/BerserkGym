@@ -44,6 +44,16 @@ class RankRulesTest {
     }
 
     @Test
+    void convertsRealStrengthThresholdsToAComparablePercentile() {
+        double[] thresholds = {80, 100, 120, 140};
+        assertThat(RankRules.percentileFromThresholds(80, thresholds)).isEqualTo(20);
+        assertThat(RankRules.percentileFromThresholds(110, thresholds)).isEqualTo(65);
+        assertThat(RankRules.percentileFromThresholds(200, thresholds)).isEqualTo(95);
+        assertThat(RankRules.percentileFromThresholds(0, thresholds)).isZero();
+        assertThat(RankRules.percentileFromThresholds(100, new double[]{80, 100, 100, 140})).isEqualTo(80);
+    }
+
+    @Test
     void mapsApprovedPercentileBandsAndSublevels() {
         assertThat(RankRules.percentileRank(10).title()).isEqualTo("Hierro I");
         assertThat(RankRules.percentileRank(39).title()).isEqualTo("Hierro III");

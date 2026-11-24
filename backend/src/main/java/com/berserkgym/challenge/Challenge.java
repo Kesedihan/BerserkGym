@@ -52,7 +52,7 @@ public class Challenge {
     @JoinColumn(name = "creator_id")
     private User creator;
 
-    /** Ejercicio elegido para retos 1RM; puede ser null en retos antiguos. */
+    /** Ejercicio elegido para retos de peso máximo; puede ser null en retos antiguos. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "exercise_id")
     private Exercise exercise;

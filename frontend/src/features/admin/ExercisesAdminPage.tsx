@@ -14,6 +14,7 @@ import { ExerciseThumb } from '../training/ExerciseRow';
 type LiftKey = NonNullable<Exercise['liftKey']>;
 
 const LIFT_LABEL: Record<LiftKey, string> = { BENCH: 'Press banca', SQUAT: 'Sentadilla', DEADLIFT: 'Peso muerto' };
+const MUSCLE_GROUPS = (Object.keys(MUSCLE_LABEL) as MuscleGroup[]).filter((muscle) => muscle !== 'ARMS' && muscle !== 'LEGS');
 
 /** Catálogo de ejercicios (RF-07): alta, edición y retirada. Los atletas lo ven en «Ejercicios» y al crear rutinas. */
 export default function ExercisesAdminPage() {
@@ -149,7 +150,7 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
             <Select
               value={form.muscleGroup}
               onChange={(v) => set('muscleGroup', v as MuscleGroup)}
-              options={(Object.keys(MUSCLE_LABEL) as MuscleGroup[]).map((m) => ({ value: m, label: MUSCLE_LABEL[m] }))}
+              options={MUSCLE_GROUPS.map((m) => ({ value: m, label: MUSCLE_LABEL[m] }))}
             />
           </Field>
           <Field label="Mecánica">

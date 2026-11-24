@@ -17,8 +17,8 @@ const MEDAL_ICON: Record<string, LucideIcon> = {
 };
 
 const SIDE_LABELS: Record<'front' | 'back', { left: MuscleGroup[]; right: MuscleGroup[] }> = {
-  front: { left: ['SHOULDERS', 'ARMS', 'LEGS'], right: ['CHEST', 'CORE', 'CALVES'] },
-  back: { left: ['SHOULDERS', 'ARMS', 'LEGS'], right: ['BACK', 'GLUTES', 'CALVES'] },
+  front: { left: ['SHOULDERS', 'BICEPS', 'QUADRICEPS'], right: ['CHEST', 'CORE', 'FOREARMS', 'CALVES'] },
+  back: { left: ['SHOULDERS', 'TRICEPS', 'HAMSTRINGS'], right: ['BACK', 'FOREARMS', 'GLUTES', 'CALVES'] },
 };
 
 function LevelTag({ rank, align }: { rank?: MuscleRank; align: 'left' | 'right' }) {
@@ -29,8 +29,14 @@ function LevelTag({ rank, align }: { rank?: MuscleRank; align: 'left' | 'right' 
     <div className={cx('w-full', align === 'right' && 'text-right')}>
       <div className="text-sm text-muted">{MUSCLE_LABEL[rank.muscle]}</div>
       <div className={cx('display border-b pb-1 text-[22px]', tone)}>
-        {rank.rankName ? `${rank.rankName} ${rank.rankSublevel ?? ''}` : 'Sin rango'}
+        {rank.rankName ? `${rank.rankName} ${rank.rankSublevel ?? ''}` : rank.totalVolumeKg === 0 && rank.bestOneRm === 0 ? 'Sin datos' : 'Sin cohorte'}
       </div>
+      <div className="mt-1 text-[10px] leading-tight text-subtle">
+        Nivel muscular {rank.level} · {fmtNumber(rank.totalVolumeKg)} kg
+      </div>
+      {rank.comparisonSource === 'OPENPOWERLIFTING' && (
+        <div className="mt-0.5 text-[9px] font-medium text-gold">Estándar competitivo</div>
+      )}
     </div>
   );
 }
@@ -41,12 +47,17 @@ function PercentileRankCard({ rank }: { rank: OverallRank }) {
       <div className="card mt-4 p-4">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Rango global por percentil</div>
         <div className="mt-2 font-semibold">
-          {rank.status === 'MISSING_REFERENCE_PROFILE' ? 'Completa tu perfil para calcular tu rango' : 'Aún hay pocas personas para comparar tu categoría'}
+          {rank.status === 'MISSING_REFERENCE_PROFILE'
+            ? 'Completa tu perfil para calcular tu rango'
+            : rank.status === 'NO_RANK_DATA' ? 'Registra entrenamientos para calcular tu rango' : 'Sin muestra local suficiente'}
         </div>
+        {rank.category && <p className="mt-1 text-xs font-medium text-gold">Categoría: {rank.category}</p>}
         <p className="mt-1 text-xs text-subtle">
           {rank.status === 'MISSING_REFERENCE_PROFILE'
             ? 'Necesitamos tu sexo de referencia y peso corporal para comparar rangos.'
-            : 'Se requieren al menos 10 personas de tu categoría (sexo y peso) para mostrar un percentil fiable. Tu fuerza relativa usa una referencia competitiva externa.'}
+            : rank.status === 'NO_RANK_DATA'
+              ? 'Todavía no hay marcas para comparar. Press de banca, sentadilla y peso muerto se contrastan con resultados reales de OpenPowerlifting.'
+              : 'No inventamos atletas para completar la comparación. Los tres levantamientos principales usan resultados reales de OpenPowerlifting; los rangos musculares comparativos aparecen cuando haya una muestra local fiable.'}
         </p>
       </div>
     );
@@ -65,8 +76,8 @@ function PercentileRankCard({ rank }: { rank: OverallRank }) {
       </div>
       <ProgressBar className="mt-3" value={rank.progressPct} tone="gold" />
       <p className="mt-2 text-xs text-subtle">
-        Comparación por sexo y peso ({rank.weightBand}). Promedio de seis grupos; piernas integra piernas, glúteos y pantorrillas.
-        La fuerza reciente aporta más peso, con un piso del 85% de tu mejor marca histórica.
+        {rank.category ? `Categoría: ${rank.category}. ` : `Comparación por sexo y peso (${rank.weightBand}). `}
+        Promedio equilibrado de los grupos musculares. La fuerza reciente aporta más peso, con un piso del 85% de tu mejor marca histórica.
       </p>
     </div>
   );

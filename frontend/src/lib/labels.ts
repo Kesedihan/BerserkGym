@@ -4,9 +4,14 @@ export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   CHEST: 'Pecho',
   BACK: 'Espalda',
   SHOULDERS: 'Hombros',
-  ARMS: 'Brazos',
+  BICEPS: 'Bíceps',
+  TRICEPS: 'Tríceps',
+  FOREARMS: 'Antebrazos',
+  ARMS: 'Brazos (sin detallar)',
   CORE: 'Core',
-  LEGS: 'Piernas',
+  QUADRICEPS: 'Cuádriceps',
+  HAMSTRINGS: 'Isquiotibiales',
+  LEGS: 'Piernas (sin detallar)',
   GLUTES: 'Glúteos',
   CALVES: 'Gemelos',
   CARDIO: 'Cardio',
@@ -41,7 +46,7 @@ export const SUB_STATUS_LABEL: Record<SubscriptionStatus, string> = {
 export const GOAL_LABEL: Record<GoalType, { title: string; hint: string; unit: string }> = {
   VOLUME_KG: { title: 'Volumen en KG', hint: 'Peso total acumulado', unit: 'KG' },
   DAYS_TRAINED: { title: 'Días entrenados', hint: 'Cada sesión cuenta', unit: 'DÍAS' },
-  ONE_RM: { title: '1RM', hint: 'Gana quien registre el máximo', unit: 'KG' },
+  ONE_RM: { title: 'Peso máximo', hint: 'Gana quien registre la carga real más alta en el ejercicio', unit: 'KG' },
   CONSECUTIVE_ATTENDANCE: { title: 'Asistencia consecutiva', hint: 'Sin romper la racha', unit: 'DÍAS' },
 };
 

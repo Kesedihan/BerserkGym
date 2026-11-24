@@ -97,7 +97,7 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
       <div className="p-4">
         {c.goalType === 'ONE_RM' ? (
           <div className="text-lg">
-            <span className="block text-xs text-muted">Tu mejor 1RM · {c.exerciseName}</span>
+            <span className="block text-xs text-muted">Tu mejor peso registrado · {c.exerciseName}</span>
             <span className="font-bold">{c.progressValue > 0 ? fmtNumber(c.progressValue) : 'Sin marca'} {c.progressValue > 0 ? c.unit : ''}</span>
           </div>
         ) : (

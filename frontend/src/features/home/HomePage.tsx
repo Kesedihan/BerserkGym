@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronRight, Clock, Flame, Lock, QrCode } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronRight, Clock, Flame, Lock, QrCode, Quote } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHome } from '@/api/hooks';
@@ -62,10 +62,16 @@ export default function HomePage() {
       <div className="mt-6 animate-fade-up">
         <div className="text-xs font-semibold tracking-wider text-muted">{fmtDayHeader(data.today)}</div>
         <h1 className="display mt-2 text-[44px]">A por más, {firstName}.</h1>
-        <p className="mt-2 text-[15px] text-muted">
-          {data.motivationalMessage}
-        </p>
       </div>
+      <section className="card mt-4 flex items-start gap-3 border-brand/20 p-4">
+        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
+          <Quote className="size-5" />
+        </div>
+        <div>
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">Frase del día</div>
+          <p className="mt-1 text-[15px] font-medium leading-relaxed text-ink">{data.motivationalMessage}</p>
+        </div>
+      </section>
 
       <div className="mt-8 flex items-end justify-between">
         <div>

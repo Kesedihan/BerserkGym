@@ -9,11 +9,14 @@ class ExerciseCatalogMapperTest {
 
     @Test
     void mapsDatasetCategoriesToAppMusclesAndCardioSeparately() {
-        assertThat(ExerciseCatalogMapper.muscleGroup("upper arms")).isEqualTo(MuscleGroup.ARMS);
+        assertThat(ExerciseCatalogMapper.muscleGroup("upper arms", "biceps")).isEqualTo(MuscleGroup.BICEPS);
+        assertThat(ExerciseCatalogMapper.muscleGroup("upper arms", "triceps")).isEqualTo(MuscleGroup.TRICEPS);
+        assertThat(ExerciseCatalogMapper.muscleGroup("lower arms", "forearms")).isEqualTo(MuscleGroup.FOREARMS);
         assertThat(ExerciseCatalogMapper.muscleGroup("waist")).isEqualTo(MuscleGroup.CORE);
         assertThat(ExerciseCatalogMapper.muscleGroup("cardio")).isEqualTo(MuscleGroup.CARDIO);
         assertThat(ExerciseCatalogMapper.muscleGroup("upper legs", "glutes")).isEqualTo(MuscleGroup.GLUTES);
-        assertThat(ExerciseCatalogMapper.muscleGroup("upper legs", "hamstrings")).isEqualTo(MuscleGroup.LEGS);
+        assertThat(ExerciseCatalogMapper.muscleGroup("upper legs", "hamstrings")).isEqualTo(MuscleGroup.HAMSTRINGS);
+        assertThat(ExerciseCatalogMapper.muscleGroup("upper legs", "quads")).isEqualTo(MuscleGroup.QUADRICEPS);
     }
 
     @Test

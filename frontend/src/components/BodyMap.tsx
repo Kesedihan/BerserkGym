@@ -15,14 +15,15 @@ const RANK_COLORS = [
 
 export function BodyMap({ ranks, side, sex = 'M' }: { ranks: MuscleRank[]; side: 'front' | 'back'; sex?: 'M' | 'F' }) {
   const byMuscle = Object.fromEntries(ranks.map((r) => [r.muscle, r])) as Record<MuscleGroup, MuscleRank | undefined>;
+  const rankFor = (group: MuscleGroup) => byMuscle[group];
   const fill = (m: MuscleGroup) => {
-    const rank = byMuscle[m];
+    const rank = rankFor(m);
     if (!rank?.rankName) return '#3b3b41';
     const rankIndex = RANK_NAMES.indexOf(rank.rankName);
     const sublevelIndex = ['I', 'II', 'III'].indexOf(rank.rankSublevel ?? 'III');
     return RANK_COLORS[rankIndex]?.[Math.max(0, sublevelIndex)] ?? '#3b3b41';
   };
-  const glow = (m: MuscleGroup) => (byMuscle[m]?.rankName === 'Simétrico' ? 'url(#glow)' : undefined);
+  const glow = (m: MuscleGroup) => (rankFor(m)?.rankName === 'Simétrico' ? 'url(#glow)' : undefined);
   const muscle = (m: MuscleGroup) => ({
     fill: fill(m),
     filter: glow(m),
@@ -82,10 +83,10 @@ export function BodyMap({ ranks, side, sex = 'M' }: { ranks: MuscleRank[]; side:
       <ellipse cx="138" cy="88" rx="16" ry="13" {...muscle('SHOULDERS')} />
 
       {/* Brazos */}
-      <ellipse cx="51" cy="128" rx="10" ry="24" {...muscle('ARMS')} />
-      <ellipse cx="149" cy="128" rx="10" ry="24" {...muscle('ARMS')} />
-      <ellipse cx="46" cy="176" rx="8" ry="22" {...muscle('ARMS')} />
-      <ellipse cx="154" cy="176" rx="8" ry="22" {...muscle('ARMS')} />
+      <ellipse cx="51" cy="128" rx="10" ry="24" {...muscle(side === 'front' ? 'BICEPS' : 'TRICEPS')} />
+      <ellipse cx="149" cy="128" rx="10" ry="24" {...muscle(side === 'front' ? 'BICEPS' : 'TRICEPS')} />
+      <ellipse cx="46" cy="176" rx="8" ry="22" {...muscle('FOREARMS')} />
+      <ellipse cx="154" cy="176" rx="8" ry="22" {...muscle('FOREARMS')} />
 
       {side === 'front' ? (
         <>
@@ -102,8 +103,8 @@ export function BodyMap({ ranks, side, sex = 'M' }: { ranks: MuscleRank[]; side:
           <path d="M76 124 L82 124 L82 190 L78 188 Q74 160 76 124 Z" {...muscle('CORE')} />
           <path d="M124 124 L118 124 L118 190 L122 188 Q126 160 124 124 Z" {...muscle('CORE')} />
           {/* Cuádriceps */}
-          <path d="M72 226 Q86 222 98 230 L96 300 Q86 308 76 300 Q68 262 72 226 Z" {...muscle('LEGS')} />
-          <path d="M128 226 Q114 222 102 230 L104 300 Q114 308 124 300 Q132 262 128 226 Z" {...muscle('LEGS')} />
+          <path d="M72 226 Q86 222 98 230 L96 300 Q86 308 76 300 Q68 262 72 226 Z" {...muscle('QUADRICEPS')} />
+          <path d="M128 226 Q114 222 102 230 L104 300 Q114 308 124 300 Q132 262 128 226 Z" {...muscle('QUADRICEPS')} />
         </>
       ) : (
         <>
@@ -116,8 +117,8 @@ export function BodyMap({ ranks, side, sex = 'M' }: { ranks: MuscleRank[]; side:
           <ellipse cx="88" cy="214" rx="15" ry="15" {...muscle('GLUTES')} />
           <ellipse cx="112" cy="214" rx="15" ry="15" {...muscle('GLUTES')} />
           {/* Isquiotibiales */}
-          <path d="M74 232 Q86 228 97 234 L95 300 Q86 306 77 300 Q70 266 74 232 Z" {...muscle('LEGS')} />
-          <path d="M126 232 Q114 228 103 234 L105 300 Q114 306 123 300 Q130 266 126 232 Z" {...muscle('LEGS')} />
+          <path d="M74 232 Q86 228 97 234 L95 300 Q86 306 77 300 Q70 266 74 232 Z" {...muscle('HAMSTRINGS')} />
+          <path d="M126 232 Q114 228 103 234 L105 300 Q114 306 123 300 Q130 266 126 232 Z" {...muscle('HAMSTRINGS')} />
         </>
       )}
 

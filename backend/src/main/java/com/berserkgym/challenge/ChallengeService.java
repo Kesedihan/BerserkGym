@@ -117,7 +117,7 @@ public class ChallengeService {
         }
         if (req.goalType() == GoalType.ONE_RM) {
             if (req.exerciseId() == null) {
-                throw ApiException.badRequest("EXERCISE_REQUIRED", "Elige un ejercicio del catálogo para comparar el 1RM");
+                throw ApiException.badRequest("EXERCISE_REQUIRED", "Elige un ejercicio del catálogo para comparar el peso máximo");
             }
         } else if (req.targetValue() == null) {
             throw ApiException.badRequest("TARGET_REQUIRED", "Indica la meta del reto");
@@ -183,14 +183,14 @@ public class ChallengeService {
     /**
      * Suma el entrenamiento a los retos activos del usuario.
      *
-     * @param best1RmByExercise 1RM estimado por ejercicio en esta sesión
+     * @param bestWeightByExercise mejor peso real registrado por ejercicio en esta sesión
      * @return nombres de los retos completados gracias a este entrenamiento
      */
     @Transactional
-    public List<String> onWorkout(User user, LocalDate day, double volume, Map<Long, Double> best1RmByExercise,
+    public List<String> onWorkout(User user, LocalDate day, double volume, Map<Long, Double> bestWeightByExercise,
                                   boolean firstWorkoutOfDay, int currentStreak) {
         List<String> completed = new ArrayList<>();
-        double bestAny = best1RmByExercise.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
+        double bestAny = bestWeightByExercise.values().stream().mapToDouble(Double::doubleValue).max().orElse(0);
         for (ChallengeParticipant p : participants.findOpenForUserOn(user.getId(), day)) {
             Challenge c = p.getChallenge();
             switch (c.getGoalType()) {
@@ -202,7 +202,7 @@ public class ChallengeService {
                 }
                 case ONE_RM -> {
                     double best = c.getExercise() != null
-                            ? best1RmByExercise.getOrDefault(c.getExercise().getId(), 0.0) : bestAny;
+                            ? bestWeightByExercise.getOrDefault(c.getExercise().getId(), 0.0) : bestAny;
                     p.setProgress(Math.max(p.getProgress(), Math.round(best * 10) / 10.0));
                 }
                 case CONSECUTIVE_ATTENDANCE -> p.setProgress(Math.max(p.getProgress(), currentStreak));

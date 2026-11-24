@@ -119,7 +119,6 @@ public class WorkoutService {
         Map<Long, Integer> setCounter = new HashMap<>();
         Map<MuscleGroup, Double> volumeByMuscle = new EnumMap<>(MuscleGroup.class);
         Map<MuscleGroup, Double> best1RmByMuscle = new EnumMap<>(MuscleGroup.class);
-        Map<Long, Double> best1RmByExercise = new HashMap<>();
         Map<Long, Double> sessionMax = new HashMap<>();
         double totalVolume = 0;
 
@@ -144,7 +143,6 @@ public class WorkoutService {
                 volumeByMuscle.merge(e.getMuscleGroup(), vol, Double::sum);
                 best1RmByMuscle.merge(e.getMuscleGroup(), oneRm, Math::max);
             }
-            best1RmByExercise.merge(e.getId(), oneRm, Math::max);
             if (s.reps() > 0) {
                 sessionMax.merge(e.getId(), weightKg, Math::max);
             }
@@ -174,7 +172,7 @@ public class WorkoutService {
         int gained = RankRules.workoutXp(totalVolume, levelsGained, pr != null);
         xp.add(user, gained);
         int xpBeforeChallenges = user.getXp();
-        List<String> completed = challenges.onWorkout(user, day, totalVolume, best1RmByExercise, firstWorkoutOfDay, streak.current());
+        List<String> completed = challenges.onWorkout(user, day, totalVolume, sessionMax, firstWorkoutOfDay, streak.current());
         gained += user.getXp() - xpBeforeChallenges;
 
         LevelInfo level = LevelInfo.of(user.getXp());

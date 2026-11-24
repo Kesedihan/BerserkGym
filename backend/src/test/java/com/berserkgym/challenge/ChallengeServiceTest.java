@@ -98,7 +98,7 @@ class ChallengeServiceTest {
     }
 
     @Test
-    void tracksTheBestOneRmWithoutCompletingAgainstAFixedTarget() {
+    void tracksTheBestRecordedWeightWithoutCompletingAgainstAFixedTarget() {
         ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
         ChallengeService service = service(participants);
         LocalDate day = LocalDate.of(2026, 11, 23);
@@ -115,9 +115,9 @@ class ChallengeServiceTest {
         participant.setChallenge(challenge);
         when(participants.findOpenForUserOn(7L, day)).thenReturn(List.of(participant));
 
-        List<String> completed = service.onWorkout(user, day, 0, Map.of(42L, 112.5), true, 1);
+        List<String> completed = service.onWorkout(user, day, 0, Map.of(42L, 100.0), true, 1);
 
-        assertThat(participant.getProgress()).isEqualTo(112.5);
+        assertThat(participant.getProgress()).isEqualTo(100.0);
         assertThat(participant.isCompleted()).isFalse();
         assertThat(completed).isEmpty();
     }

@@ -1,7 +1,8 @@
-import { useSearchParams } from 'react-router-dom';
+import { Play } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsButton } from '@/components/NotificationsButton';
-import { PageTitle, Segmented } from '@/components/ui';
+import { Button, PageTitle, Segmented } from '@/components/ui';
 import { CoachTab } from './CoachTab';
 import { ExercisesTab } from './ExercisesTab';
 import { MyRoutinesTab } from './MyRoutinesTab';
@@ -19,6 +20,7 @@ const HEADERS: Record<Tab, { title: string; subtitle: string }> = {
 /** RF-07: Entrenar con 4 pestañas. */
 export default function TrainingPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const tab = (params.get('tab') as Tab) || 'mine';
   const header = HEADERS[tab] ?? HEADERS.mine;
 
@@ -26,6 +28,9 @@ export default function TrainingPage() {
     <div>
       <AppHeader action={<NotificationsButton />} />
       <PageTitle title={header.title} subtitle={header.subtitle} />
+      <Button block className="mt-5" icon={<Play className="size-4" />} onClick={() => navigate('/train/session')}>
+        Empezar entrenamiento
+      </Button>
       <Segmented
         className="mt-6"
         size="sm"

@@ -188,7 +188,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
               </p>
             </div>
             <p className="rounded-xl bg-surface-2 p-3 text-sm text-muted">
-              No hay una meta fija: gana quien registre el 1RM estimado más alto de este ejercicio.
+              No hay una meta fija: gana quien registre el peso real más alto de este ejercicio.
             </p>
           </div>
         ) : (

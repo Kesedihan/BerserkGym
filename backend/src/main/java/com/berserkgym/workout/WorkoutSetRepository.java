@@ -43,6 +43,27 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             """)
     List<Object[]> bestMuscleLiftsSince(@Param("userIds") List<Long> userIds, @Param("from") Instant from);
 
+    @Query("""
+            select e.muscleGroup, sum(s.weightKg * s.reps),
+                   max(case when s.reps between 1 and 10 and s.weightKg > 0
+                       then s.weightKg * (1.0 + s.reps / 30.0) else 0.0 end)
+            from WorkoutSet s join s.session ws join s.exercise e
+            where ws.user.id = :userId and e.rankable = true
+              and e.muscleGroup <> com.berserkgym.exercise.MuscleGroup.CARDIO
+            group by e.muscleGroup
+            """)
+    List<Object[]> muscleStatsByUserId(@Param("userId") Long userId);
+
+    @Query("""
+            select ws.user.id, e.muscleGroup, max(s.weightKg * (1.0 + s.reps / 30.0))
+            from WorkoutSet s join s.session ws join s.exercise e
+            where ws.user.id in :userIds and e.rankable = true
+              and e.muscleGroup <> com.berserkgym.exercise.MuscleGroup.CARDIO
+              and s.reps between 1 and 10 and s.weightKg > 0
+            group by ws.user.id, e.muscleGroup
+            """)
+    List<Object[]> bestMuscleLiftsByUsers(@Param("userIds") List<Long> userIds);
+
     interface PreviousExerciseSet {
         Long getExerciseId();
         String getExerciseName();
