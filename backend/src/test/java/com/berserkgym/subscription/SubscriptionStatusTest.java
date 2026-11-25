@@ -13,7 +13,7 @@ class SubscriptionStatusTest {
     private final SubscriptionService service = new SubscriptionService(
             new AppProperties("UTC", null, null, null,
                     new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
-            null, null, null, null, Clock.systemUTC());
+            null, null, null, null, null, Clock.systemUTC());
 
     private static final LocalDate TODAY = LocalDate.of(2026, 10, 20);
 

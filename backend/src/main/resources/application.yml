@@ -86,3 +86,13 @@ berserk:
     supabase-url: ${STORAGE_SUPABASE_URL:}
     supabase-service-role-key: ${STORAGE_SUPABASE_SERVICE_ROLE_KEY:}
     stories-bucket: ${STORAGE_STORIES_BUCKET:berserk-stories}
+
+app:
+  whatsapp:
+    enabled: ${WAHA_ENABLED:false}
+    api-url: ${WAHA_API_URL:http://localhost:3000}
+    api-key: ${WAHA_API_KEY:}
+    session: ${WAHA_SESSION:default}
+    poll-interval-ms: ${WAHA_POLL_INTERVAL_MS:5000}
+    batch-size: ${WAHA_BATCH_SIZE:3}
+    send-delay-ms: ${WAHA_SEND_DELAY_MS:1500}

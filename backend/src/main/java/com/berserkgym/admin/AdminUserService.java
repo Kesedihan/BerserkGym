@@ -33,7 +33,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** RF-17 / HU-11 / CU-04: directorio de socios, renovación de planes y recordatorios push. */
+/** RF-17 / HU-11 / CU-04: directorio de socios, renovación y recordatorios in-app/push/WhatsApp consentido. */
 @Service
 public class AdminUserService {
 

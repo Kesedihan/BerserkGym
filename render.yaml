@@ -1,6 +1,6 @@
-# Blueprint de Render: web + API en un único servicio Docker. PostgreSQL está en Supabase.
+# Blueprint de Render: BerserkGym y WAHA como servicios separados del mismo repositorio.
 # Render → New → Blueprint → selecciona este repositorio.
-# Al crearlo te pedirá los valores marcados con "sync: false" (ver backend/.env.example).
+# Al sincronizarlo, Render pedirá los valores marcados con "sync: false".
 services:
   - type: web
     name: berserkgym
@@ -40,3 +40,30 @@ services:
         value: capacitor://localhost,https://localhost,http://localhost,http://localhost:5173,http://localhost:4173
       - key: FRONTEND_URL
         value: https://berserkgym.onrender.com
+      - key: WAHA_ENABLED
+        value: "true"
+      - key: WAHA_API_URL
+        value: https://berserk-waha.onrender.com
+      - key: WAHA_API_KEY
+        sync: false                 # Debe coincidir con la clave del servicio WAHA
+      - key: WAHA_SESSION
+        value: Kese
+
+  # Imagen oficial de WAHA; se administra desde este Blueprint y no requiere otro repo.
+  # El plan Free no tiene disco persistente y puede quedarse sin memoria.
+  - type: web
+    name: berserk-waha
+    runtime: image
+    image:
+      url: docker.io/devlikeapro/waha:latest
+    region: virginia
+    plan: free
+    envVars:
+      - key: WHATSAPP_DEFAULT_ENGINE
+        value: GOWS
+      - key: WAHA_API_KEY
+        sync: false
+      - key: WAHA_DASHBOARD_USERNAME
+        sync: false
+      - key: WAHA_DASHBOARD_PASSWORD
+        sync: false

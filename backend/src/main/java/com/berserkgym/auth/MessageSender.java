@@ -1,9 +1,9 @@
 package com.berserkgym.auth;
 
 /**
- * Canal de salida para mensajes transaccionales (código de recuperación por SMS o email).
- * La implementación ({@link DefaultMessageSender}) usa SMTP y Twilio cuando están configurados
- * y, si no, escribe el mensaje en el log.
+ * Canales de salida para mensajes transaccionales de recuperación de cuenta.
+ * La implementación ({@link DefaultMessageSender}) usa SMTP, Twilio y WAHA cuando están
+ * configurados y, si no, conserva el comportamiento local de registro en el log.
  */
 public interface MessageSender {
 
@@ -16,4 +16,10 @@ public interface MessageSender {
 
     /** {@code true} si hay un servidor SMTP real configurado. */
     boolean emailEnabled();
+
+    /** {@code true} si WAHA está habilitado para recuperación por WhatsApp. */
+    boolean whatsappEnabled();
+
+    /** Envía un mensaje transaccional directamente, sin guardarlo en la outbox. */
+    boolean sendWhatsApp(String phone, String text);
 }

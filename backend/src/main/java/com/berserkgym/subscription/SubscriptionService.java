@@ -6,6 +6,7 @@ import com.berserkgym.common.AppProperties;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
 import com.berserkgym.user.User;
+import com.berserkgym.whatsapp.WhatsAppOutboxService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -23,15 +24,18 @@ public class SubscriptionService {
     private final AppProperties props;
     private final PaymentRepository payments;
     private final NotificationService notifications;
+    private final WhatsAppOutboxService whatsappOutbox;
     private final MembershipPricingRepository pricing;
     private final MotivationalMessageService motivationalMessages;
     private final Clock clock;
 
     public SubscriptionService(AppProperties props, PaymentRepository payments, NotificationService notifications,
-                               MembershipPricingRepository pricing, MotivationalMessageService motivationalMessages, Clock clock) {
+                               MembershipPricingRepository pricing, MotivationalMessageService motivationalMessages,
+                               WhatsAppOutboxService whatsappOutbox, Clock clock) {
         this.props = props;
         this.payments = payments;
         this.notifications = notifications;
+        this.whatsappOutbox = whatsappOutbox;
         this.pricing = pricing;
         this.motivationalMessages = motivationalMessages;
         this.clock = clock;
@@ -103,8 +107,10 @@ public class SubscriptionService {
         user.setMembershipTerm(term);
         user.setMonthlyFee(amount);
 
-        notifications.notify(user, NotificationType.PLAN_RENEWED, "Plan renovado",
-                "Tu suscripción está al día hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!", true);
+        String title = "Plan renovado";
+        String body = "Tu suscripción está al día hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!";
+        notifications.notify(user, NotificationType.PLAN_RENEWED, title, body, true);
+        whatsappOutbox.enqueue(user, NotificationType.PLAN_RENEWED.name(), title + "\n" + body);
         return p;
     }
 
@@ -133,8 +139,10 @@ public class SubscriptionService {
         user.setPlanName(planName.trim());
         user.setMembershipTerm(MembershipTerm.CUSTOM);
         user.setMonthlyFee(amount);
-        notifications.notify(user, NotificationType.PLAN_RENEWED, "Plan personalizado asignado",
-                "Tu plan está activo hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!", true);
+        String title = "Plan personalizado asignado";
+        String body = "Tu plan está activo hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!";
+        notifications.notify(user, NotificationType.PLAN_RENEWED, title, body, true);
+        whatsappOutbox.enqueue(user, NotificationType.PLAN_RENEWED.name(), title + "\n" + body);
         return payment;
     }
 
@@ -148,6 +156,7 @@ public class SubscriptionService {
                 ? user.getNickname() + ", tu plan venció el " + DAY_MONTH.format(v.expiresAt()) + ". Renueva en recepción y vuelve a entrenar."
                 : user.getNickname() + ", tu plan vence el " + DAY_MONTH.format(v.expiresAt()) + ". Renueva en recepción y sigue superándote.";
         notifications.notify(user, NotificationType.PAYMENT_REMINDER, "Recordatorio de pago", body, true);
+        whatsappOutbox.enqueue(user, NotificationType.PAYMENT_REMINDER.name(), "Recordatorio de pago\n" + body);
         user.setLastReminderAt(clock.instant());
     }
 }

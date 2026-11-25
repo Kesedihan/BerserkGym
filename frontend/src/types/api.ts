@@ -98,6 +98,8 @@ export interface Me {
   memberSince: string;
   level: LevelInfo;
   subscription: SubscriptionView;
+  whatsappOptIn: boolean;
+  whatsappOptInAt: string | null;
 }
 
 export interface DayStatus {

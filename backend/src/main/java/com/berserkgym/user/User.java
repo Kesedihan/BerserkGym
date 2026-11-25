@@ -84,6 +84,12 @@ public class User {
     @Column(name = "last_reminder_at")
     private Instant lastReminderAt;
 
+    @Column(name = "whatsapp_opt_in", nullable = false)
+    private boolean whatsappOptIn;
+
+    @Column(name = "whatsapp_opt_in_at")
+    private Instant whatsappOptInAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

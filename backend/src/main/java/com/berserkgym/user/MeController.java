@@ -62,7 +62,7 @@ public class MeController {
 
     public record MeDto(UserSummary user, String phone, String email, Double weightKg, Integer heightCm, Instant memberSince,
                         Integer birthYear, StrengthReferenceSex strengthReferenceSex,
-                        LevelInfo level, SubscriptionView subscription) {}
+                        LevelInfo level, SubscriptionView subscription, boolean whatsappOptIn, Instant whatsappOptInAt) {}
 
     public record UpdateMeRequest(@Size(max = 120) String fullName,
                                   @Size(min = 3, max = 40) @Pattern(regexp = "^[\\p{L}\\p{N} ._-]+$") String nickname,
@@ -71,6 +71,8 @@ public class MeController {
                                   @Valid StrengthReferenceUpdate strengthReference) {}
 
     public record StrengthReferenceUpdate(@Min(1900) @Max(2100) Integer birthYear, StrengthReferenceSex sex) {}
+
+    public record WhatsappConsentRequest(@NotNull Boolean enabled) {}
 
     public record ChangePasswordRequest(@NotBlank String currentPassword,
                                         @NotBlank @Pattern(regexp = AuthDtos.PASSWORD_REGEX, message = AuthDtos.PASSWORD_MSG) String newPassword) {}
@@ -96,7 +98,21 @@ public class MeController {
     public MeDto me(@AuthenticationPrincipal AuthUser me) {
         User u = find(me.id());
         return new MeDto(UserSummary.of(u), u.getPhone(), u.getEmail(), u.getWeightKg(), u.getHeightCm(), u.getCreatedAt(),
-                u.getBirthYear(), u.getStrengthReferenceSex(), LevelInfo.of(u.getXp()), subscriptions.view(u));
+                u.getBirthYear(), u.getStrengthReferenceSex(), LevelInfo.of(u.getXp()), subscriptions.view(u),
+                u.isWhatsappOptIn(), u.getWhatsappOptInAt());
+    }
+
+    @PutMapping("/whatsapp-consent")
+    @Transactional
+    public MeDto updateWhatsappConsent(@AuthenticationPrincipal AuthUser me,
+                                       @Valid @RequestBody WhatsappConsentRequest req) {
+        User user = find(me.id());
+        boolean enabled = req.enabled();
+        user.setWhatsappOptIn(enabled);
+        if (enabled) {
+            user.setWhatsappOptInAt(clock.instant());
+        }
+        return me(me);
     }
 
     @PutMapping

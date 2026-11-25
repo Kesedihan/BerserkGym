@@ -371,6 +371,13 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
       onClose();
     },
   });
+  const saveWhatsappConsent = useMutation({
+    mutationFn: (enabled: boolean) => api.put<Me>('/me/whatsapp-consent', { enabled }).then((r) => r.data),
+    onSuccess: (updated) => {
+      qc.setQueryData(['me'], updated);
+      qc.invalidateQueries({ queryKey: ['me'] });
+    },
+  });
   const changePwd = useMutation({ mutationFn: () => api.post('/me/password', pwd), onSuccess: () => setPwd({ currentPassword: '', newPassword: '' }) });
 
   return (
@@ -387,6 +394,22 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <Field label="Apodo público"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
         <Field label="Correo (opcional)"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
         <Field label="Altura (cm)"><Input type="number" value={form.heightCm} onChange={(e) => setForm({ ...form, heightCm: e.target.value })} /></Field>
+        <div className="border-t border-line pt-4">
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 accent-[#d32f2f]"
+              checked={me?.whatsappOptIn ?? false}
+              disabled={saveWhatsappConsent.isPending}
+              onChange={(e) => saveWhatsappConsent.mutate(e.target.checked)}
+            />
+            <span>
+              Recibir por WhatsApp recordatorios de mi plan y confirmaciones de renovación.
+              Puedes retirar tu consentimiento cuando quieras.
+            </span>
+          </label>
+          <ErrorBox message={saveWhatsappConsent.error ? apiError(saveWhatsappConsent.error).message : null} />
+        </div>
         <div className="border-t border-line pt-4">
           <div className="mb-1 font-semibold">Referencia de fuerza (opcional)</div>
           <p className="mb-3 text-xs text-muted">

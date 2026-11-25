@@ -25,7 +25,8 @@ public final class AuthDtos {
             @NotNull @DecimalMin("30") @DecimalMax("300") Double weightKg,
             @NotNull @Min(100) @Max(250) Integer heightCm,
             @NotNull @Past LocalDate birthDate,
-            @NotNull StrengthReferenceSex strengthReferenceSex) {}
+            @NotNull StrengthReferenceSex strengthReferenceSex,
+            boolean whatsappOptIn) {}
 
     /** RF-02: login con teléfono o correo. */
     public record LoginRequest(@NotBlank String identifier, @NotBlank String password) {}

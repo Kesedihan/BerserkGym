@@ -1,5 +1,7 @@
 package com.berserkgym.auth;
 
+import com.berserkgym.whatsapp.WahaClient;
+import com.berserkgym.whatsapp.WahaDeliveryException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -20,8 +22,8 @@ import org.springframework.stereotype.Component;
  * Envío real de mensajes:
  * <ul>
  *   <li><b>Email</b> por SMTP si se define {@code MAIL_HOST} (Gmail, SendGrid, Brevo, Mailgun...).</li>
- *   <li><b>SMS</b> por la API REST de Twilio si se definen {@code TWILIO_ACCOUNT_SID}, {@code TWILIO_AUTH_TOKEN}
- *       y {@code TWILIO_FROM} (número o Messaging Service SID {@code MG...}).</li>
+ *   <li><b>SMS</b> por la API REST de Twilio si se definen sus tres variables.</li>
+ *   <li><b>WhatsApp</b> por WAHA cuando la integración está habilitada y el usuario consintió.</li>
  * </ul>
  * Lo que no esté configurado se escribe en el log (útil en desarrollo).
  */
@@ -35,6 +37,7 @@ public class DefaultMessageSender implements MessageSender {
     private final String twilioSid;
     private final String twilioToken;
     private final String twilioFrom;
+    private final WahaClient waha;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     public DefaultMessageSender(@Value("${berserk.mail.host:}") String host,
@@ -44,7 +47,8 @@ public class DefaultMessageSender implements MessageSender {
                                 @Value("${berserk.mail.from:}") String from,
                                 @Value("${berserk.sms.twilio-account-sid:}") String twilioSid,
                                 @Value("${berserk.sms.twilio-auth-token:}") String twilioToken,
-                                @Value("${berserk.sms.twilio-from:}") String twilioFrom) {
+                                @Value("${berserk.sms.twilio-from:}") String twilioFrom,
+                                WahaClient waha) {
         if (host.isBlank()) {
             this.mail = null;
             log.warn("Email no configurado (MAIL_HOST vacío): los correos solo se escribirán en el log.");
@@ -74,10 +78,11 @@ public class DefaultMessageSender implements MessageSender {
         this.twilioSid = twilioSid;
         this.twilioToken = twilioToken;
         this.twilioFrom = twilioFrom;
+        this.waha = waha;
         if (smsEnabled()) {
             log.info("SMS configurado vía Twilio");
         } else {
-            log.warn("SMS no configurado (TWILIO_*): los SMS solo se escribirán en el log.");
+            log.warn("SMS no configurado (TWILIO_*): los SMS no se entregarán.");
         }
     }
 
@@ -92,9 +97,31 @@ public class DefaultMessageSender implements MessageSender {
     }
 
     @Override
+    public boolean whatsappEnabled() {
+        return waha.isEnabled();
+    }
+
+    @Override
+    public boolean sendWhatsApp(String phone, String text) {
+        if (!whatsappEnabled()) {
+            return false;
+        }
+        try {
+            waha.sendText(phone, text);
+            return true;
+        } catch (WahaDeliveryException ex) {
+            log.warn("No se pudo enviar el mensaje transaccional por WhatsApp ({})", ex.getErrorCode());
+            return false;
+        } catch (IllegalArgumentException ex) {
+            log.warn("No se pudo enviar el mensaje transaccional por WhatsApp: número inválido.");
+            return false;
+        }
+    }
+
+    @Override
     public void sendEmail(String to, String subject, String text) {
         if (mail == null || to == null) {
-            log.info("[Email simulado] para {} · {}: {}", to, subject, text);
+            log.info("[Email simulado] mensaje no entregado (SMTP no configurado).");
             return;
         }
         try {
@@ -105,14 +132,14 @@ public class DefaultMessageSender implements MessageSender {
             msg.setText(text);
             mail.send(msg);
         } catch (Exception e) {
-            log.error("No se pudo enviar el correo a {}", to, e);
+            log.error("No se pudo enviar correo ({}).", e.getClass().getSimpleName());
         }
     }
 
     @Override
     public void sendSms(String phone, String text) {
         if (!smsEnabled()) {
-            log.info("[SMS simulado] para {}: {}", phone, text);
+            log.info("[SMS simulado] mensaje no entregado (Twilio no configurado).");
             return;
         }
         String sender = twilioFrom.startsWith("MG") ? "MessagingServiceSid" : "From";
@@ -127,13 +154,13 @@ public class DefaultMessageSender implements MessageSender {
         try {
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() >= 300) {
-                log.error("Twilio rechazó el SMS a {} ({}): {}", phone, res.statusCode(), res.body());
+                log.error("Twilio rechazó el SMS (HTTP {}).", res.statusCode());
             }
         } catch (Exception e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            log.error("No se pudo enviar el SMS a {}", phone, e);
+            log.error("No se pudo enviar SMS por Twilio ({}).", e.getClass().getSimpleName());
         }
     }
 
