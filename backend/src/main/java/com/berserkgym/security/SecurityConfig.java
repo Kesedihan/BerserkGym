@@ -38,8 +38,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/info",
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/", "/index.html", "/assets/**", "/icons/**", "/logo.svg", "/favicon.ico",
-                                "/manifest.webmanifest", "/sw.js", "/workbox-*.js",
+                                "/", "/index.html", "/assets/**", "/icons/**", "/logo.svg", "/logoBerserk.jpeg",
+                                "/favicon.ico", "/manifest.webmanifest", "/sw.js", "/workbox-*.js",
                                 "/welcome", "/login", "/register", "/forgot-password", "/reset-password",
                                 "/pass", "/train/**", "/ranks", "/community/**", "/profile", "/admin", "/admin/**")
                         .permitAll()
