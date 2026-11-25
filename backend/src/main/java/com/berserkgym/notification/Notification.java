@@ -31,6 +31,9 @@ public class Notification {
 
     private String body;
 
+    @Column(name = "action_url", columnDefinition = "TEXT")
+    private String actionUrl;
+
     @Column(name = "read", nullable = false)
     private boolean read;
 

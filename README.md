@@ -139,6 +139,12 @@ de Render.
 > El plan gratuito de Render duerme el servicio tras un periodo sin uso; el primer acceso puede tardar. Supabase
 > gratuito pausa el proyecto tras 7 días sin actividad (se reactiva desde su panel).
 
+### Avisos automáticos de vencimiento
+
+El socio, Admin y Recepción reciben avisos in-app cinco días antes del vencimiento y el mismo día. El aviso del
+personal puede abrir WhatsApp con el texto listo; deben revisarlo y pulsar **Enviar**. Consulta
+[la guía de recordatorios](docs/whatsapp-recordatorios.md) para los detalles y las limitaciones del plan gratuito de Render.
+
 ## Variables de entorno (API)
 
 Se leen del entorno o de `backend/.env` (plantilla en `backend/.env.example`).

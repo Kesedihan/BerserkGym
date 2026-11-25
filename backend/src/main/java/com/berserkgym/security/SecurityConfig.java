@@ -56,7 +56,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/users/*/role", "/api/admin/users/*/athlete-access")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/admin/users/*/renew", "/api/admin/users/*/remind",
-                                "/api/admin/users/remind", "/api/admin/users/whatsapp")
+                                "/api/admin/users/remind")
                         .hasAnyRole("ADMIN", "RECEPTION")
                         .requestMatchers(HttpMethod.GET, "/api/admin/whatsapp/reminder-template")
                         .hasAnyRole("ADMIN", "RECEPTION")

@@ -1,7 +1,5 @@
 package com.berserkgym.auth;
 
-import com.berserkgym.whatsapp.WahaClient;
-import com.berserkgym.whatsapp.WahaDeliveryException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -23,7 +21,6 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li><b>Email</b> por SMTP si se define {@code MAIL_HOST} (Gmail, SendGrid, Brevo, Mailgun...).</li>
  *   <li><b>SMS</b> por la API REST de Twilio si se definen sus tres variables.</li>
- *   <li><b>WhatsApp</b> por WAHA cuando la integración está habilitada y el usuario consintió.</li>
  * </ul>
  * Lo que no esté configurado se escribe en el log (útil en desarrollo).
  */
@@ -37,7 +34,6 @@ public class DefaultMessageSender implements MessageSender {
     private final String twilioSid;
     private final String twilioToken;
     private final String twilioFrom;
-    private final WahaClient waha;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     public DefaultMessageSender(@Value("${berserk.mail.host:}") String host,
@@ -47,8 +43,7 @@ public class DefaultMessageSender implements MessageSender {
                                 @Value("${berserk.mail.from:}") String from,
                                 @Value("${berserk.sms.twilio-account-sid:}") String twilioSid,
                                 @Value("${berserk.sms.twilio-auth-token:}") String twilioToken,
-                                @Value("${berserk.sms.twilio-from:}") String twilioFrom,
-                                WahaClient waha) {
+                                @Value("${berserk.sms.twilio-from:}") String twilioFrom) {
         if (host.isBlank()) {
             this.mail = null;
             log.warn("Email no configurado (MAIL_HOST vacío): los correos solo se escribirán en el log.");
@@ -78,7 +73,6 @@ public class DefaultMessageSender implements MessageSender {
         this.twilioSid = twilioSid;
         this.twilioToken = twilioToken;
         this.twilioFrom = twilioFrom;
-        this.waha = waha;
         if (smsEnabled()) {
             log.info("SMS configurado vía Twilio");
         } else {
@@ -94,28 +88,6 @@ public class DefaultMessageSender implements MessageSender {
     @Override
     public boolean emailEnabled() {
         return mail != null;
-    }
-
-    @Override
-    public boolean whatsappEnabled() {
-        return waha.isEnabled();
-    }
-
-    @Override
-    public boolean sendWhatsApp(String phone, String text) {
-        if (!whatsappEnabled()) {
-            return false;
-        }
-        try {
-            waha.sendText(phone, text);
-            return true;
-        } catch (WahaDeliveryException ex) {
-            log.warn("No se pudo enviar el mensaje transaccional por WhatsApp ({})", ex.getErrorCode());
-            return false;
-        } catch (IllegalArgumentException ex) {
-            log.warn("No se pudo enviar el mensaje transaccional por WhatsApp: número inválido.");
-            return false;
-        }
     }
 
     @Override

@@ -82,6 +82,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     List<User> findByRoleInAndEnabledTrue(List<Role> roles);
 
+    List<User> findByPlanExpiresAtAndEnabledTrue(LocalDate planExpiresAt);
+
     @Query("""
             select u from User u
             where u.athleteAccess = true and u.role <> com.berserkgym.user.Role.ADMIN and u.enabled = true

@@ -10,7 +10,6 @@ import com.berserkgym.user.Role;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.user.UserSummary;
-import org.springframework.context.ApplicationEventPublisher;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -36,11 +35,10 @@ public class AuthService {
     private final MessageSender messages;
     private final AppProperties props;
     private final Clock clock;
-    private final ApplicationEventPublisher events;
 
     public AuthService(UserRepository users, BodyWeightLogRepository weightLogs, RefreshTokenRepository refreshTokens,
                        PasswordResetTokenRepository resetTokens, PasswordEncoder encoder, JwtService jwt,
-                       MessageSender messages, AppProperties props, Clock clock, ApplicationEventPublisher events) {
+                       MessageSender messages, AppProperties props, Clock clock) {
         this.users = users;
         this.weightLogs = weightLogs;
         this.refreshTokens = refreshTokens;
@@ -50,7 +48,6 @@ public class AuthService {
         this.messages = messages;
         this.props = props;
         this.clock = clock;
-        this.events = events;
     }
 
     public static String normalizePhone(String phone) {
@@ -151,19 +148,16 @@ public class AuthService {
             String link = props.frontendUrl() + "/reset-password?id="
                     + URLEncoder.encode(identifier.trim(), StandardCharsets.UTF_8) + "&code=" + code;
             String emailText = "Tu código es " + code + " (válido 15 min). O abre: " + link;
-            String whatsappText = "BerserkGym: tu código de recuperación es " + code + " (válido 15 min).";
+            String codeText = "BerserkGym: tu código de recuperación es " + code + " (válido 15 min).";
 
             if (identifier.contains("@")) {
                 messages.sendEmail(u.getEmail(), subject, emailText);
             } else if (messages.smsEnabled()) {
-                messages.sendSms(u.getPhone(), whatsappText);
-            } else if (u.isWhatsappOptIn() && messages.whatsappEnabled()) {
-                events.publishEvent(new PasswordResetWhatsAppRequested(u.getPhone(), whatsappText,
-                        u.getEmail(), subject, emailText));
+                messages.sendSms(u.getPhone(), codeText);
             } else if (messages.emailEnabled() && u.getEmail() != null) {
                 messages.sendEmail(u.getEmail(), subject, emailText);
             } else {
-                messages.sendSms(u.getPhone(), whatsappText);
+                messages.sendSms(u.getPhone(), codeText);
             }
         });
     }

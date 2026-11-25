@@ -69,7 +69,8 @@ public class AdminUserService {
 
     public record AdminUserRow(UserSummary user, String phone, String email, String planName, BigDecimal fee,
                                MembershipTerm term,
-                               LocalDate expiresAt, Long daysLeft, SubscriptionStatus status, boolean enabled) {}
+                               LocalDate expiresAt, Long daysLeft, SubscriptionStatus status, boolean enabled,
+                               boolean whatsappOptIn) {}
 
     public record StatusCounts(long all, long active, long expiring, long expired, int thresholdDays) {}
 
@@ -228,7 +229,8 @@ public class AdminUserService {
         LocalDate today = LocalDate.now(clock);
         Long daysLeft = u.getPlanExpiresAt() == null ? null : ChronoUnit.DAYS.between(today, u.getPlanExpiresAt());
         return new AdminUserRow(UserSummary.of(u), u.getPhone(), u.getEmail(), u.getPlanName(), u.getMonthlyFee(),
-                u.getMembershipTerm(), u.getPlanExpiresAt(), daysLeft, subscriptions.status(u), u.isEnabled());
+                u.getMembershipTerm(), u.getPlanExpiresAt(), daysLeft, subscriptions.status(u), u.isEnabled(),
+                u.isWhatsappOptIn());
     }
 
     private String reminderPreview(User u, SubscriptionView sub) {

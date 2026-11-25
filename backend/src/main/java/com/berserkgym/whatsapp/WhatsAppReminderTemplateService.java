@@ -40,6 +40,6 @@ public class WhatsAppReminderTemplateService {
 
     private WhatsAppReminderTemplate findTemplate() {
         return templates.findById(TEMPLATE_ID)
-                .orElseThrow(() -> new IllegalStateException("No está configurada la plantilla de recordatorio WAHA"));
+                .orElseThrow(() -> new IllegalStateException("No está configurada la plantilla de recordatorio por WhatsApp"));
     }
 }

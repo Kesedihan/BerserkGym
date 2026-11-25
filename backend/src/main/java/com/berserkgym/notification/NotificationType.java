@@ -2,6 +2,7 @@ package com.berserkgym.notification;
 
 public enum NotificationType {
     PAYMENT_REMINDER,
+    MEMBERSHIP_EXPIRY_ALERT,
     PLAN_RENEWED,
     ROUTINE_ASSIGNED,
     EQUIPMENT_STATUS,

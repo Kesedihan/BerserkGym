@@ -4,6 +4,7 @@ import com.berserkgym.common.ApiException;
 import com.berserkgym.user.User;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.PageRequest;
@@ -25,9 +26,11 @@ public class NotificationService {
         this.clock = clock;
     }
 
-    public record NotificationDto(Long id, NotificationType type, String title, String body, boolean read, Instant createdAt) {
+    public record NotificationDto(Long id, NotificationType type, String title, String body, String actionUrl,
+                                  boolean read, Instant createdAt) {
         static NotificationDto of(Notification n) {
-            return new NotificationDto(n.getId(), n.getType(), n.getTitle(), n.getBody(), n.isRead(), n.getCreatedAt());
+            return new NotificationDto(n.getId(), n.getType(), n.getTitle(), n.getBody(), n.getActionUrl(),
+                    n.isRead(), n.getCreatedAt());
         }
     }
 
@@ -36,17 +39,28 @@ public class NotificationService {
     /** Guarda la notificación in-app (campana) y, si {@code sendPush}, la envía a los dispositivos del usuario. */
     @Transactional
     public void notify(User user, NotificationType type, String title, String body, boolean sendPush) {
+        notify(user, type, title, body, sendPush, null);
+    }
+
+    @Transactional
+    public void notify(User user, NotificationType type, String title, String body, boolean sendPush, String actionUrl) {
         Notification n = new Notification();
         n.setUser(user);
         n.setType(type);
         n.setTitle(title);
         n.setBody(body);
+        n.setActionUrl(actionUrl);
         n.setCreatedAt(clock.instant());
         notifications.save(n);
         if (sendPush) {
             List<String> tokens = devices.findByUserId(user.getId()).stream().map(DeviceToken::getToken).toList();
             if (!tokens.isEmpty()) {
-                List<String> invalid = push.send(tokens, title, body, Map.of("type", type.name()));
+                Map<String, String> data = new HashMap<>();
+                data.put("type", type.name());
+                if (actionUrl != null) {
+                    data.put("actionUrl", actionUrl);
+                }
+                List<String> invalid = push.send(tokens, title, body, data);
                 if (!invalid.isEmpty()) {
                     devices.deleteByTokenIn(invalid);
                 }

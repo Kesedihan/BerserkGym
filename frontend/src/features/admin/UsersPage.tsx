@@ -4,16 +4,18 @@ import { useDeferredValue, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminUsers, useUserCounts } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Avatar, Badge, Button, cx, ErrorBox, Input, PageTitle, Spinner, TextArea } from '@/components/ui';
-import { api, apiError } from '@/lib/api';
+import { Avatar, Badge, Button, cx, Input, PageTitle, Spinner, TextArea } from '@/components/ui';
+import { api } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 import { MEMBERSHIP_TERM_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-store';
-import type { AdminUserRow, BulkWhatsAppSendResult, SubscriptionStatus } from '@/types/api';
+import { buildWhatsAppLink, isValidWhatsAppPhone } from '@/lib/whatsapp';
+import type { AdminUserRow, SubscriptionStatus } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 
 type Filter = 'ALL' | SubscriptionStatus;
 const MAX_CUSTOM_MESSAGE_RECIPIENTS = 100;
+type WhatsAppRecipient = { name: string; url: string };
 
 export const STATUS_TONE: Record<SubscriptionStatus, 'neutral' | 'warn' | 'danger'> = { ACTIVE: 'neutral', EXPIRING: 'warn', EXPIRED: 'danger' };
 
@@ -28,7 +30,8 @@ export default function UsersPage() {
   const [rows, setRows] = useState<AdminUserRow[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [customMessage, setCustomMessage] = useState('');
-  const [bulkSendResult, setBulkSendResult] = useState<BulkWhatsAppSendResult | null>(null);
+  const [whatsAppQueue, setWhatsAppQueue] = useState<WhatsAppRecipient[]>([]);
+  const [whatsAppQueueIndex, setWhatsAppQueueIndex] = useState(0);
   const { data, isLoading, isFetching } = useAdminUsers(status, deferred, page, scope);
   const { data: counts } = useUserCounts();
   const currentRole = useAuth((s) => s.user?.role);
@@ -36,17 +39,6 @@ export default function UsersPage() {
   const canSeePersonal = isAdmin || currentRole === 'RECEPTION';
   const navigate = useNavigate();
   const remindAll = useMutation({ mutationFn: () => api.post<{ sent: number }>('/admin/users/remind', { status: 'EXPIRING' }).then((r) => r.data) });
-  const sendCustomMessage = useMutation({
-    mutationFn: () => api.post<BulkWhatsAppSendResult>('/admin/users/whatsapp', {
-      userIds: selectedIds,
-      text: customMessage.trim(),
-    }).then((r) => r.data),
-    onSuccess: (result) => {
-      setBulkSendResult(result);
-      setSelectedIds([]);
-      setCustomMessage('');
-    },
-  });
 
   useEffect(() => {
     setPage(0);
@@ -58,7 +50,8 @@ export default function UsersPage() {
   useEffect(() => {
     setSelectedIds([]);
     setCustomMessage('');
-    setBulkSendResult(null);
+    setWhatsAppQueue([]);
+    setWhatsAppQueueIndex(0);
   }, [scope]);
   useEffect(() => setPage(0), [status, deferred]);
   useEffect(() => {
@@ -123,14 +116,24 @@ export default function UsersPage() {
           className="card mt-4 p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!window.confirm(`¿Encolar este mensaje de WhatsApp para ${selectedIds.length} socios seleccionados?`)) return;
-            sendCustomMessage.mutate();
+            const recipients = rows
+              .filter((user) => selectedIds.includes(user.user.id) && user.whatsappOptIn)
+              .flatMap((user) => {
+                const message = customMessage.trim().replace(/\{nombre\}/g, user.user.nickname);
+                const url = buildWhatsAppLink(user.phone, message);
+                return url ? [{ name: user.user.fullName, url }] : [];
+              });
+            if (!recipients.length) return;
+            if (!window.confirm(`Se abrirán ${recipients.length} conversaciones, una a la vez. Tendrás que revisar y pulsar Enviar en WhatsApp.`)) return;
+            setWhatsAppQueue(recipients);
+            setWhatsAppQueueIndex(0);
           }}
         >
           <h2 className="display text-[22px]">Mensaje personalizado por WhatsApp</h2>
           <p className="mt-1 text-sm text-muted">
-            Se enviará a {selectedIds.length} socios seleccionados. Usa <code>{'{nombre}'}</code> para incluir el apodo de cada persona.
-            Se omitirán quienes no hayan aceptado WhatsApp.
+            Prepara un enlace por socio con consentimiento. Usa <code>{'{nombre}'}</code> para incluir el apodo.
+            La app no envía el mensaje: debes revisarlo y pulsar Enviar en WhatsApp.
+            Para enviar desde 3148747080, inicia sesión con esa cuenta en WhatsApp.
           </p>
           <TextArea
             className="mt-3"
@@ -141,24 +144,39 @@ export default function UsersPage() {
             placeholder="Escribe el mensaje para los socios seleccionados"
           />
           <p className="mt-1 text-right text-xs text-subtle">{customMessage.length}/1000 · máximo {MAX_CUSTOM_MESSAGE_RECIPIENTS} destinatarios</p>
-          <ErrorBox message={sendCustomMessage.error ? apiError(sendCustomMessage.error).message : null} />
           <Button
             type="submit"
             block
             className="mt-3"
-            loading={sendCustomMessage.isPending}
             disabled={!customMessage.trim() || selectedIds.length > MAX_CUSTOM_MESSAGE_RECIPIENTS}
             icon={<Send className="size-4" />}
           >
-            Enviar a {selectedIds.length} seleccionados
+            Preparar mensajes para {selectedIds.length}
           </Button>
         </form>
       )}
-      {bulkSendResult && (
-        <p className="mt-3 rounded-xl bg-surface-2 p-3 text-sm text-muted">
-          WhatsApp en cola: {bulkSendResult.queued}. Omitidos por falta de consentimiento: {bulkSendResult.skippedConsent};
-          {' '}números inválidos: {bulkSendResult.invalidPhone}; cuentas no elegibles: {bulkSendResult.skippedIneligible}.
-        </p>
+      {whatsAppQueue.length > 0 && (
+        <div className="mt-3 rounded-xl bg-surface-2 p-4 text-sm text-muted">
+          {whatsAppQueueIndex < whatsAppQueue.length ? (
+            <>
+              <p>Conversación {whatsAppQueueIndex + 1} de {whatsAppQueue.length}: {whatsAppQueue[whatsAppQueueIndex].name}.</p>
+              <p className="mt-1">Adjunta el logo manualmente si lo necesitas; WhatsApp no permite adjuntar imágenes desde este enlace.</p>
+              <Button
+                block
+                className="mt-3"
+                icon={<Send className="size-4" />}
+                onClick={() => {
+                  window.open(whatsAppQueue[whatsAppQueueIndex].url, '_blank', 'noopener,noreferrer');
+                  setWhatsAppQueueIndex((index) => index + 1);
+                }}
+              >
+                Abrir siguiente conversación
+              </Button>
+            </>
+          ) : (
+            <p>Se abrieron todos los chats. Revisa cada conversación y confirma el envío en WhatsApp.</p>
+          )}
+        </div>
       )}
 
       <div className="mb-3 mt-8 flex items-end justify-between">
@@ -182,10 +200,10 @@ export default function UsersPage() {
                   aria-label={`Seleccionar a ${u.user.fullName}`}
                   className="size-5 shrink-0 accent-[#d32f2f]"
                   checked={selectedIds.includes(u.user.id)}
-                  disabled={!selectedIds.includes(u.user.id) && selectedIds.length >= MAX_CUSTOM_MESSAGE_RECIPIENTS}
+                  disabled={!u.whatsappOptIn || !isValidWhatsAppPhone(u.phone) || (!selectedIds.includes(u.user.id) && selectedIds.length >= MAX_CUSTOM_MESSAGE_RECIPIENTS)}
+                  title={!u.whatsappOptIn ? 'El socio no autorizó mensajes por WhatsApp' : !isValidWhatsAppPhone(u.phone) ? 'El teléfono no es válido para WhatsApp' : undefined}
                   onChange={(e) => {
                     const checked = e.target.checked;
-                    setBulkSendResult(null);
                     setSelectedIds((current) => checked
                       ? [...current, u.user.id]
                       : current.filter((id) => id !== u.user.id));
@@ -226,7 +244,9 @@ export default function UsersPage() {
                   )}
                 </div>
                 <div className="mt-2 text-xs text-subtle">
-                  {scope === 'PERSONAL' ? u.phone : `${u.planName ?? 'Plan'} · ${fmtMoney(u.fee)}${u.term ? ` / ${MEMBERSHIP_TERM_LABEL[u.term]}` : ''} · ${u.phone}`}
+                  {scope === 'PERSONAL'
+                    ? u.phone
+                    : `${u.planName ?? 'Plan'} · ${fmtMoney(u.fee)}${u.term ? ` / ${MEMBERSHIP_TERM_LABEL[u.term]}` : ''} · ${u.phone} · WhatsApp ${u.whatsappOptIn ? (isValidWhatsAppPhone(u.phone) ? 'aceptado' : 'teléfono inválido') : 'sin autorización'}`}
                 </div>
               </button>
             </div>

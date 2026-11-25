@@ -36,13 +36,6 @@ export interface WhatsAppReminderTemplate {
   text: string;
 }
 
-export interface BulkWhatsAppSendResult {
-  queued: number;
-  skippedConsent: number;
-  invalidPhone: number;
-  skippedIneligible: number;
-}
-
 export interface UserSummary {
   id: number;
   memberCode: string | null;
@@ -581,6 +574,7 @@ export interface NotificationDto {
   type: string;
   title: string;
   body: string | null;
+  actionUrl: string | null;
   read: boolean;
   createdAt: string;
 }
@@ -638,6 +632,7 @@ export interface AdminUserRow {
   daysLeft: number | null;
   status: SubscriptionStatus;
   enabled: boolean;
+  whatsappOptIn: boolean;
 }
 
 export interface StatusCounts {

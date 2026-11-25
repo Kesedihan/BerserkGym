@@ -2,18 +2,13 @@ package com.berserkgym.subscription;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.berserkgym.admin.MotivationalMessageService;
 import com.berserkgym.common.AppProperties;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.user.User;
-import com.berserkgym.whatsapp.WhatsAppOutboxService;
-import com.berserkgym.whatsapp.WhatsAppReminderTemplateService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,12 +40,11 @@ class SubscriptionRenewalTest {
         });
         MembershipPricingRepository pricing = mock(MembershipPricingRepository.class);
         when(pricing.findById(1L)).thenReturn(Optional.of(rates));
-        WhatsAppOutboxService whatsappOutbox = mock(WhatsAppOutboxService.class);
         SubscriptionService service = new SubscriptionService(
                 new AppProperties("UTC", null, null, null,
                         new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
                 payments, mock(NotificationService.class), pricing, mock(MotivationalMessageService.class),
-                whatsappOutbox, mock(WhatsAppReminderTemplateService.class), clock);
+                clock);
 
         User user = new User();
         user.setId(7L);
@@ -66,7 +60,6 @@ class SubscriptionRenewalTest {
         assertThat(user.getMonthlyFee()).isEqualByComparingTo("4000");
         assertThat(user.getPlanName()).isEqualTo("Día · Acceso total");
         assertThat(user.getPlanExpiresAt()).isEqualTo(LocalDate.of(2026, 3, 10));
-        verify(whatsappOutbox).enqueue(eq(user), eq("PLAN_RENEWED"), contains("Plan renovado"));
     }
 
     @Test
@@ -82,8 +75,7 @@ class SubscriptionRenewalTest {
                 new AppProperties("UTC", null, null, null,
                         new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
                 payments, mock(NotificationService.class), mock(MembershipPricingRepository.class),
-                mock(MotivationalMessageService.class), mock(WhatsAppOutboxService.class),
-                mock(WhatsAppReminderTemplateService.class), clock);
+                mock(MotivationalMessageService.class), clock);
         User user = new User();
         user.setId(7L);
         user.setPlanExpiresAt(LocalDate.of(2026, 3, 15));

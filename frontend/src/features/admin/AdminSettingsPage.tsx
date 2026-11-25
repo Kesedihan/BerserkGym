@@ -186,7 +186,8 @@ export default function AdminSettingsPage() {
       <section className="card mt-8 p-5">
         <h2 className="display text-[26px]">Mensaje predeterminado de WhatsApp</h2>
         <p className="mt-1 text-sm text-muted">
-          Este texto se usa al enviar recordatorios del plan. Puedes usar <code>{'{nombre}'}</code> y <code>{'{detallePlan}'}</code> para personalizarlo.
+          Se incluye en el enlace de los avisos de vencimiento a 5 días y el día del vencimiento. Usa <code>{'{nombre}'}</code> y <code>{'{detallePlan}'}</code>.
+          Admin o Recepción debe revisar el texto y pulsar Enviar en WhatsApp.
         </p>
         <TextArea
           className="mt-4"
