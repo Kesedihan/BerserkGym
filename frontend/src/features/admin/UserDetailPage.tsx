@@ -328,6 +328,7 @@ export default function UserDetailPage() {
         <Button variant="secondary" block className="mt-4" loading={remind.isPending} onClick={() => remind.mutate()} icon={<Send className="size-4" />}>
           {remind.isSuccess ? 'Recordatorio enviado' : 'Enviar recordatorio push'}
         </Button>
+        <ErrorBox message={remind.error ? apiError(remind.error).message : null} />
         {u.lastReminderAt && (
           <p className="mt-2 text-xs text-subtle">
             Último envío: {fmtDate(u.lastReminderAt, { day: 'numeric', month: 'short' })}, {fmtTime(u.lastReminderAt)} h
