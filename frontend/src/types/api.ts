@@ -32,6 +32,17 @@ export interface MotivationalMessage {
   active: boolean;
 }
 
+export interface WhatsAppReminderTemplate {
+  text: string;
+}
+
+export interface BulkWhatsAppSendResult {
+  queued: number;
+  skippedConsent: number;
+  invalidPhone: number;
+  skippedIneligible: number;
+}
+
 export interface UserSummary {
   id: number;
   memberCode: string | null;

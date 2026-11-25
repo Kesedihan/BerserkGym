@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMembershipPricing, useMotivationalMessages } from '@/api/hooks';
@@ -7,7 +7,7 @@ import { Button, ErrorBox, Field, Input, PageTitle, Spinner, TextArea, Toggle } 
 import { api, apiError } from '@/lib/api';
 import { fmtMoney } from '@/lib/format';
 import { useAuth } from '@/lib/auth-store';
-import type { MembershipPricing, MotivationalMessage, UserSummary } from '@/types/api';
+import type { MembershipPricing, MotivationalMessage, UserSummary, WhatsAppReminderTemplate } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 
 type FeeDraft = Record<keyof MembershipPricing, string>;
@@ -38,12 +38,17 @@ export default function AdminSettingsPage() {
     messageQuery,
     messageStatus === 'all' ? undefined : messageStatus === 'active',
   );
+  const reminderTemplateQuery = useQuery({
+    queryKey: ['admin', 'whatsapp-reminder-template'],
+    queryFn: () => api.get<WhatsAppReminderTemplate>('/admin/whatsapp/reminder-template').then((r) => r.data),
+  });
   const queryClient = useQueryClient();
   const isAdmin = useAuth((s) => s.user?.role === 'ADMIN');
   const [fees, setFees] = useState<FeeDraft>();
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [newMessage, setNewMessage] = useState('');
   const [receptionForm, setReceptionForm] = useState(EMPTY_RECEPTION_FORM);
+  const [reminderTemplateDraft, setReminderTemplateDraft] = useState('');
 
   useEffect(() => {
     if (pricingQuery.data) {
@@ -68,6 +73,10 @@ export default function AdminSettingsPage() {
       }));
     }
   }, [messagesQuery.data, messagesQuery.isPlaceholderData]);
+
+  useEffect(() => {
+    if (reminderTemplateQuery.data) setReminderTemplateDraft(reminderTemplateQuery.data.text);
+  }, [reminderTemplateQuery.data]);
 
   useEffect(() => {
     const data = messagesQuery.data;
@@ -103,6 +112,11 @@ export default function AdminSettingsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'motivations'] }),
   });
 
+  const saveReminderTemplate = useMutation({
+    mutationFn: (text: string) => api.put<WhatsAppReminderTemplate>('/admin/whatsapp/reminder-template', { text }).then((r) => r.data),
+    onSuccess: (data) => queryClient.setQueryData(['admin', 'whatsapp-reminder-template'], data),
+  });
+
   const createReception = useMutation({
     mutationFn: (body: typeof receptionForm) => api.post<UserSummary>('/admin/staff/reception', body).then((r) => r.data),
     onSuccess: () => {
@@ -111,9 +125,9 @@ export default function AdminSettingsPage() {
     },
   });
 
-  if (pricingQuery.isLoading || messagesQuery.isLoading) return <Spinner />;
-  if (pricingQuery.error || messagesQuery.error || !fees || !messagesQuery.data) {
-    return <ErrorBox message={apiError(pricingQuery.error ?? messagesQuery.error).message} />;
+  if (pricingQuery.isLoading || messagesQuery.isLoading || reminderTemplateQuery.isLoading) return <Spinner />;
+  if (pricingQuery.error || messagesQuery.error || reminderTemplateQuery.error || !fees || !messagesQuery.data) {
+    return <ErrorBox message={apiError(pricingQuery.error ?? messagesQuery.error ?? reminderTemplateQuery.error).message} />;
   }
 
   const validFees = RATE_FIELDS.every(({ key }) => fees[key].trim() !== '' && Number.isFinite(Number(fees[key])) && Number(fees[key]) >= 0)
@@ -166,6 +180,33 @@ export default function AdminSettingsPage() {
         {savePricing.isSuccess && <p className="mt-3 text-sm text-ok">Planes actualizados.</p>}
         <Button block className="mt-4" loading={savePricing.isPending} disabled={!validFees} onClick={submitFees} icon={<Save className="size-4" />}>
           Guardar planes
+        </Button>
+      </section>
+
+      <section className="card mt-8 p-5">
+        <h2 className="display text-[26px]">Mensaje predeterminado de WhatsApp</h2>
+        <p className="mt-1 text-sm text-muted">
+          Este texto se usa al enviar recordatorios del plan. Puedes usar <code>{'{nombre}'}</code> y <code>{'{detallePlan}'}</code> para personalizarlo.
+        </p>
+        <TextArea
+          className="mt-4"
+          rows={4}
+          maxLength={1000}
+          value={reminderTemplateDraft}
+          onChange={(e) => setReminderTemplateDraft(e.target.value)}
+        />
+        <p className="mt-1 text-right text-xs text-subtle">{reminderTemplateDraft.length}/1000</p>
+        <ErrorBox message={saveReminderTemplate.error ? apiError(saveReminderTemplate.error).message : null} />
+        {saveReminderTemplate.isSuccess && <p className="mt-3 text-sm text-ok">Mensaje predeterminado actualizado.</p>}
+        <Button
+          block
+          className="mt-4"
+          loading={saveReminderTemplate.isPending}
+          disabled={!reminderTemplateDraft.trim()}
+          onClick={() => saveReminderTemplate.mutate(reminderTemplateDraft.trim())}
+          icon={<Save className="size-4" />}
+        >
+          Guardar mensaje predeterminado
         </Button>
       </section>
 

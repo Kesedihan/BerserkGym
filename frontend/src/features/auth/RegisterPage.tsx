@@ -185,6 +185,20 @@ export default function RegisterPage() {
                 }
               />
             </Field>
+            <label className="flex items-start gap-3 rounded-xl border border-brand/40 bg-brand-soft p-4 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 shrink-0 accent-[#d32f2f]"
+                checked={form.whatsappOptIn}
+                onChange={(e) => set('whatsappOptIn', e.target.checked)}
+              />
+              <span>
+                <span className="block font-semibold text-ink">Acepto recibir recordatorios por WhatsApp</span>
+                <span className="mt-1 block text-muted">
+                  Te enviaremos avisos de tu plan y confirmaciones de renovación. Es opcional y puedes cambiarlo desde tu perfil.
+                </span>
+              </span>
+            </label>
             <Field label="Correo electrónico · Opcional" error={fieldErrors.email}>
               <Input icon={<Mail className="size-5" />} type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="tu@correo.com" autoComplete="email" />
             </Field>
@@ -235,18 +249,6 @@ export default function RegisterPage() {
             </Field>
             <Stepper label="Peso actual" value={form.weightKg} onChange={(v) => set('weightKg', v)} min={40} max={160} unit="kg" />
             <Stepper label="Altura" value={form.heightCm} onChange={(v) => set('heightCm', v)} min={120} max={220} unit="cm" />
-            <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2 p-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1 size-4 accent-[#d32f2f]"
-                checked={form.whatsappOptIn}
-                onChange={(e) => set('whatsappOptIn', e.target.checked)}
-              />
-              <span>
-                Acepto recibir por WhatsApp recordatorios de mi plan y confirmaciones de renovación.
-                Es opcional y puedo cambiar esta preferencia desde mi perfil.
-              </span>
-            </label>
             <p className="flex items-center gap-2 text-xs text-subtle">
               <ShieldCheck className="size-4 shrink-0" /> Estos datos son privados. Podrás actualizarlos cuando lo necesites.
             </p>

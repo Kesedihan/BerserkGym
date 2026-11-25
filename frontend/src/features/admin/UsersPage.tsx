@@ -1,18 +1,19 @@
 import { useMutation } from '@tanstack/react-query';
-import { ArrowUpDown, BellRing, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { ArrowUpDown, BellRing, ChevronDown, ChevronRight, Search, Send } from 'lucide-react';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminUsers, useUserCounts } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Avatar, Badge, Button, cx, Input, PageTitle, Spinner } from '@/components/ui';
-import { api } from '@/lib/api';
+import { Avatar, Badge, Button, cx, ErrorBox, Input, PageTitle, Spinner, TextArea } from '@/components/ui';
+import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 import { MEMBERSHIP_TERM_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-store';
-import type { AdminUserRow, SubscriptionStatus } from '@/types/api';
+import type { AdminUserRow, BulkWhatsAppSendResult, SubscriptionStatus } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 
 type Filter = 'ALL' | SubscriptionStatus;
+const MAX_CUSTOM_MESSAGE_RECIPIENTS = 100;
 
 export const STATUS_TONE: Record<SubscriptionStatus, 'neutral' | 'warn' | 'danger'> = { ACTIVE: 'neutral', EXPIRING: 'warn', EXPIRED: 'danger' };
 
@@ -25,6 +26,9 @@ export default function UsersPage() {
   const deferred = useDeferredValue(q);
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState<AdminUserRow[]>([]);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [customMessage, setCustomMessage] = useState('');
+  const [bulkSendResult, setBulkSendResult] = useState<BulkWhatsAppSendResult | null>(null);
   const { data, isLoading, isFetching } = useAdminUsers(status, deferred, page, scope);
   const { data: counts } = useUserCounts();
   const currentRole = useAuth((s) => s.user?.role);
@@ -32,6 +36,17 @@ export default function UsersPage() {
   const canSeePersonal = isAdmin || currentRole === 'RECEPTION';
   const navigate = useNavigate();
   const remindAll = useMutation({ mutationFn: () => api.post<{ sent: number }>('/admin/users/remind', { status: 'EXPIRING' }).then((r) => r.data) });
+  const sendCustomMessage = useMutation({
+    mutationFn: () => api.post<BulkWhatsAppSendResult>('/admin/users/whatsapp', {
+      userIds: selectedIds,
+      text: customMessage.trim(),
+    }).then((r) => r.data),
+    onSuccess: (result) => {
+      setBulkSendResult(result);
+      setSelectedIds([]);
+      setCustomMessage('');
+    },
+  });
 
   useEffect(() => {
     setPage(0);
@@ -40,6 +55,11 @@ export default function UsersPage() {
   useEffect(() => {
     if (!canSeePersonal && scope === 'PERSONAL') setParams({}, { replace: true });
   }, [canSeePersonal, scope, setParams]);
+  useEffect(() => {
+    setSelectedIds([]);
+    setCustomMessage('');
+    setBulkSendResult(null);
+  }, [scope]);
   useEffect(() => setPage(0), [status, deferred]);
   useEffect(() => {
     if (data) setRows((prev) => (data.page === 0 ? data.items : [...prev.filter((p) => !data.items.some((i) => i.user.id === p.user.id)), ...data.items]));
@@ -98,6 +118,49 @@ export default function UsersPage() {
         </Button>
       )}
 
+      {scope === 'MEMBERS' && selectedIds.length > 0 && (
+        <form
+          className="card mt-4 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!window.confirm(`¿Encolar este mensaje de WhatsApp para ${selectedIds.length} socios seleccionados?`)) return;
+            sendCustomMessage.mutate();
+          }}
+        >
+          <h2 className="display text-[22px]">Mensaje personalizado por WhatsApp</h2>
+          <p className="mt-1 text-sm text-muted">
+            Se enviará a {selectedIds.length} socios seleccionados. Usa <code>{'{nombre}'}</code> para incluir el apodo de cada persona.
+            Se omitirán quienes no hayan aceptado WhatsApp.
+          </p>
+          <TextArea
+            className="mt-3"
+            rows={4}
+            maxLength={1000}
+            value={customMessage}
+            onChange={(e) => setCustomMessage(e.target.value)}
+            placeholder="Escribe el mensaje para los socios seleccionados"
+          />
+          <p className="mt-1 text-right text-xs text-subtle">{customMessage.length}/1000 · máximo {MAX_CUSTOM_MESSAGE_RECIPIENTS} destinatarios</p>
+          <ErrorBox message={sendCustomMessage.error ? apiError(sendCustomMessage.error).message : null} />
+          <Button
+            type="submit"
+            block
+            className="mt-3"
+            loading={sendCustomMessage.isPending}
+            disabled={!customMessage.trim() || selectedIds.length > MAX_CUSTOM_MESSAGE_RECIPIENTS}
+            icon={<Send className="size-4" />}
+          >
+            Enviar a {selectedIds.length} seleccionados
+          </Button>
+        </form>
+      )}
+      {bulkSendResult && (
+        <p className="mt-3 rounded-xl bg-surface-2 p-3 text-sm text-muted">
+          WhatsApp en cola: {bulkSendResult.queued}. Omitidos por falta de consentimiento: {bulkSendResult.skippedConsent};
+          {' '}números inválidos: {bulkSendResult.invalidPhone}; cuentas no elegibles: {bulkSendResult.skippedIneligible}.
+        </p>
+      )}
+
       <div className="mb-3 mt-8 flex items-end justify-between">
         <h2 className="display text-[26px]">Directorio</h2>
         {scope === 'MEMBERS' && (
@@ -112,43 +175,61 @@ export default function UsersPage() {
       ) : (
         <div className="space-y-3">
           {rows.map((u) => (
-            <button key={u.user.id} onClick={() => navigate(`/admin/users/${u.user.id}`)} className="card block w-full p-4 text-left transition hover:border-surface-3">
-              <div className="flex items-center gap-3">
-                <Avatar initials={u.user.initials} url={u.user.avatarUrl} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-semibold">{u.user.fullName}</span>
-                    {u.user.role === 'TRAINER' && <Badge tone="brand">Entrenador</Badge>}
-                    {u.user.role === 'RECEPTION' && <Badge tone="brand">Recepción</Badge>}
-                    {scope === 'PERSONAL' && u.user.athleteAccess && <Badge tone="neutral">Atleta</Badge>}
+            <div key={u.user.id} className="flex items-center gap-2">
+              {scope === 'MEMBERS' && (
+                <input
+                  type="checkbox"
+                  aria-label={`Seleccionar a ${u.user.fullName}`}
+                  className="size-5 shrink-0 accent-[#d32f2f]"
+                  checked={selectedIds.includes(u.user.id)}
+                  disabled={!selectedIds.includes(u.user.id) && selectedIds.length >= MAX_CUSTOM_MESSAGE_RECIPIENTS}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setBulkSendResult(null);
+                    setSelectedIds((current) => checked
+                      ? [...current, u.user.id]
+                      : current.filter((id) => id !== u.user.id));
+                  }}
+                />
+              )}
+              <button onClick={() => navigate(`/admin/users/${u.user.id}`)} className="card block min-w-0 w-full flex-1 p-4 text-left transition hover:border-surface-3">
+                <div className="flex items-center gap-3">
+                  <Avatar initials={u.user.initials} url={u.user.avatarUrl} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate font-semibold">{u.user.fullName}</span>
+                      {u.user.role === 'TRAINER' && <Badge tone="brand">Entrenador</Badge>}
+                      {u.user.role === 'RECEPTION' && <Badge tone="brand">Recepción</Badge>}
+                      {scope === 'PERSONAL' && u.user.athleteAccess && <Badge tone="neutral">Atleta</Badge>}
+                    </div>
+                    <div className="truncate text-xs text-muted">
+                      {u.user.memberCode} · {u.user.nickname}
+                    </div>
                   </div>
-                  <div className="truncate text-xs text-muted">
-                    {u.user.memberCode} · {u.user.nickname}
-                  </div>
+                  <ChevronRight className="size-5 text-subtle" />
                 </div>
-                <ChevronRight className="size-5 text-subtle" />
-              </div>
-              <div className="mt-3 flex items-center justify-between text-xs">
-                {scope === 'PERSONAL' ? (
-                  <>
-                    <Badge tone={u.enabled ? 'neutral' : 'danger'}>{u.enabled ? 'Habilitado' : 'Bloqueado'}</Badge>
-                    <span className="text-muted">{u.user.athleteAccess ? 'Módulo Atleta activo' : 'Solo Recepción'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Badge tone={STATUS_TONE[u.status]}>{SUB_STATUS_LABEL[u.status]}</Badge>
-                    <span className="text-muted">
-                      {u.expiresAt ? fmtDate(u.expiresAt) : 'Sin plan'}
-                      {u.status === 'EXPIRING' && u.daysLeft != null ? ` · ${u.daysLeft === 0 ? 'Hoy' : `En ${u.daysLeft} días`}` : ''}
-                      {u.status === 'EXPIRED' ? ' · Sin acceso' : ''}
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="mt-2 text-xs text-subtle">
-                {scope === 'PERSONAL' ? u.phone : `${u.planName ?? 'Plan'} · ${fmtMoney(u.fee)}${u.term ? ` / ${MEMBERSHIP_TERM_LABEL[u.term]}` : ''} · ${u.phone}`}
-              </div>
-            </button>
+                <div className="mt-3 flex items-center justify-between text-xs">
+                  {scope === 'PERSONAL' ? (
+                    <>
+                      <Badge tone={u.enabled ? 'neutral' : 'danger'}>{u.enabled ? 'Habilitado' : 'Bloqueado'}</Badge>
+                      <span className="text-muted">{u.user.athleteAccess ? 'Módulo Atleta activo' : 'Solo Recepción'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Badge tone={STATUS_TONE[u.status]}>{SUB_STATUS_LABEL[u.status]}</Badge>
+                      <span className="text-muted">
+                        {u.expiresAt ? fmtDate(u.expiresAt) : 'Sin plan'}
+                        {u.status === 'EXPIRING' && u.daysLeft != null ? ` · ${u.daysLeft === 0 ? 'Hoy' : `En ${u.daysLeft} días`}` : ''}
+                        {u.status === 'EXPIRED' ? ' · Sin acceso' : ''}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <div className="mt-2 text-xs text-subtle">
+                  {scope === 'PERSONAL' ? u.phone : `${u.planName ?? 'Plan'} · ${fmtMoney(u.fee)}${u.term ? ` / ${MEMBERSHIP_TERM_LABEL[u.term]}` : ''} · ${u.phone}`}
+                </div>
+              </button>
+            </div>
           ))}
           {!rows.length && <p className="py-6 text-center text-sm text-muted">Sin usuarios con este filtro.</p>}
         </div>

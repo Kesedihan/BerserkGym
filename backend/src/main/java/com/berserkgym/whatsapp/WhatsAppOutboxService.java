@@ -19,6 +19,8 @@ public class WhatsAppOutboxService {
     private static final int MAX_RETRIES = 3;
     private static final int MAX_BATCH_SIZE = 5;
 
+    public enum EnqueueResult { QUEUED, DISABLED, NO_CONSENT, INVALID_PHONE }
+
     private final WhatsAppOutboxRepository messages;
     private final WhatsAppProperties properties;
     private final Clock clock;
@@ -30,9 +32,9 @@ public class WhatsAppOutboxService {
     }
 
     @Transactional
-    public void enqueue(User user, String eventType, String text) {
+    public EnqueueResult enqueue(User user, String eventType, String text) {
         if (!properties.enabled() || !user.isWhatsappOptIn()) {
-            return;
+            return properties.enabled() ? EnqueueResult.NO_CONSENT : EnqueueResult.DISABLED;
         }
         WhatsAppOutboxMessage message = new WhatsAppOutboxMessage();
         message.setUserId(user.getId());
@@ -49,8 +51,15 @@ public class WhatsAppOutboxService {
             message.setStatus(WhatsAppOutboxStatus.FAILED);
             message.setLastError("INVALID_COLOMBIAN_MOBILE");
             log.warn("WhatsApp outbox rejected an invalid Colombian mobile for event {}", eventType);
+            messages.save(message);
+            return EnqueueResult.INVALID_PHONE;
         }
         messages.save(message);
+        return EnqueueResult.QUEUED;
+    }
+
+    public boolean isEnabled() {
+        return properties.enabled();
     }
 
     @Transactional

@@ -26,6 +26,18 @@ Render pedirá las variables marcadas con `sync: false`. Usa la misma `WAHA_API_
 ambos servicios y protege el dashboard con credenciales propias. El backend apunta al
 servicio WAHA mediante `WAHA_API_URL`; la sesión debe coincidir con la creada en WAHA.
 
+La migración V23 activa el consentimiento de WhatsApp para las cuentas de prueba creadas
+hasta el 24 de noviembre de 2026 a las 21:24 (hora de Colombia), según la autorización
+del propietario. No apliques esa migración a una base de datos con usuarios reales sin
+obtener antes su consentimiento. Las cuentas creadas después siguen requiriendo aceptación
+explícita.
+
+La migración V24 crea la plantilla editable para los recordatorios del plan. Admin y
+Recepción también pueden encolar un mismo mensaje personalizado para varios socios desde
+el directorio; el backend omite a quienes no tengan consentimiento y limita cada envío
+masivo a 100 destinatarios. La plantilla de recordatorios admite `{nombre}` y
+`{detallePlan}`; los mensajes personalizados admiten `{nombre}`.
+
 El plan Free no ofrece disco persistente y puede suspender el servicio; además, sus
 512 MB pueden ser insuficientes para WAHA. Una base PostgreSQL dedicada configurada en
 `WHATSAPP_SESSIONS_POSTGRESQL_URL` puede conservar la sesión, pero no evita la suspensión

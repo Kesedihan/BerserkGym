@@ -35,7 +35,8 @@ class WhatsAppOutboxServiceTest {
         user.setPhone("300 123 4567");
         user.setWhatsappOptIn(true);
 
-        service.enqueue(user, "PAYMENT_REMINDER", "Reminder");
+        assertThat(service.enqueue(user, "PAYMENT_REMINDER", "Reminder"))
+                .isEqualTo(WhatsAppOutboxService.EnqueueResult.QUEUED);
 
         ArgumentCaptor<WhatsAppOutboxMessage> captor = ArgumentCaptor.forClass(WhatsAppOutboxMessage.class);
         verify(repository).save(captor.capture());
@@ -50,7 +51,8 @@ class WhatsAppOutboxServiceTest {
         user.setId(7L);
         user.setPhone("+573001234567");
 
-        service.enqueue(user, "PAYMENT_REMINDER", "Reminder");
+        assertThat(service.enqueue(user, "PAYMENT_REMINDER", "Reminder"))
+                .isEqualTo(WhatsAppOutboxService.EnqueueResult.NO_CONSENT);
 
         verify(repository, never()).save(any());
     }
@@ -63,7 +65,8 @@ class WhatsAppOutboxServiceTest {
         user.setWhatsappOptIn(true);
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.enqueue(user, "PAYMENT_REMINDER", "Sensitive body");
+        assertThat(service.enqueue(user, "PAYMENT_REMINDER", "Sensitive body"))
+                .isEqualTo(WhatsAppOutboxService.EnqueueResult.INVALID_PHONE);
 
         ArgumentCaptor<WhatsAppOutboxMessage> captor = ArgumentCaptor.forClass(WhatsAppOutboxMessage.class);
         verify(repository).save(captor.capture());
@@ -81,7 +84,8 @@ class WhatsAppOutboxServiceTest {
         user.setPhone("+573001234567");
         user.setWhatsappOptIn(true);
 
-        disabled.enqueue(user, "PAYMENT_REMINDER", "Reminder");
+        assertThat(disabled.enqueue(user, "PAYMENT_REMINDER", "Reminder"))
+                .isEqualTo(WhatsAppOutboxService.EnqueueResult.DISABLED);
 
         verify(repository, never()).save(any());
     }

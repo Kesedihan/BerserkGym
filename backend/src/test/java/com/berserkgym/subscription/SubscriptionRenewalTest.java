@@ -13,6 +13,7 @@ import com.berserkgym.common.AppProperties;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.user.User;
 import com.berserkgym.whatsapp.WhatsAppOutboxService;
+import com.berserkgym.whatsapp.WhatsAppReminderTemplateService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -49,7 +50,7 @@ class SubscriptionRenewalTest {
                 new AppProperties("UTC", null, null, null,
                         new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
                 payments, mock(NotificationService.class), pricing, mock(MotivationalMessageService.class),
-                whatsappOutbox, clock);
+                whatsappOutbox, mock(WhatsAppReminderTemplateService.class), clock);
 
         User user = new User();
         user.setId(7L);
@@ -81,7 +82,8 @@ class SubscriptionRenewalTest {
                 new AppProperties("UTC", null, null, null,
                         new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
                 payments, mock(NotificationService.class), mock(MembershipPricingRepository.class),
-                mock(MotivationalMessageService.class), mock(WhatsAppOutboxService.class), clock);
+                mock(MotivationalMessageService.class), mock(WhatsAppOutboxService.class),
+                mock(WhatsAppReminderTemplateService.class), clock);
         User user = new User();
         user.setId(7L);
         user.setPlanExpiresAt(LocalDate.of(2026, 3, 15));
