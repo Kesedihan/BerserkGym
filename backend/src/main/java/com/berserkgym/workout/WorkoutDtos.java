@@ -1,6 +1,5 @@
 package com.berserkgym.workout;
 
-import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.exercise.MuscleGroup;
 import com.berserkgym.gamification.RankService.RankUp;
 import com.berserkgym.gamification.StreakService.StreakView;
@@ -9,6 +8,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 public final class WorkoutDtos {
 
@@ -21,7 +21,8 @@ public final class WorkoutDtos {
     public record CompleteWorkoutRequest(Long routineId, @Size(max = 100) String title, @Size(max = 300) String note,
                                          Instant startedAt, Instant finishedAt, @Min(1) @Max(600) Integer durationMin,
                                          @NotEmpty @Size(max = 300) @Valid List<SetRequest> sets,
-                                         @Size(max = 3) List<@NotBlank @Size(max = ImageDataUrls.MAX_WORKOUT_DATA_URL_CHARS) String> images) {}
+                                         @Size(max = 3) List<String> images,
+                                         UUID clientMutationId) {}
 
     public record PersonalRecord(Long exerciseId, String exerciseName, double weightKg, Double previousKg) {}
 

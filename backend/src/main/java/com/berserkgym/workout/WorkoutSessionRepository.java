@@ -3,6 +3,8 @@ package com.berserkgym.workout;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,6 +22,8 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
     List<WorkoutSession> findByUserIdOrderByFinishedAtDesc(Long userId, Pageable pageable);
 
     long countByUserId(Long userId);
+
+    Optional<WorkoutSession> findByUserIdAndClientMutationId(Long userId, UUID clientMutationId);
 
     long countByUserIdAndFinishedAtGreaterThanEqualAndFinishedAtLessThan(Long userId, Instant from, Instant to);
 

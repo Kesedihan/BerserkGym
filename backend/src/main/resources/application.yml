@@ -71,6 +71,9 @@ berserk:
     nickname: ${ADMIN_NICKNAME:AdminBerserkGym}
   push:
     fcm-credentials-path: ${FCM_CREDENTIALS_PATH:}
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    vapid-subject: ${VAPID_SUBJECT:mailto:admin@berserkgym.app}
   # Recuperación de contraseña. Sin configurar, el código se escribe en el log de la API
   mail:
     host: ${MAIL_HOST:}

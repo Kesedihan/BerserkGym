@@ -14,6 +14,20 @@ export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDA
 export type GoalType = 'VOLUME_KG' | 'DAYS_TRAINED' | 'ONE_RM' | 'CONSECUTIVE_ATTENDANCE';
 export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER';
 export type MembershipTerm = 'DAY' | 'WEEK' | 'FORTNIGHT' | 'MONTH' | 'CUSTOM';
+export type AccessMode = 'STATIC_VENUE' | 'PERSONAL_USER';
+
+export interface AccessConfig {
+  accessMode: AccessMode;
+  staticQrVersion: number;
+  staticQrUpdatedAt: string;
+}
+
+export interface StaticVenueQr {
+  venueId: number;
+  version: number;
+  updatedAt: string;
+  token: string;
+}
 
 export interface MembershipPricing {
   dailyFee: number;
@@ -309,6 +323,7 @@ export interface PlanDto {
 export interface CoachView {
   plan: PlanDto | null;
   routines: RoutineSummary[];
+  routineDetails: RoutineDetail[];
   today: RoutineDetail | null;
   todayDay: DayOfWeek;
   latestNote: string | null;
@@ -342,6 +357,17 @@ export interface WorkoutCompleted {
   rankUps: RankUp[];
   personalRecord: { exerciseId: number; exerciseName: string; weightKg: number; previousKg: number | null } | null;
   completedChallenges: string[];
+}
+
+export interface CompleteWorkoutInput {
+  routineId: number | null;
+  title: string;
+  note: string | null;
+  startedAt: string;
+  finishedAt: string;
+  sets: { exerciseId: number; setNumber: number; reps: number; weightKg: number }[];
+  images: string[];
+  clientMutationId: string;
 }
 
 export interface WorkoutSummary {
@@ -691,7 +717,7 @@ export interface AccessResult {
   scannedAt: string;
   checkpoint: string;
   validatedBy: string | null;
-  method: 'QR' | 'MANUAL';
+  method: 'QR' | 'MANUAL' | 'SELF_QR';
   accessLogId: number | null;
   streak: StreakView | null;
 }
@@ -704,7 +730,7 @@ export interface RecentAccesses {
     scannedAt: string;
     granted: boolean;
     reason: string;
-    method: 'QR' | 'MANUAL';
+    method: 'QR' | 'MANUAL' | 'SELF_QR';
     checkpoint: string;
     validatedBy: string | null;
   }[];

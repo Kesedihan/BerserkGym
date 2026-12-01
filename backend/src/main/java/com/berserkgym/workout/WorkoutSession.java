@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -60,6 +61,12 @@ public class WorkoutSession {
 
     @Column(columnDefinition = "TEXT")
     private String photos;
+
+    @Column(name = "client_mutation_id")
+    private UUID clientMutationId;
+
+    @Column(name = "completion_result", columnDefinition = "TEXT")
+    private String completionResult;
 
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")

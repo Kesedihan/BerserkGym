@@ -9,6 +9,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.js',
       registerType: 'prompt',
       includeAssets: [
         'logo.svg',
@@ -18,6 +21,7 @@ export default defineConfig({
         'icons/pwa-icon-192.png',
         'icons/pwa-icon-512.png',
         'icons/apple-touch-icon.png',
+        'apple-touch-icon.png',
       ],
       manifest: {
         name: 'BerserkGym',
@@ -44,10 +48,9 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,svg,woff2,png}'],
+        maximumFileSizeToCacheInBytes: 3_000_000,
       },
       devOptions: { enabled: false },
     }),

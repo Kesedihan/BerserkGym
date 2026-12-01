@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, ShieldCheck } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Printer, Search, ShieldCheck } from 'lucide-react';
 import { useDeferredValue, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAdminUsers, useRecentAccesses } from '@/api/hooks';
+import { useAccessConfig, useAdminUsers, useRecentAccesses, useStaticVenueQr } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Avatar, Badge, cx, ErrorBox, Input, PageTitle, Spinner } from '@/components/ui';
+import { Avatar, Badge, Button, cx, ErrorBox, Input, PageTitle, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { fmtTime, LOCALE } from '@/lib/format';
@@ -23,6 +24,8 @@ export default function AccessPage() {
   const [q, setQ] = useState('');
   const deferred = useDeferredValue(q);
   const search = useAdminUsers('ALL', deferred, 0);
+  const accessConfig = useAccessConfig();
+  const venueQr = useStaticVenueQr(accessConfig.data?.accessMode === 'STATIC_VENUE');
   const { data: recent } = useRecentAccesses();
   const busy = useRef(false);
 
@@ -40,6 +43,10 @@ export default function AccessPage() {
     mutationFn: (userId: number) => api.post<AccessResult>('/admin/access/manual', { userId, checkpoint: CHECKPOINT }).then((r) => r.data),
     onSuccess: done,
   });
+  const regenerate = useMutation({
+    mutationFn: () => api.post('/admin/access/static-qr/regenerate').then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['admin', 'static-qr'], data),
+  });
 
   return (
     <div>
@@ -49,40 +56,80 @@ export default function AccessPage() {
         subtitle={`Recepción · ${new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`}
       />
       <div className="mb-4 mt-5 flex items-center justify-between">
-        <Badge tone="brand" className="py-1.5">Recepción lista</Badge>
+        <Badge tone="brand" className="py-1.5">
+          {accessConfig.data?.accessMode === 'STATIC_VENUE' ? 'QR de sede activo' : 'Recepción lista'}
+        </Badge>
         <span className="text-xs text-muted">{recent?.todayCount ?? '—'} accesos hoy</span>
       </div>
 
-      <QrScanner
-        paused={validate.isPending}
-        onScan={(text) => {
-          if (busy.current) return;
-          busy.current = true;
-          validate.mutate(text);
-        }}
-      />
-      {validate.isPending && <Spinner className="py-4" />}
-      <ErrorBox message={validate.error ? apiError(validate.error).message : null} />
-      <p className="mt-3 text-sm text-muted">El pase permite comprobar la identidad y la vigencia de la suscripción del usuario.</p>
-
-      <h2 className="display mb-3 mt-8 text-[26px]">¿No tiene su QR?</h2>
-      <Input icon={<Search className="size-5" />} placeholder="Buscar por nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
-      {deferred.trim().length >= 2 && (
-        <div className="card mt-3 divide-y divide-line">
-          {search.data?.items.slice(0, 6).map((u) => (
-            <button key={u.user.id} disabled={manual.isPending} onClick={() => manual.mutate(u.user.id)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-surface-2">
-              <Avatar initials={u.user.initials} size="sm" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{u.user.fullName}</div>
-                <div className="text-xs text-muted">
-                  {u.user.memberCode} · {u.phone}
-                </div>
+      {accessConfig.isLoading ? <Spinner className="py-4" /> : accessConfig.error ? (
+        <ErrorBox message={apiError(accessConfig.error).message} />
+      ) : accessConfig.data?.accessMode === 'STATIC_VENUE' ? (
+        <section className="card mx-auto mt-5 max-w-lg p-5 text-center">
+          <h2 className="display text-[26px]">QR fijo de la sede</h2>
+          <p className="mt-1 text-sm text-muted">Los atletas lo escanean desde su pase de ingreso.</p>
+          {venueQr.isLoading ? <Spinner className="py-8" /> : venueQr.error || !venueQr.data ? (
+            <ErrorBox message={apiError(venueQr.error).message} />
+          ) : (
+            <>
+              <div className="mx-auto mt-5 w-fit rounded-2xl bg-white p-4 print:p-0">
+                <QRCodeSVG value={venueQr.data.token} size={280} level="M" />
               </div>
-              <span className={cx('text-xs font-semibold', u.status === 'EXPIRED' ? 'text-danger' : u.status === 'EXPIRING' ? 'text-warn' : 'text-ok')}>Validar</span>
-            </button>
-          ))}
-          {search.data && !search.data.items.length && <div className="p-3 text-sm text-muted">Sin coincidencias.</div>}
-        </div>
+              <p className="mt-3 text-xs text-subtle">Versión {venueQr.data.version} · vigente hasta regeneración manual</p>
+              <div className="mt-5 grid gap-3 print:hidden">
+                <Button variant="secondary" onClick={() => window.print()} icon={<Printer className="size-4" />}>
+                  Imprimir QR
+                </Button>
+                <Button
+                  variant="danger"
+                  loading={regenerate.isPending}
+                  onClick={() => {
+                    if (window.confirm('El QR impreso actual dejará de funcionar. ¿Quieres generar uno nuevo?')) {
+                      regenerate.mutate();
+                    }
+                  }}
+                >
+                  Regenerar / Recargar QR
+                </Button>
+              </div>
+              <ErrorBox message={regenerate.error ? apiError(regenerate.error).message : null} />
+            </>
+          )}
+        </section>
+      ) : (
+        <>
+          <QrScanner
+            paused={validate.isPending}
+            onScan={(text) => {
+              if (busy.current) return;
+              busy.current = true;
+              validate.mutate(text);
+            }}
+          />
+          {validate.isPending && <Spinner className="py-4" />}
+          <ErrorBox message={validate.error ? apiError(validate.error).message : null} />
+          <p className="mt-3 text-sm text-muted">El pase permite comprobar la identidad y la vigencia de la suscripción del usuario.</p>
+
+          <h2 className="display mb-3 mt-8 text-[26px]">¿No tiene su QR?</h2>
+          <Input icon={<Search className="size-5" />} placeholder="Buscar por nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
+          {deferred.trim().length >= 2 && (
+            <div className="card mt-3 divide-y divide-line">
+              {search.data?.items.slice(0, 6).map((u) => (
+                <button key={u.user.id} disabled={manual.isPending} onClick={() => manual.mutate(u.user.id)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-surface-2">
+                  <Avatar initials={u.user.initials} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">{u.user.fullName}</div>
+                    <div className="text-xs text-muted">
+                      {u.user.memberCode} · {u.phone}
+                    </div>
+                  </div>
+                  <span className={cx('text-xs font-semibold', u.status === 'EXPIRED' ? 'text-danger' : u.status === 'EXPIRING' ? 'text-warn' : 'text-ok')}>Validar</span>
+                </button>
+              ))}
+              {search.data && !search.data.items.length && <div className="p-3 text-sm text-muted">Sin coincidencias.</div>}
+            </div>
+          )}
+        </>
       )}
 
       <div className="mb-3 mt-8 flex items-end justify-between">

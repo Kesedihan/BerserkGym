@@ -13,6 +13,7 @@ import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.user.UserSummary;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -29,16 +30,19 @@ public class AccessService {
     private final JwtService jwt;
     private final UserRepository users;
     private final AccessLogRepository logs;
+    private final GymAccessSettingsRepository accessSettings;
     private final SubscriptionService subscriptions;
     private final StreakService streaks;
     private final ChallengeService challenges;
     private final Clock clock;
 
-    public AccessService(JwtService jwt, UserRepository users, AccessLogRepository logs, SubscriptionService subscriptions,
+    public AccessService(JwtService jwt, UserRepository users, AccessLogRepository logs,
+                         GymAccessSettingsRepository accessSettings, SubscriptionService subscriptions,
                          StreakService streaks, ChallengeService challenges, Clock clock) {
         this.jwt = jwt;
         this.users = users;
         this.logs = logs;
+        this.accessSettings = accessSettings;
         this.subscriptions = subscriptions;
         this.streaks = streaks;
         this.challenges = challenges;
@@ -81,9 +85,41 @@ public class AccessService {
         return register(adminId, userId, checkpoint, AccessLog.Method.MANUAL);
     }
 
+    @Transactional
+    public AccessResult checkInVenue(Long userId, String token, String checkpoint) {
+        GymAccessSettings settings = accessSettings.findLockedById(GymAccessSettings.DEFAULT_VENUE_ID)
+                .orElseThrow(() -> new IllegalStateException("No hay configuración de acceso para la sede"));
+        if (settings.getAccessMode() != AccessMode.STATIC_VENUE) {
+            throw ApiException.conflict("ACCESS_MODE_MISMATCH", "El gimnasio no tiene activo el QR de sede");
+        }
+        JwtService.VenueQrClaims claims = jwt.parseVenueQr(token).orElse(null);
+        if (claims == null || claims.venueId() != settings.getId()
+                || claims.version() != settings.getStaticQrVersion()) {
+            return invalidVenueQr(checkpoint);
+        }
+
+        User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Usuario"));
+        Instant now = clock.instant();
+        AccessLog previous = logs.findFirstByUserIdAndMethodAndGrantedTrueAndScannedAtGreaterThanEqualOrderByScannedAtDesc(
+                userId, AccessLog.Method.SELF_QR, now.minus(Duration.ofMinutes(3))).orElse(null);
+        if (previous != null) {
+            SubscriptionView subscription = subscriptions.view(user);
+            return new AccessResult(true, previous.getReason().name(),
+                    "Ingreso ya registrado hace menos de 3 minutos.", UserSummary.of(user), subscription,
+                    previous.getScannedAt(), previous.getCheckpoint(), null, AccessLog.Method.SELF_QR,
+                    previous.getId(), null);
+        }
+        return register(null, userId, checkpoint, AccessLog.Method.SELF_QR);
+    }
+
+    private AccessResult invalidVenueQr(String checkpoint) {
+        return new AccessResult(false, "INVALID_QR", "El código de sede no es válido o fue regenerado.",
+                null, null, clock.instant(), checkpoint(checkpoint), null, AccessLog.Method.SELF_QR, null, null);
+    }
+
     private AccessResult register(Long adminId, Long userId, String checkpoint, AccessLog.Method method) {
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("Usuario"));
-        User admin = users.findById(adminId).orElseThrow();
+        User admin = adminId == null ? null : users.findById(adminId).orElseThrow();
         SubscriptionView sub = subscriptions.view(u);
         boolean granted = u.isEnabled() && sub.status().allowsAccess();
         AccessLog.Reason reason = !u.isEnabled() ? AccessLog.Reason.DISABLED
@@ -114,7 +150,7 @@ public class AccessService {
                 : sub.status() == SubscriptionStatus.EXPIRED ? "Suscripción vencida"
                 : "Acceso permitido · Plan vigente";
         return new AccessResult(granted, reason.name(), message, UserSummary.of(u), sub, log.getScannedAt(),
-                log.getCheckpoint(), admin.getFullName(), method, log.getId(), streak);
+                log.getCheckpoint(), admin == null ? null : admin.getFullName(), method, log.getId(), streak);
     }
 
     @Transactional(readOnly = true)

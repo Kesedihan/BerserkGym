@@ -12,12 +12,14 @@ import com.berserkgym.gamification.RankService;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.gamification.StreakService.StreakView;
 import com.berserkgym.gamification.XpService;
+import com.berserkgym.gamification.XpService.LevelInfo;
 import com.berserkgym.routine.RoutineRepository;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.workout.WorkoutDtos.CompleteWorkoutRequest;
 import com.berserkgym.workout.WorkoutDtos.MuscleExercise;
 import com.berserkgym.workout.WorkoutDtos.SetRequest;
+import com.berserkgym.workout.WorkoutDtos.WorkoutCompleted;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,7 +27,9 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class WorkoutServiceTest {
 
@@ -43,7 +47,7 @@ class WorkoutServiceTest {
         WorkoutService service = new WorkoutService(mock(WorkoutSessionRepository.class), sets,
                 mock(ExerciseRepository.class), mock(RoutineRepository.class), mock(UserRepository.class),
                 mock(RankService.class), mock(StreakService.class), mock(XpService.class),
-                mock(ChallengeService.class), Clock.systemUTC());
+                mock(ChallengeService.class), Clock.systemUTC(), objectMapper());
 
         List<MuscleExercise> exercises = service.trainedExercisesByMuscle(7L, MuscleGroup.CHEST);
 
@@ -84,13 +88,41 @@ class WorkoutServiceTest {
                 .thenReturn(List.of());
 
         WorkoutService service = new WorkoutService(sessions, sets, exercises, mock(RoutineRepository.class), users,
-                ranks, streaks, xp, challenges, clock);
+                ranks, streaks, xp, challenges, clock, objectMapper());
         service.complete(7L, new CompleteWorkoutRequest(null, null, null, finished.minusSeconds(1800), finished,
-                30, List.of(new SetRequest(99L, 1, 10, 100)), null));
+                30, List.of(new SetRequest(99L, 1, 10, 100)), null, null));
 
         verify(challenges).onWorkout(eq(user), eq(LocalDate.of(2026, 11, 23)), anyDouble(),
                 argThat(weights -> weights.equals(Map.of(99L, 100.0))), eq(true), eq(1));
         verify(ranks).apply(eq(user), anyMap(),
                 argThat(oneRms -> Math.abs(oneRms.get(MuscleGroup.CHEST) - 133.3333333333) < 0.001));
+    }
+
+    @Test
+    void repeatedMutationReturnsThePersistedResultWithoutApplyingRewardsAgain() throws Exception {
+        WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
+        UUID mutationId = UUID.fromString("6a7c8127-f7a1-4ad0-9387-17c7f5e405f0");
+        WorkoutCompleted expected = new WorkoutCompleted(55L, 1_250.0, 30, 20, LevelInfo.of(20), false,
+                new StreakView(2, 4, LocalDate.of(2026, 11, 23), true, 1, false, null, false),
+                List.of(), null, List.of());
+        WorkoutSession existing = new WorkoutSession();
+        existing.setCompletionResult(objectMapper().writeValueAsString(expected));
+        UserRepository users = mock(UserRepository.class);
+        when(sessions.findByUserIdAndClientMutationId(7L, mutationId)).thenReturn(Optional.of(existing));
+
+        WorkoutService service = new WorkoutService(sessions, mock(WorkoutSetRepository.class),
+                mock(ExerciseRepository.class), mock(RoutineRepository.class), users,
+                mock(RankService.class), mock(StreakService.class), mock(XpService.class),
+                mock(ChallengeService.class), Clock.systemUTC(), objectMapper());
+
+        WorkoutCompleted actual = service.complete(7L, new CompleteWorkoutRequest(null, null, null, null, null,
+                null, List.of(new SetRequest(99L, 1, 10, 100)), null, mutationId));
+
+        org.assertj.core.api.Assertions.assertThat(actual).isEqualTo(expected);
+        verifyNoInteractions(users);
+    }
+
+    private static JsonMapper objectMapper() {
+        return JsonMapper.builder().build();
     }
 }

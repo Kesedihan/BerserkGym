@@ -1,6 +1,7 @@
 package com.berserkgym.notification;
 
 import com.berserkgym.notification.NotificationService.NotificationList;
+import com.berserkgym.common.AppProperties;
 import com.berserkgym.security.AuthUser;
 import com.berserkgym.user.UserRepository;
 import jakarta.validation.Valid;
@@ -16,17 +17,29 @@ public class NotificationController {
 
     private final NotificationService service;
     private final UserRepository users;
+    private final AppProperties properties;
 
-    public NotificationController(NotificationService service, UserRepository users) {
+    public NotificationController(NotificationService service, UserRepository users, AppProperties properties) {
         this.service = service;
         this.users = users;
+        this.properties = properties;
     }
 
-    public record DeviceRequest(@NotBlank String token, @NotBlank @Pattern(regexp = "ANDROID|IOS|WEB") String platform) {}
+    public record DeviceRequest(String token, @NotBlank @Pattern(regexp = "ANDROID|IOS|WEB") String platform,
+                                String endpoint, String p256dh, String auth) {}
+    public record VapidPublicKey(String publicKey) {}
 
     @GetMapping("/notifications")
     public NotificationList list(@AuthenticationPrincipal AuthUser me, @RequestParam(defaultValue = "30") int limit) {
         return service.list(me.id(), limit);
+    }
+
+    @GetMapping("/notifications/vapid-public-key")
+    public VapidPublicKey vapidPublicKey() {
+        var push = properties.push();
+        boolean configured = push != null && push.vapidPublicKey() != null && !push.vapidPublicKey().isBlank()
+                && push.vapidPrivateKey() != null && !push.vapidPrivateKey().isBlank();
+        return new VapidPublicKey(configured ? push.vapidPublicKey() : null);
     }
 
     @PostMapping("/notifications/{id}/read")
@@ -45,12 +58,22 @@ public class NotificationController {
     @PostMapping("/devices")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void registerDevice(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody DeviceRequest req) {
-        service.registerDevice(users.getReferenceById(me.id()), req.token(), req.platform());
+        if ("WEB".equals(req.platform())) {
+            service.registerWebPush(users.getReferenceById(me.id()), req.endpoint(), req.p256dh(), req.auth());
+        } else {
+            service.registerDevice(users.getReferenceById(me.id()), req.token(), req.platform());
+        }
     }
 
     @DeleteMapping("/devices/{token}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unregisterDevice(@PathVariable String token) {
-        service.unregisterDevice(token);
+    public void unregisterDevice(@AuthenticationPrincipal AuthUser me, @PathVariable String token) {
+        service.unregisterDevice(me.id(), token);
+    }
+
+    @DeleteMapping("/devices/web")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unregisterWebPush(@AuthenticationPrincipal AuthUser me, @RequestParam @NotBlank String endpoint) {
+        service.unregisterWebPush(me.id(), endpoint);
     }
 }

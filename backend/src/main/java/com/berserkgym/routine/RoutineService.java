@@ -151,6 +151,7 @@ public class RoutineService {
 
         return new CoachView(plan == null ? null : planDto(plan),
                 assigned.stream().map(RoutineSummary::of).toList(),
+                assigned.stream().map(RoutineDetail::of).toList(),
                 todayRoutine == null ? null : RoutineDetail.of(todayRoutine), dow, latestNote, UserSummary.of(coach));
     }
 

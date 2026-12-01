@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { ADMIN_NAV, ADMIN_TOOLS, ATHLETE_NAV, RECEPTION_NAV, RECEPTION_TOOLS, Shell, TRAINER_TOOLS } from './components/layout/Shell';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { ADMIN_NAV, ADMIN_TOOLS, ATHLETE_NAV, RECEPTION_NAV, RECEPTION_TOOLS, Shell, TRAINER_NAV } from './components/layout/Shell';
 import { Spinner } from './components/ui';
 import { ProfileSetupGate } from './components/ProfileSetupGate';
 import { useAuth } from './lib/auth-store';
 import { isNative, registerPush } from './lib/native';
 import { PwaManager } from './components/PwaManager';
+import { PushSubscriptionBanner } from './components/PushSubscriptionBanner';
+import { OfflineSyncStatus } from './components/OfflineSyncStatus';
 import type { Role } from './types/api';
 
 // Autenticación
@@ -59,15 +62,14 @@ function GuestOnly({ children }: { children: ReactNode }) {
 }
 
 function AthleteShell() {
-  const isTrainer = useAuth((s) => s.user?.role === 'TRAINER');
-  return <ProfileSetupGate><Shell nav={ATHLETE_NAV} tools={isTrainer ? TRAINER_TOOLS : undefined} /></ProfileSetupGate>;
+  return <ProfileSetupGate><Shell nav={ATHLETE_NAV} /></ProfileSetupGate>;
 }
 
 function StaffShell() {
   const role = useAuth((s) => s.user?.role);
   const shell = <Shell
-    nav={role === 'TRAINER' ? ATHLETE_NAV : role === 'RECEPTION' ? RECEPTION_NAV : ADMIN_NAV}
-    tools={role === 'TRAINER' ? TRAINER_TOOLS : role === 'RECEPTION' ? RECEPTION_TOOLS : ADMIN_TOOLS}
+    nav={role === 'TRAINER' ? TRAINER_NAV : role === 'RECEPTION' ? RECEPTION_NAV : ADMIN_NAV}
+    tools={role === 'RECEPTION' ? RECEPTION_TOOLS : role === 'ADMIN' ? ADMIN_TOOLS : undefined}
   />;
   if (role === 'RECEPTION') return shell;
   return (
@@ -82,14 +84,41 @@ function StaffLanding() {
   return role === 'TRAINER' ? <Navigate to="/admin/users" replace /> : <DashboardPage />;
 }
 
-export function App() {
+function PushRouterEffects() {
   const userId = useAuth((s) => s.user?.id);
-  useEffect(() => {
-    if (userId) registerPush();
-  }, [userId]);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
+  useEffect(() => {
+    if (userId) {
+      void registerPush((url) => {
+        const destination = new URL(url, window.location.origin);
+        if (destination.origin === window.location.origin) {
+          navigate(`${destination.pathname}${destination.search}${destination.hash}`);
+        } else {
+          window.location.assign(destination.href);
+        }
+      });
+    }
+  }, [navigate, userId]);
+
+  useEffect(() => {
+    const refreshNotifications = () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['home'] });
+    };
+    window.addEventListener('native-push-received', refreshNotifications);
+    return () => window.removeEventListener('native-push-received', refreshNotifications);
+  }, [queryClient]);
+
+  return null;
+}
+
+export function App() {
   return (
     <BrowserRouter>
+      <PushRouterEffects />
+      <OfflineSyncStatus />
       <Suspense fallback={<Spinner className="min-h-dvh" />}>
         <Routes>
           <Route path="/welcome" element={<GuestOnly><WelcomePage /></GuestOnly>} />
@@ -133,6 +162,7 @@ export function App() {
         </Routes>
       </Suspense>
       {!isNative() && <PwaManager />}
+      {!isNative() && <PushSubscriptionBanner />}
     </BrowserRouter>
   );
 }

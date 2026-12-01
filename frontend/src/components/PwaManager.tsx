@@ -1,5 +1,5 @@
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
-import { Download, RefreshCw, X } from 'lucide-react';
+import { Download, RefreshCw, Share, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useRegisterSW } from 'virtual:pwa-register/react';
@@ -252,17 +252,25 @@ export function PwaManager() {
         <div className="card flex items-center gap-3 p-3 shadow-xl" role="region" aria-label="Instalar BerserkGym">
           <Download className="size-5 shrink-0 text-brand" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Instala BerserkGym</p>
-            <p className="text-xs text-muted">Ábrela como una app, con acceso directo y sin la barra del navegador.</p>
+            <p className="text-sm font-semibold">{isIos() ? 'Instala BerserkGym en tu iPhone o iPad' : 'Instala BerserkGym'}</p>
+            <p className="text-xs text-muted">
+              {isIos()
+                ? 'Toca Compartir y selecciona “Agregar a inicio”. Instalarla habilita las notificaciones push en iOS.'
+                : 'Ábrela como una app, con acceso directo y sin la barra del navegador.'}
+            </p>
+            {isIos() && (
+              <ol className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                <li className="inline-flex items-center gap-1 rounded-lg bg-surface-2 px-2 py-1">
+                  <span>1.</span><Share className="size-3.5" /> Compartir
+                </li>
+                <li className="rounded-lg bg-surface-2 px-2 py-1">2. “Agregar a inicio”</li>
+              </ol>
+            )}
             {showInstructions && (
-              <p className="mt-2 text-xs text-muted">
-                {isIos()
-                  ? 'En Safari, toca Compartir y elige “Añadir a pantalla de inicio”.'
-                  : 'En el menú del navegador, elige “Instalar aplicación” o “Añadir a pantalla principal”.'}
-              </p>
+              !isIos() && <p className="mt-2 text-xs text-muted">En el menú del navegador, elige “Instalar aplicación” o “Añadir a pantalla principal”.</p>
             )}
           </div>
-          <Button size="md" variant="primary" className="shrink-0" onClick={install}>Instalar</Button>
+          <Button size="md" variant="primary" className="shrink-0" onClick={install}>{isIos() ? 'Cómo instalar' : 'Instalar'}</Button>
           <button
             type="button"
             className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-ink"

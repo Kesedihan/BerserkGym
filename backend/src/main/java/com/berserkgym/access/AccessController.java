@@ -1,6 +1,8 @@
 package com.berserkgym.access;
 
 import com.berserkgym.access.AccessService.*;
+import com.berserkgym.access.AccessConfigurationService.AccessConfig;
+import com.berserkgym.access.AccessConfigurationService.StaticVenueQr;
 import com.berserkgym.security.AuthUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -12,14 +14,43 @@ import org.springframework.web.bind.annotation.*;
 public class AccessController {
 
     private final AccessService service;
+    private final AccessConfigurationService configuration;
 
-    public AccessController(AccessService service) {
+    public AccessController(AccessService service, AccessConfigurationService configuration) {
         this.service = service;
+        this.configuration = configuration;
     }
 
     public record ValidateQrRequest(@NotBlank String token, String checkpoint) {}
 
     public record ManualAccessRequest(@NotNull Long userId, String checkpoint) {}
+    public record VenueCheckInRequest(@NotBlank String token, String checkpoint) {}
+    public record AccessConfigRequest(@NotNull AccessMode accessMode) {}
+
+    @GetMapping("/api/me/access-mode")
+    public AccessMode mode() {
+        return configuration.mode();
+    }
+
+    @GetMapping("/api/admin/access/config")
+    public AccessConfig config() {
+        return configuration.config();
+    }
+
+    @PutMapping("/api/admin/access/config")
+    public AccessConfig updateConfig(@Valid @RequestBody AccessConfigRequest request) {
+        return configuration.updateMode(request.accessMode());
+    }
+
+    @GetMapping("/api/admin/access/static-qr")
+    public StaticVenueQr staticQr() {
+        return configuration.staticQr();
+    }
+
+    @PostMapping("/api/admin/access/static-qr/regenerate")
+    public StaticVenueQr regenerateStaticQr() {
+        return configuration.regenerateStaticQr();
+    }
 
     /** HU-03: pase de ingreso del atleta. */
     @GetMapping("/api/me/qr")
@@ -41,5 +72,11 @@ public class AccessController {
     @GetMapping("/api/admin/access/recent")
     public RecentAccesses recent(@RequestParam(defaultValue = "10") int limit) {
         return service.recent(limit);
+    }
+
+    @PostMapping("/api/access/check-in/venue")
+    public AccessResult checkInVenue(@AuthenticationPrincipal AuthUser me,
+                                     @Valid @RequestBody VenueCheckInRequest request) {
+        return service.checkInVenue(me.id(), request.token(), request.checkpoint());
     }
 }

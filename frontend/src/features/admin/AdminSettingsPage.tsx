@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useMembershipPricing, useMotivationalMessages } from '@/api/hooks';
+import { useAccessConfig, useMembershipPricing, useMotivationalMessages } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
 import { Button, ErrorBox, Field, Input, PageTitle, Spinner, TextArea, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtMoney } from '@/lib/format';
 import { useAuth } from '@/lib/auth-store';
-import type { MembershipPricing, MotivationalMessage, UserSummary, WhatsAppReminderTemplate } from '@/types/api';
+import type { AccessMode, MembershipPricing, MotivationalMessage, UserSummary, WhatsAppReminderTemplate } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 
 type FeeDraft = Record<keyof MembershipPricing, string>;
@@ -30,6 +30,7 @@ const EMPTY_RECEPTION_FORM = { fullName: '', nickname: '', phone: '', email: '',
 
 export default function AdminSettingsPage() {
   const pricingQuery = useMembershipPricing();
+  const accessConfigQuery = useAccessConfig();
   const [messagePage, setMessagePage] = useState(0);
   const [messageQuery, setMessageQuery] = useState('');
   const [messageStatus, setMessageStatus] = useState<'all' | 'active' | 'inactive'>('all');
@@ -49,6 +50,11 @@ export default function AdminSettingsPage() {
   const [newMessage, setNewMessage] = useState('');
   const [receptionForm, setReceptionForm] = useState(EMPTY_RECEPTION_FORM);
   const [reminderTemplateDraft, setReminderTemplateDraft] = useState('');
+  const [accessModeDraft, setAccessModeDraft] = useState<AccessMode>();
+
+  useEffect(() => {
+    if (accessConfigQuery.data) setAccessModeDraft(accessConfigQuery.data.accessMode);
+  }, [accessConfigQuery.data]);
 
   useEffect(() => {
     if (pricingQuery.data) {
@@ -93,6 +99,16 @@ export default function AdminSettingsPage() {
     },
   });
 
+  const saveAccessMode = useMutation({
+    mutationFn: (accessMode: AccessMode) =>
+      api.put('/admin/access/config', { accessMode }).then((response) => response.data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['admin', 'access-config'], data);
+      queryClient.invalidateQueries({ queryKey: ['admin', 'static-qr'] });
+      queryClient.invalidateQueries({ queryKey: ['me', 'access-mode'] });
+    },
+  });
+
   const saveMessage = useMutation({
     mutationFn: ({ id, text, active }: { id: number; text: string; active: boolean }) =>
       api.put<MotivationalMessage>(`/admin/motivations/${id}`, { text, active }).then((r) => r.data),
@@ -125,9 +141,9 @@ export default function AdminSettingsPage() {
     },
   });
 
-  if (pricingQuery.isLoading || messagesQuery.isLoading || reminderTemplateQuery.isLoading) return <Spinner />;
-  if (pricingQuery.error || messagesQuery.error || reminderTemplateQuery.error || !fees || !messagesQuery.data) {
-    return <ErrorBox message={apiError(pricingQuery.error ?? messagesQuery.error ?? reminderTemplateQuery.error).message} />;
+  if (pricingQuery.isLoading || accessConfigQuery.isLoading || messagesQuery.isLoading || reminderTemplateQuery.isLoading) return <Spinner />;
+  if (pricingQuery.error || accessConfigQuery.error || messagesQuery.error || reminderTemplateQuery.error || !fees || !messagesQuery.data || !accessModeDraft) {
+    return <ErrorBox message={apiError(pricingQuery.error ?? accessConfigQuery.error ?? messagesQuery.error ?? reminderTemplateQuery.error).message} />;
   }
 
   const validFees = RATE_FIELDS.every(({ key }) => fees[key].trim() !== '' && Number.isFinite(Number(fees[key])) && Number(fees[key]) >= 0)
@@ -150,6 +166,38 @@ export default function AdminSettingsPage() {
     <div>
       <AdminHeader action={<AdminMenu />} />
       <PageTitle title="Ajustes del gimnasio." subtitle="Tarifas, plazos y mensajes que ven tus atletas." />
+
+      <section className="card mt-6 p-5">
+        <h2 className="display text-[26px]">Control de acceso por QR</h2>
+        <p className="mt-1 text-sm text-muted">Elige un único flujo para registrar las entradas del gimnasio.</p>
+        <Field label="Modo activo">
+          <select
+            value={accessModeDraft}
+            onChange={(event) => setAccessModeDraft(event.target.value as AccessMode)}
+            className="h-14 w-full rounded-2xl border border-line bg-surface px-4 text-[15px] text-ink"
+          >
+            <option value="STATIC_VENUE">QR fijo de sede · el atleta escanea al entrar</option>
+            <option value="PERSONAL_USER">QR personal · recepción escanea al atleta</option>
+          </select>
+        </Field>
+        <p className="mt-2 text-xs text-subtle">
+          {accessModeDraft === 'STATIC_VENUE'
+            ? 'El QR de sede permanece vigente hasta que personal lo regenere desde Accesos.'
+            : 'Cada pase personal se renueva automáticamente y recepción lo valida con la cámara.'}
+        </p>
+        <ErrorBox message={saveAccessMode.error ? apiError(saveAccessMode.error).message : null} />
+        {saveAccessMode.isSuccess && <p className="mt-3 text-sm text-ok">Modo de acceso actualizado.</p>}
+        <Button
+          block
+          className="mt-4"
+          loading={saveAccessMode.isPending}
+          disabled={accessModeDraft === accessConfigQuery.data?.accessMode}
+          onClick={() => saveAccessMode.mutate(accessModeDraft)}
+          icon={<Save className="size-4" />}
+        >
+          Guardar modo de acceso
+        </Button>
+      </section>
 
       <section className="card mt-6 p-5">
         <h2 className="display text-[26px]">Planes de suscripción</h2>

@@ -9,38 +9,21 @@ import { apiError } from '@/lib/api';
 import { fmtKg, fmtNumber, pad2 } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
 import { hapticSuccess } from '@/lib/native';
-import type { Exercise, WorkoutCompleted } from '@/types/api';
+import { useAuth } from '@/lib/auth-store';
+import {
+  deleteActiveWorkoutDraft,
+  enqueueWorkout,
+  getActiveWorkoutDraft,
+  saveActiveWorkoutDraft,
+  workoutDraftKey,
+  type WorkoutDraft,
+  type WorkoutDraftSet,
+} from '@/lib/offline-storage';
+import { requestWorkoutBackgroundSync } from '@/lib/offline-sync';
+import type { CompleteWorkoutInput, Exercise, WorkoutCompleted } from '@/types/api';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseDetailsSheet } from './ExerciseDetailsSheet';
 import { ExerciseThumb } from './ExerciseRow';
-
-interface SetRow {
-  reps: number | null;
-  weightKg: number | null;
-  done: boolean;
-}
-interface Block {
-  key: string;
-  exercise: Exercise;
-  sets: SetRow[];
-}
-interface Draft {
-  routineId: number | null;
-  title: string;
-  startedAt: string;
-  blocks: Block[];
-}
-
-const DRAFT_KEY = 'berserkgym-workout-draft';
-
-function loadDraft(routineId: number | null): Draft | null {
-  try {
-    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
-    return d && d.routineId === routineId ? d : null;
-  } catch {
-    return null;
-  }
-}
 
 function isBodyweight(exercise: Exercise) {
   return exercise.equipmentType.toLowerCase().includes('corporal') || exercise.equipmentType.toLowerCase() === 'body weight';
@@ -50,15 +33,19 @@ function isBodyweight(exercise: Exercise) {
 export default function WorkoutSessionPage() {
   const [params] = useSearchParams();
   const routineId = params.get('routine') ? Number(params.get('routine')) : null;
-  const { data: routine, isLoading } = useRoutine(routineId ?? undefined);
+  const { data: routine, isLoading, error: routineError } = useRoutine(routineId ?? undefined);
   const { data: me, isLoading: meLoading } = useMe();
-  const [draft, setDraft] = useState<Draft | null>(() => loadDraft(routineId));
+  const userId = useAuth((state) => state.user?.id);
+  const [draft, setDraft] = useState<WorkoutDraft | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
   const [picker, setPicker] = useState(false);
   const [detailExerciseId, setDetailExerciseId] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [now, setNow] = useState(Date.now());
   const [result, setResult] = useState<WorkoutCompleted | null>(null);
+  const [queuedOffline, setQueuedOffline] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const complete = useCompleteWorkout();
   const navigate = useNavigate();
   const exerciseIds = useMemo(() => [...new Set(draft?.blocks.map((block) => block.exercise.id) ?? [])], [draft]);
@@ -68,30 +55,67 @@ export default function WorkoutSessionPage() {
     [progressionQuery.data],
   );
 
-  // Inicializar desde la rutina (o sesión libre) si no hay borrador
   useEffect(() => {
-    if (draft) return;
-    if (meLoading) return;
-    if (routineId && !routine) return;
-    setDraft({
-      routineId,
-      title: routine?.routine.name ?? 'Entrenamiento libre',
-      startedAt: new Date().toISOString(),
-      blocks: (routine?.exercises ?? []).map((e) => ({
-        key: `${e.id}`,
-        exercise: e.exercise,
-        sets: Array.from({ length: e.sets }, () => ({
-          reps: e.reps,
-          weightKg: e.weightKg ?? (isBodyweight(e.exercise) ? me?.weightKg ?? null : null),
-          done: false,
-        })),
-      })),
-    });
-  }, [routine, routineId, draft, me?.weightKg, meLoading]);
+    let cancelled = false;
+    setDraftReady(false);
+    if (!userId || meLoading || (routineId && isLoading)) return;
+
+    void getActiveWorkoutDraft(userId, routineId)
+      .then((saved) => {
+        if (cancelled) return;
+        if (saved) {
+          setDraft(saved.draft);
+          setNote(saved.note);
+          setPhotos(saved.photos);
+        } else if (routineId && !routine) {
+          setDraftReady(true);
+          return;
+        } else {
+          setDraft({
+            routineId,
+            title: routine?.routine.name ?? 'Entrenamiento libre',
+            startedAt: new Date().toISOString(),
+            clientMutationId: crypto.randomUUID(),
+            blocks: (routine?.exercises ?? []).map((e) => ({
+              key: `${e.id}`,
+              exercise: e.exercise,
+              sets: Array.from({ length: e.sets }, () => ({
+                reps: e.reps,
+                weightKg: e.weightKg ?? (isBodyweight(e.exercise) ? me?.weightKg ?? null : null),
+                done: false,
+              })),
+            })),
+          });
+        }
+        setDraftReady(true);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setStorageError(error instanceof Error ? error.message : 'No se pudo recuperar el entrenamiento guardado.');
+          setDraftReady(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [routine, routineId, userId, me?.weightKg, meLoading, isLoading]);
 
   useEffect(() => {
-    if (draft && !result) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  }, [draft, result]);
+    if (!draftReady || !draft || !userId || result || queuedOffline) return;
+    setStorageError(null);
+    void saveActiveWorkoutDraft({
+      key: workoutDraftKey(userId, draft.routineId),
+      userId,
+      routineId: draft.routineId,
+      draft,
+      note,
+      photos,
+      updatedAt: new Date().toISOString(),
+    }).catch((error: unknown) => {
+      setStorageError(error instanceof Error ? error.message : 'No se pudo guardar el entrenamiento en este dispositivo.');
+    });
+  }, [draft, draftReady, note, photos, queuedOffline, result, userId]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -103,34 +127,86 @@ export default function WorkoutSessionPage() {
     return { sets: done.length, volume: done.reduce((acc, s) => acc + (s.reps ?? 0) * (s.weightKg ?? 0), 0) };
   }, [draft]);
 
-  if ((routineId && isLoading) || !draft) return <Spinner />;
+  if ((routineId && isLoading) || !draftReady || (meLoading && !userId)) return <Spinner />;
+  if (!draft) {
+    return (
+      <div className="pb-10">
+        <BackBar />
+        <ErrorBox message={storageError ?? (routineId ? apiError(routineError).message : 'No se pudo iniciar el entrenamiento.')} />
+      </div>
+    );
+  }
 
   const elapsed = Math.max(0, Math.floor((now - new Date(draft.startedAt).getTime()) / 1000));
-  const update = (fn: (d: Draft) => Draft) => setDraft((d) => (d ? fn(structuredClone(d)) : d));
-  const setField = (bi: number, si: number, patch: Partial<SetRow>) =>
+  const update = (fn: (d: WorkoutDraft) => WorkoutDraft) => setDraft((d) => (d ? fn(structuredClone(d)) : d));
+  const setField = (bi: number, si: number, patch: Partial<WorkoutDraftSet>) =>
     update((d) => {
       Object.assign(d.blocks[bi].sets[si], patch);
       return d;
     });
 
+  const queueForOfflineSync = async (body: CompleteWorkoutInput) => {
+    if (!userId) {
+      setStorageError('Inicia sesión para guardar el entrenamiento pendiente.');
+      return;
+    }
+    try {
+      await enqueueWorkout(userId, body);
+      await deleteActiveWorkoutDraft(userId, draft.routineId);
+      requestWorkoutBackgroundSync();
+      setQueuedOffline(true);
+    } catch (error) {
+      setStorageError(error instanceof Error ? error.message : 'No se pudo guardar la sesión para sincronizar.');
+    }
+  };
+
   const finish = () => {
-    const sets = draft.blocks.flatMap((b) =>
-      b.sets.filter((s) => s.done && (s.reps ?? 0) > 0).map((s, i) => ({ exerciseId: b.exercise.id, setNumber: i + 1, reps: s.reps ?? 0, weightKg: s.weightKg ?? 0 })),
+    if (queuedOffline) return;
+    const sets = draft.blocks.flatMap((block) =>
+      block.sets.flatMap((set, index) =>
+        set.done && (set.reps ?? 0) > 0
+          ? [{ exerciseId: block.exercise.id, setNumber: index + 1, reps: set.reps ?? 0, weightKg: set.weightKg ?? 0 }]
+          : [],
+      ),
     );
-    complete.mutate(
-      { routineId: draft.routineId, title: draft.title, note: note || null, images: photos, startedAt: draft.startedAt, finishedAt: new Date().toISOString(), sets },
-      {
-        onSuccess: (r) => {
-          localStorage.removeItem(DRAFT_KEY);
-          setResult(r);
+    const body: CompleteWorkoutInput = {
+      routineId: draft.routineId,
+      title: draft.title,
+      note: note || null,
+      images: photos,
+      startedAt: draft.startedAt,
+      finishedAt: new Date().toISOString(),
+      sets,
+      clientMutationId: draft.clientMutationId,
+    };
+    if (!navigator.onLine) {
+      void queueForOfflineSync(body);
+      return;
+    }
+    complete.mutate(body, {
+      onSuccess: async (response) => {
+        try {
+          if (userId) await deleteActiveWorkoutDraft(userId, draft.routineId);
+          setResult(response);
           hapticSuccess();
-        },
+        } catch (error) {
+          setStorageError(error instanceof Error ? error.message : 'El entrenamiento se guardó, pero no se pudo limpiar el borrador local.');
+          setResult(response);
+        }
       },
-    );
+      onError: (error) => {
+        const status = apiError(error).status;
+        if (status === 0 || status >= 500) void queueForOfflineSync(body);
+      },
+    });
   };
 
   const discard = () => {
-    localStorage.removeItem(DRAFT_KEY);
+    if (userId) {
+      void deleteActiveWorkoutDraft(userId, draft.routineId).catch((error: unknown) => {
+        setStorageError(error instanceof Error ? error.message : 'No se pudo descartar el borrador local.');
+      });
+    }
     navigate(-1);
   };
 
@@ -289,9 +365,10 @@ export default function WorkoutSessionPage() {
       </div>
 
       <div className="mt-6 space-y-3">
+        <ErrorBox message={storageError} />
         <ErrorBox message={progressionQuery.error ? `No se pudo cargar la sugerencia: ${apiError(progressionQuery.error).message}` : null} />
         <ErrorBox message={complete.error ? apiError(complete.error).message : null} />
-        <Button block loading={complete.isPending} disabled={stats.sets === 0} onClick={finish} icon={<Check className="size-4" />}>
+        <Button block loading={complete.isPending} disabled={stats.sets === 0 || queuedOffline} onClick={finish} icon={<Check className="size-4" />}>
           Completar entrenamiento
         </Button>
         {stats.sets === 0 && <p className="text-center text-xs text-subtle">Marca al menos una serie como completada.</p>}
@@ -315,6 +392,19 @@ export default function WorkoutSessionPage() {
 
       <Sheet open={!!result} onClose={() => navigate('/')}>
         {result && <CompletionSummary result={result} onDone={() => navigate('/')} />}
+      </Sheet>
+
+      <Sheet open={queuedOffline} onClose={() => navigate('/train')}>
+        <div className="py-5 text-center">
+          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-brand-soft text-brand">
+            <Check className="size-8" />
+          </div>
+          <h2 className="display mt-4 text-3xl">Entrenamiento guardado</h2>
+          <p className="mt-2 text-sm text-muted">
+            Se sincronizará automáticamente cuando vuelva la conexión. No cierres sesión antes de que termine.
+          </p>
+          <Button block className="mt-5" onClick={() => navigate('/train')}>Continuar</Button>
+        </div>
       </Sheet>
     </div>
   );

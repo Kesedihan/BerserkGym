@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMyRoutines } from '@/api/hooks';
 import { Badge, Button, Card, EmptyState, PhotoBackdrop, Sheet, Spinner } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, apiError } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 import type { RoutineSummary } from '@/types/api';
 
 export function MyRoutinesTab() {
-  const { data, isLoading } = useMyRoutines();
+  const { data, isLoading, error } = useMyRoutines();
   const navigate = useNavigate();
   const [menu, setMenu] = useState<RoutineSummary | null>(null);
   const qc = useQueryClient();
@@ -22,6 +22,7 @@ export function MyRoutinesTab() {
   });
 
   if (isLoading) return <Spinner />;
+  if (error && !data) return <div className="card p-4 text-sm text-danger">{apiError(error).message}</div>;
   const [first, ...rest] = data ?? [];
 
   return (

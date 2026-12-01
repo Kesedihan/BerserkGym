@@ -30,9 +30,9 @@ export const ADMIN_NAV: NavItem[] = [
   { to: '/admin/settings', label: 'Ajustes', icon: Settings },
 ];
 
-export const TRAINER_TOOLS: NavItem[] = [
+export const TRAINER_NAV: NavItem[] = [
   { to: '/admin/users', label: 'Socios', icon: Users },
-  { to: '/admin/access', label: 'Accesos', icon: ScanLine },
+  { to: '/admin/access', label: 'Accesos', icon: ScanLine, center: true },
   { to: '/admin/routines', label: 'Rutinas', icon: Dumbbell },
   { to: '/admin/medals', label: 'Medallas', icon: Award },
 ];
@@ -61,7 +61,8 @@ export function Shell({ nav, tools }: { nav: NavItem[]; tools?: NavItem[] }) {
   const user = useAuth((s) => s.user);
   const location = useLocation();
   const navigate = useNavigate();
-  const showModuleSwitch = user?.role === 'RECEPTION' && user.athleteAccess;
+  const isTrainer = user?.role === 'TRAINER';
+  const showModuleSwitch = isTrainer || (user?.role === 'RECEPTION' && user.athleteAccess);
   const athleteModuleActive = !location.pathname.startsWith('/admin');
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-7xl">
@@ -73,10 +74,10 @@ export function Shell({ nav, tools }: { nav: NavItem[]; tools?: NavItem[] }) {
               <button
                 type="button"
                 aria-pressed={!athleteModuleActive}
-                onClick={() => navigate('/admin')}
+                onClick={() => navigate(isTrainer ? '/admin/users' : '/admin')}
                 className={cx('rounded-xl px-3 py-2 text-sm font-semibold transition', !athleteModuleActive ? 'bg-surface-3 text-ink' : 'text-muted')}
               >
-                Módulo Recepción
+                {isTrainer ? 'Módulo Entrenador' : 'Módulo Recepción'}
               </button>
               <button
                 type="button"

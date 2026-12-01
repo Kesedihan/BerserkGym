@@ -19,6 +19,7 @@ export function AppHeader({ action }: { action?: ReactNode }) {
 export function AdminHeader({ action, back }: { action?: ReactNode; back?: { label: string; to?: string } }) {
   const user = useAuth((s) => s.user);
   const navigate = useNavigate();
+  const moduleLabel = user?.role === 'TRAINER' ? 'Módulo Entrenador' : 'Modo gestión';
   return (
     <>
       <header className="mb-5 flex items-center justify-between lg:hidden">
@@ -27,7 +28,7 @@ export function AdminHeader({ action, back }: { action?: ReactNode; back?: { lab
       </header>
       <div className="mb-4 flex min-w-0 items-center justify-between gap-2">
         <Badge tone="gold" className="px-2.5 py-1.5 text-[11px]">
-          Modo gestión
+          {moduleLabel}
         </Badge>
         <span className="truncate text-right text-xs text-muted">
           {user?.fullName.split(' ')[0]} · {user?.role === 'TRAINER' ? 'Entrenador' : user?.role === 'RECEPTION' ? 'Recepción' : 'Administrador'}

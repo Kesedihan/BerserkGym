@@ -1,18 +1,20 @@
 import { ArrowRight, BadgeCheck, Lock, MessageSquare, UserRound } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCoach } from '@/api/hooks';
-import { Avatar, Badge, Button, cx, EmptyState, ProgressBar, Spinner } from '@/components/ui';
+import { Avatar, Badge, Button, cx, EmptyState, ErrorBox, ProgressBar, Spinner } from '@/components/ui';
+import { apiError } from '@/lib/api';
 import { fmtDate, fmtKg } from '@/lib/format';
 import { DAY_LETTER, DAYS } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-store';
 
 /** HU-05: rutinas personalizadas que el entrenador asignó al atleta. */
 export function CoachTab() {
-  const { data, isLoading } = useCoach();
+  const { data, isLoading, error } = useCoach();
   const navigate = useNavigate();
   const me = useAuth((s) => s.user);
 
   if (isLoading) return <Spinner />;
+  if (error && !data) return <ErrorBox message={apiError(error).message} />;
   if (!data || (!data.plan && !data.routines.length)) {
     return (
       <EmptyState

@@ -19,7 +19,7 @@ export async function initNativeShell() {
 }
 
 /** Pide permiso de notificaciones y registra el token en la API (RF-17: recordatorios de pago). */
-export async function registerPush() {
+export async function registerPush(onAction?: (url: string) => void) {
   if (!isNative()) return;
   const { PushNotifications } = await import('@capacitor/push-notifications');
   const perm = await PushNotifications.checkPermissions();
@@ -28,14 +28,32 @@ export async function registerPush() {
   await PushNotifications.removeAllListeners();
   await PushNotifications.addListener('registration', async ({ value }) => {
     pushToken = value;
-    await api.post('/devices', { token: value, platform: platform() }).catch(() => undefined);
+    try {
+      await api.post('/devices', { token: value, platform: platform() });
+    } catch (error) {
+      console.error('No se pudo registrar el dispositivo para notificaciones.', error);
+    }
+  });
+  await PushNotifications.addListener('registrationError', (error) => {
+    console.error('No se pudo obtener el token push del dispositivo.', error);
+  });
+  await PushNotifications.addListener('pushNotificationReceived', (notification) => {
+    window.dispatchEvent(new CustomEvent('native-push-received', { detail: notification }));
+  });
+  await PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
+    const url = notification.data?.actionUrl ?? notification.data?.url;
+    if (typeof url === 'string' && url.length > 0) onAction?.(url);
   });
   await PushNotifications.register();
 }
 
 export async function unregisterPush() {
   if (!isNative() || !pushToken) return;
-  await api.delete(`/devices/${encodeURIComponent(pushToken)}`).catch(() => undefined);
+  try {
+    await api.delete(`/devices/${encodeURIComponent(pushToken)}`);
+  } catch (error) {
+    console.error('No se pudo eliminar el token push del servidor.', error);
+  }
   pushToken = null;
 }
 

@@ -17,12 +17,15 @@ public class NotificationService {
     private final NotificationRepository notifications;
     private final DeviceTokenRepository devices;
     private final PushSender push;
+    private final WebPushSender webPush;
     private final Clock clock;
 
-    public NotificationService(NotificationRepository notifications, DeviceTokenRepository devices, PushSender push, Clock clock) {
+    public NotificationService(NotificationRepository notifications, DeviceTokenRepository devices, PushSender push,
+                               WebPushSender webPush, Clock clock) {
         this.notifications = notifications;
         this.devices = devices;
         this.push = push;
+        this.webPush = webPush;
         this.clock = clock;
     }
 
@@ -53,16 +56,22 @@ public class NotificationService {
         n.setCreatedAt(clock.instant());
         notifications.save(n);
         if (sendPush) {
-            List<String> tokens = devices.findByUserId(user.getId()).stream().map(DeviceToken::getToken).toList();
+            List<DeviceToken> mobileDevices = devices.findByUserIdAndPlatformIn(user.getId(), List.of("ANDROID", "IOS"));
+            List<String> tokens = mobileDevices.stream().map(DeviceToken::getToken).toList();
             if (!tokens.isEmpty()) {
                 Map<String, String> data = new HashMap<>();
                 data.put("type", type.name());
-                if (actionUrl != null) {
-                    data.put("actionUrl", actionUrl);
-                }
+                data.put("actionUrl", actionUrl == null ? "/" : actionUrl);
                 List<String> invalid = push.send(tokens, title, body, data);
                 if (!invalid.isEmpty()) {
                     devices.deleteByTokenIn(invalid);
+                }
+            }
+            List<DeviceToken> webSubscriptions = devices.findByUserIdAndPlatformIn(user.getId(), List.of("WEB"));
+            if (!webSubscriptions.isEmpty()) {
+                List<String> invalid = webPush.send(webSubscriptions, title, body, dataFor(type, actionUrl));
+                if (!invalid.isEmpty()) {
+                    devices.deleteByWebPushEndpointIn(invalid);
                 }
             }
         }
@@ -93,16 +102,52 @@ public class NotificationService {
 
     @Transactional
     public void registerDevice(User user, String token, String platform) {
+        if (token == null || token.isBlank() || !List.of("ANDROID", "IOS").contains(platform)) {
+            throw ApiException.badRequest("INVALID_DEVICE", "Token móvil o plataforma no válidos");
+        }
         DeviceToken d = devices.findByToken(token).orElseGet(DeviceToken::new);
         d.setUser(user);
         d.setToken(token);
         d.setPlatform(platform);
+        d.setWebPushEndpoint(null);
+        d.setWebPushP256dh(null);
+        d.setWebPushAuth(null);
         d.setLastSeenAt(clock.instant());
         devices.save(d);
     }
 
     @Transactional
-    public void unregisterDevice(String token) {
-        devices.deleteByTokenIn(List.of(token));
+    public void registerWebPush(User user, String endpoint, String p256dh, String auth) {
+        if (endpoint == null || p256dh == null || auth == null
+                || endpoint.isBlank() || p256dh.isBlank() || auth.isBlank()
+                || !endpoint.startsWith("https://")) {
+            throw ApiException.badRequest("INVALID_WEB_PUSH_SUBSCRIPTION", "La suscripción Web Push no es válida");
+        }
+        DeviceToken d = devices.findByWebPushEndpoint(endpoint).orElseGet(DeviceToken::new);
+        d.setUser(user);
+        d.setToken(null);
+        d.setPlatform("WEB");
+        d.setWebPushEndpoint(endpoint);
+        d.setWebPushP256dh(p256dh);
+        d.setWebPushAuth(auth);
+        d.setLastSeenAt(clock.instant());
+        devices.save(d);
+    }
+
+    @Transactional
+    public void unregisterDevice(Long userId, String token) {
+        devices.deleteByUserIdAndToken(userId, token);
+    }
+
+    @Transactional
+    public void unregisterWebPush(Long userId, String endpoint) {
+        devices.deleteByUserIdAndWebPushEndpoint(userId, endpoint);
+    }
+
+    private static Map<String, String> dataFor(NotificationType type, String actionUrl) {
+        Map<String, String> data = new HashMap<>();
+        data.put("type", type.name());
+        data.put("actionUrl", actionUrl == null ? "/" : actionUrl);
+        return data;
     }
 }

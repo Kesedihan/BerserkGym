@@ -1,27 +1,36 @@
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Info, Lock, RefreshCw } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQrPass } from '@/api/hooks';
+import { useAccessMode, useQrPass } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
 import { Button, cx, ErrorBox, PageTitle, Spinner } from '@/components/ui';
-import { apiError } from '@/lib/api';
+import { api, apiError } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
+import type { AccessResult } from '@/types/api';
+import { QrScanner } from '../admin/QrScanner';
 
 /** HU-03 / RF-05: pase de ingreso. El QR es un token firmado que caduca en minutos y se renueva solo. */
 export default function QrPassPage() {
-  const { data, isLoading, error, refetch, isFetching } = useQrPass();
+  const accessMode = useAccessMode();
+  const personalPass = useQrPass(accessMode.data === 'PERSONAL_USER');
   const navigate = useNavigate();
   const [secondsLeft, setSecondsLeft] = useState(0);
 
   useEffect(() => {
-    if (!data) return;
-    const tick = () => setSecondsLeft(Math.max(0, Math.round((new Date(data.expiresAt).getTime() - Date.now()) / 1000)));
+    if (!personalPass.data) return;
+    const tick = () => setSecondsLeft(Math.max(0, Math.round((new Date(personalPass.data.expiresAt).getTime() - Date.now()) / 1000)));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [data]);
+  }, [personalPass.data]);
 
+  if (accessMode.isLoading) return <Spinner />;
+  if (accessMode.error || !accessMode.data) return <ErrorBox message={apiError(accessMode.error).message} />;
+  if (accessMode.data === 'STATIC_VENUE') return <VenueCheckInPage />;
+
+  const { data, isLoading, error, refetch, isFetching } = personalPass;
   const status = data?.subscription.status;
   const expired = status === 'EXPIRED';
 
@@ -91,6 +100,62 @@ export default function QrPassPage() {
             </Button>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+function VenueCheckInPage() {
+  const busy = useRef(false);
+  const [result, setResult] = useState<AccessResult | null>(null);
+  const checkIn = useMutation({
+    mutationFn: (token: string) => api.post<AccessResult>('/access/check-in/venue', { token }).then((response) => response.data),
+    onSuccess: setResult,
+    onSettled: () => {
+      busy.current = false;
+    },
+  });
+
+  return (
+    <div className="mx-auto max-w-md">
+      <BackBar label="Ingreso al gimnasio" />
+      <PageTitle title="Registra tu ingreso." subtitle="Escanea el QR fijo de recepción para validar tu membresía." />
+      <div className="mt-5">
+        <QrScanner
+          paused={checkIn.isPending || result !== null}
+          onScan={(token) => {
+            if (busy.current) return;
+            busy.current = true;
+            checkIn.mutate(token);
+          }}
+        />
+      </div>
+      {checkIn.isPending && <Spinner className="py-4" />}
+      <ErrorBox message={checkIn.error ? apiError(checkIn.error).message : null} />
+      {result && (
+        <section className={cx('card mt-5 border p-5', result.granted ? 'border-ok' : 'border-danger')}>
+          <h2 className={cx('display text-2xl', result.granted ? 'text-ok' : 'text-danger')}>
+            {result.granted ? 'Ingreso permitido' : 'Ingreso denegado'}
+          </h2>
+          <p className="mt-2 text-sm text-muted">{result.message}</p>
+          {result.subscription && (
+            <p className="mt-2 text-xs text-subtle">
+              Membresía: {result.subscription.status === 'EXPIRED' ? 'vencida' : 'vigente'}
+              {result.subscription.expiresAt ? ` · hasta ${fmtDate(result.subscription.expiresAt)}` : ''}
+            </p>
+          )}
+          <Button
+            block
+            className="mt-4"
+            variant="secondary"
+            onClick={() => {
+              setResult(null);
+              checkIn.reset();
+            }}
+          >
+            Escanear de nuevo
+          </Button>
+        </section>
       )}
     </div>
   );

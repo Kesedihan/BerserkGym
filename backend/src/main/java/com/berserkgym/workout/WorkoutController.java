@@ -7,7 +7,9 @@ import com.berserkgym.workout.WorkoutDtos.*;
 import jakarta.validation.Valid;
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,9 +25,20 @@ public class WorkoutController {
 
     /** CU-02: "Completar Entrenamiento". */
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public WorkoutCompleted complete(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody CompleteWorkoutRequest req) {
-        return service.complete(me.id(), req);
+    public ResponseEntity<WorkoutCompleted> complete(@AuthenticationPrincipal AuthUser me,
+                                                      @Valid @RequestBody CompleteWorkoutRequest req) {
+        if (req.clientMutationId() != null) {
+            var prior = service.completion(me.id(), req.clientMutationId());
+            if (prior.isPresent()) return ResponseEntity.ok(prior.get());
+        }
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(service.complete(me.id(), req));
+        } catch (DataIntegrityViolationException e) {
+            if (req.clientMutationId() == null) throw e;
+            return service.completion(me.id(), req.clientMutationId())
+                    .map(ResponseEntity::ok)
+                    .orElseThrow(() -> e);
+        }
     }
 
     @GetMapping("/mine")

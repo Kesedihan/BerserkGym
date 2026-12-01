@@ -22,5 +22,5 @@ public record AppProperties(
 
     public record Admin(String phone, String password, String fullName, String nickname) {}
 
-    public record Push(String fcmCredentialsPath) {}
+    public record Push(String fcmCredentialsPath, String vapidPublicKey, String vapidPrivateKey, String vapidSubject) {}
 }

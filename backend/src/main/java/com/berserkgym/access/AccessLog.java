@@ -14,7 +14,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class AccessLog {
 
-    public enum Method { QR, MANUAL }
+    public enum Method { QR, MANUAL, SELF_QR }
 
     public enum Reason { ACTIVE, EXPIRING, EXPIRED, DISABLED }
 

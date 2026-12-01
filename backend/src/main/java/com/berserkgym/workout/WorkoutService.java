@@ -28,6 +28,8 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * CU-02: registrar entrenamiento. En una sola transacción guarda la sesión y actualiza rangos musculares,
@@ -46,10 +48,11 @@ public class WorkoutService {
     private final XpService xp;
     private final ChallengeService challenges;
     private final Clock clock;
+    private final JsonMapper objectMapper;
 
     public WorkoutService(WorkoutSessionRepository sessions, WorkoutSetRepository sets, ExerciseRepository exercises,
                           RoutineRepository routines, UserRepository users, RankService ranks, StreakService streaks,
-                          XpService xp, ChallengeService challenges, Clock clock) {
+                          XpService xp, ChallengeService challenges, Clock clock, JsonMapper objectMapper) {
         this.sessions = sessions;
         this.sets = sets;
         this.exercises = exercises;
@@ -60,10 +63,15 @@ public class WorkoutService {
         this.xp = xp;
         this.challenges = challenges;
         this.clock = clock;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
     public WorkoutCompleted complete(Long userId, CompleteWorkoutRequest req) {
+        if (req.clientMutationId() != null) {
+            Optional<WorkoutCompleted> prior = completion(userId, req.clientMutationId());
+            if (prior.isPresent()) return prior.get();
+        }
         User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Usuario"));
         Instant now = clock.instant();
         Instant finished = req.finishedAt() != null ? req.finishedAt() : now;
@@ -116,6 +124,7 @@ public class WorkoutService {
         session.setStartedAt(started);
         session.setFinishedAt(finished);
         session.setDurationMin(duration);
+        session.setClientMutationId(req.clientMutationId());
 
         Map<Long, Integer> setCounter = new HashMap<>();
         Map<MuscleGroup, Double> volumeByMuscle = new EnumMap<>(MuscleGroup.class);
@@ -161,7 +170,7 @@ public class WorkoutService {
             session.setPrExercise(byId.get(pr.exerciseId()));
             session.setPrWeightKg(pr.weightKg());
         }
-        sessions.save(session);
+        sessions.saveAndFlush(session);
         if (routine != null) {
             routine.setLastPerformedAt(finished);
         }
@@ -177,8 +186,36 @@ public class WorkoutService {
         gained += user.getXp() - xpBeforeChallenges;
 
         LevelInfo level = LevelInfo.of(user.getXp());
-        return new WorkoutCompleted(session.getId(), session.getTotalVolumeKg(), duration, gained, level,
+        WorkoutCompleted result = new WorkoutCompleted(session.getId(), session.getTotalVolumeKg(), duration, gained, level,
                 level.level() > levelBefore, streak, rankUps, pr, completed);
+        session.setCompletionResult(serializeCompletion(result));
+        sessions.saveAndFlush(session);
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<WorkoutCompleted> completion(Long userId, UUID clientMutationId) {
+        return sessions.findByUserIdAndClientMutationId(userId, clientMutationId)
+                .map(session -> deserializeCompletion(session.getCompletionResult()));
+    }
+
+    private String serializeCompletion(WorkoutCompleted result) {
+        try {
+            return objectMapper.writeValueAsString(result);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("No se pudo guardar el resultado del entrenamiento", e);
+        }
+    }
+
+    private WorkoutCompleted deserializeCompletion(String result) {
+        if (result == null || result.isBlank()) {
+            throw new IllegalStateException("El resultado idempotente del entrenamiento no está disponible");
+        }
+        try {
+            return objectMapper.readValue(result, WorkoutCompleted.class);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("No se pudo recuperar el resultado del entrenamiento", e);
+        }
     }
 
     @Transactional(readOnly = true)

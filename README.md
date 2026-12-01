@@ -90,15 +90,20 @@ npm test
 ## Instalar como PWA
 
 La web se puede instalar desde un navegador compatible cuando se sirve por HTTPS (localhost también es válido
-para desarrollo). Para probar la instalación y las actualizaciones localmente, ejecuta `npm run build` y
+para desarrollo). En iPhone/iPad se debe abrir desde Safari y agregar a inicio; esto habilita las notificaciones
+push web en versiones compatibles de iOS. Para probar la instalación y las actualizaciones localmente, ejecuta `npm run build` y
 `npm run preview`; Vite no registra un service worker en modo `dev`. En navegadores que exponen
 `beforeinstallprompt`, BerserkGym muestra el botón de instalación y solo abre el aviso después de que el usuario
 lo pulsa. Si no está disponible, ofrece instrucciones: en iOS, abre la web en Safari y toca **Compartir** →
 **Añadir a pantalla de inicio**; en otros navegadores, usa el menú **Instalar** o **Añadir a pantalla principal**.
 
-El service worker precachea el shell y los recursos estáticos; no almacena respuestas de la API, autenticación
-ni datos personales. Si detecta una nueva versión, muestra una opción para actualizar. La recarga se bloquea
-mientras haya una mutación pendiente o cambios de formulario sin guardar.
+El service worker precachea el shell y los recursos estáticos. Las rutinas consultadas, el borrador activo y la
+cola de entrenamientos pendientes se guardan en IndexedDB, particionados por usuario; no se guardan credenciales
+en el service worker. Al recuperar conexión o abrir de nuevo la app, las sesiones pendientes se envían con un
+identificador idempotente para evitar duplicados. Cuando el navegador soporta Background Sync, el service worker
+avisa a una ventana abierta para iniciar el envío; sin una ventana autenticada, la sincronización ocurre al abrir
+la app. Si detecta una nueva versión, muestra una opción para actualizar. La recarga se bloquea mientras haya una
+mutación pendiente o cambios de formulario sin guardar.
 
 ## App móvil (Capacitor)
 
@@ -118,7 +123,7 @@ npm run cap:android
 
 - **iOS** requiere macOS con Xcode: `npx cap add ios && npm run cap:ios`.
 - **Recarga en vivo en el móvil**: `CAP_SERVER_URL=http://<IP>:5173 npx cap sync` y `npm run dev`.
-- **Push**: necesita Firebase (ver "Pendiente de configurar").
+- **Push móvil**: necesita Firebase (ver "Pendiente de configurar"). Para Web Push se configuran las claves VAPID.
 
 ## Despliegue en Render
 
@@ -162,6 +167,7 @@ Se leen del entorno o de `backend/.env` (plantilla en `backend/.env.example`).
 | `CORS_ORIGINS` | localhost + Capacitor | Orígenes permitidos |
 | `FRONTEND_URL` | `http://localhost:5173` | Enlaces en correos de recuperación |
 | `FCM_CREDENTIALS_PATH` | vacío | JSON de cuenta de servicio de Firebase para push reales |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | vacío / vacío / `mailto:admin@berserkgym.app` | Claves VAPID para notificaciones Web Push; genera el par con `web-push generate-vapid-keys` |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | vacío / `587` | SMTP para el código de recuperación por correo |
 | `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM` | vacío | Twilio para el código de recuperación por SMS |
 
@@ -205,12 +211,15 @@ se reflejan en los socios del mismo período.
 El Administrador también puede crear cuentas de **Recepción** desde Ajustes o asignar ese rol desde Socios.
 Recepción tiene acceso a Panel, Socios, Accesos, Equipos, Ajustes y Medallas. El acceso al módulo Atleta se asigna
 por separado desde la ficha de Recepción; cuando está habilitado aparece un selector para alternar entre módulos.
+El rol de **Entrenador** inicia en su módulo independiente, con Socios, Accesos, Rutinas y Medallas; desde el selector
+puede cambiar al módulo Atleta, consultar su pase y registrar su ingreso escaneando el QR fijo de sede cuando ese
+modo esté activo.
 
 ## Pendiente de configurar (necesita tus credenciales)
 
 | Qué | Estado actual | Qué falta |
 |---|---|---|
-| Notificaciones push (RF-17) | Se guardan en la app (campana) y se registran tokens de dispositivo; el envío se simula en el log | Proyecto Firebase: `google-services.json` en `frontend/android/app/` y `FCM_CREDENTIALS_PATH` en la API |
+| Notificaciones push (RF-17) | FCM nativo y Web Push se despachan cuando están configurados; si faltan credenciales se registra el fallback en el log | Android: `google-services.json` y `FCM_CREDENTIALS_PATH`; Web: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` |
 | Recuperación de contraseña por SMS/correo (RF-02) | Implementada con SMTP y Twilio; sin credenciales el código se escribe en el log de la API | Variables `MAIL_*` y/o `TWILIO_*` (ver `backend/.env.example`) |
 | Fotos del diseño | Las tarjetas usan degradados de marca | Exportar imágenes de Figma a `frontend/public/images/` (`welcome.jpg`) o rellenar `imageUrl` de rutinas, ejercicios y retos |
 | Pagos online | Las renovaciones se registran en recepción (CU-04) | No forma parte del alcance actual |

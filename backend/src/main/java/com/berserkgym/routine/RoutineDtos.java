@@ -80,6 +80,6 @@ public final class RoutineDtos {
                               @NotNull LocalDate endDate, @Min(1) @Max(7) int sessionsPerWeek) {}
 
     /** Pestaña "Entrenador" del atleta (RF-07 / HU-05). */
-    public record CoachView(PlanDto plan, List<RoutineSummary> routines, RoutineDetail today, DayOfWeek todayDay,
-                            String latestNote, UserSummary coach) {}
+    public record CoachView(PlanDto plan, List<RoutineSummary> routines, List<RoutineDetail> routineDetails,
+                            RoutineDetail today, DayOfWeek todayDay, String latestNote, UserSummary coach) {}
 }

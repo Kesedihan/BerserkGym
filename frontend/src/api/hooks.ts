@@ -1,5 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth-store';
+import { cacheRoutine, getCachedRoutine, getCachedRoutines } from '@/lib/offline-storage';
 import type * as T from '@/types/api';
 
 const get = <R>(url: string, params?: object) => api.get<R>(url, { params }).then((r) => r.data);
@@ -27,13 +30,27 @@ export const useWeight = (months: number, profileId?: number) =>
     placeholderData: keepPreviousData,
   });
 
-export const useQrPass = () =>
+export const useQrPass = (enabled = true) =>
   useQuery({
     queryKey: ['qr'],
     queryFn: () => get<T.QrPass>('/me/qr'),
     // El token del QR caduca en minutos: se renueva solo mientras la pantalla está abierta.
     refetchInterval: (q) => (q.state.data ? q.state.data.refreshInSeconds * 1000 : 60_000),
     gcTime: 0,
+    enabled,
+  });
+
+export const useAccessMode = () =>
+  useQuery({ queryKey: ['me', 'access-mode'], queryFn: () => get<T.AccessMode>('/me/access-mode') });
+
+export const useAccessConfig = () =>
+  useQuery({ queryKey: ['admin', 'access-config'], queryFn: () => get<T.AccessConfig>('/admin/access/config') });
+
+export const useStaticVenueQr = (enabled = true) =>
+  useQuery({
+    queryKey: ['admin', 'static-qr'],
+    queryFn: () => get<T.StaticVenueQr>('/admin/access/static-qr'),
+    enabled,
   });
 
 export const useRanks = () => useQuery({ queryKey: ['ranks'], queryFn: () => get<T.RanksView>('/ranks/me') });
@@ -65,16 +82,85 @@ export const usePublicAttendance = (profileId: number | undefined, months = 6) =
 export const useNotifications = () =>
   useQuery({ queryKey: ['notifications'], queryFn: () => get<{ unread: number; items: T.NotificationDto[] }>('/notifications') });
 
+function isNetworkFailure(error: unknown): boolean {
+  return axios.isAxiosError(error) && !error.response;
+}
+
 // Rutinas y ejercicios
-export const useMyRoutines = () => useQuery({ queryKey: ['routines', 'mine'], queryFn: () => get<T.RoutineSummary[]>('/routines/mine') });
+export const useMyRoutines = () => {
+  const userId = useAuth((state) => state.user?.id);
+  return useQuery({
+    queryKey: ['routines', 'mine', userId],
+    queryFn: async () => {
+      try {
+        return await get<T.RoutineSummary[]>('/routines/mine');
+      } catch (error) {
+        if (!userId || !isNetworkFailure(error)) throw error;
+        const cached = await getCachedRoutines(userId);
+        const routines = cached
+          .filter((entry) => entry.kind === 'PERSONAL' && entry.detail.routine.owner.id === userId)
+          .map((entry) => entry.detail.routine);
+        if (!routines.length) throw error;
+        return routines;
+      }
+    },
+  });
+};
 
 export const useTemplates = (source: 'ALL' | 'ADMIN' | 'COMMUNITY') =>
   useQuery({ queryKey: ['routines', 'templates', source], queryFn: () => get<T.RoutineSummary[]>('/routines/templates', { source }) });
 
-export const useRoutine = (id: number | undefined) =>
-  useQuery({ queryKey: ['routine', id], queryFn: () => get<T.RoutineDetail>(`/routines/${id}`), enabled: !!id });
+export const useRoutine = (id: number | undefined) => {
+  const userId = useAuth((state) => state.user?.id);
+  return useQuery({
+    queryKey: ['routine', id, userId],
+    queryFn: async () => {
+      try {
+        const detail = await get<T.RoutineDetail>(`/routines/${id}`);
+        if (userId) await cacheRoutine(userId, detail);
+        return detail;
+      } catch (error) {
+        if (!userId || !id || !isNetworkFailure(error)) throw error;
+        const cached = await getCachedRoutine(userId, id);
+        if (!cached) throw error;
+        return cached.detail;
+      }
+    },
+    enabled: !!id,
+  });
+};
 
-export const useCoach = () => useQuery({ queryKey: ['coach'], queryFn: () => get<T.CoachView>('/coach') });
+export const useCoach = () => {
+  const userId = useAuth((state) => state.user?.id);
+  return useQuery({
+    queryKey: ['coach', userId],
+    queryFn: async () => {
+      try {
+        const data = await get<T.CoachView>('/coach');
+        if (userId) await Promise.all(data.routineDetails.map((detail) => cacheRoutine(userId, detail)));
+        return data;
+      } catch (error) {
+        if (!userId || !isNetworkFailure(error)) throw error;
+        const cached = (await getCachedRoutines(userId))
+          .filter((entry) => entry.kind === 'ASSIGNED')
+          .map((entry) => entry.detail);
+        if (!cached.length) throw error;
+        const todayDay = (['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'] as const)[new Date().getDay()];
+        const today = cached.find((detail) => detail.routine.scheduleDays.includes(todayDay)) ?? cached[0];
+        const latestNote = cached.find((detail) => detail.coachNote)?.coachNote ?? null;
+        return {
+          plan: null,
+          routines: cached.map((detail) => detail.routine),
+          routineDetails: cached,
+          today,
+          todayDay,
+          latestNote,
+          coach: today.routine.owner,
+        };
+      }
+    },
+  });
+};
 
 export interface ExerciseFilter {
   muscle?: T.MuscleGroup | '';
@@ -232,7 +318,7 @@ export function useInvalidateAfterWorkout() {
 export function useCompleteWorkout() {
   const invalidate = useInvalidateAfterWorkout();
   return useMutation({
-    mutationFn: (body: object) => api.post<T.WorkoutCompleted>('/workouts', body).then((r) => r.data),
+    mutationFn: (body: T.CompleteWorkoutInput) => api.post<T.WorkoutCompleted>('/workouts', body).then((r) => r.data),
     onSuccess: invalidate,
   });
 }

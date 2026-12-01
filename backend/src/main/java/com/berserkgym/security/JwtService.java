@@ -82,6 +82,25 @@ public class JwtService {
         return parse(token, "qr").map(c -> Long.valueOf(c.getSubject()));
     }
 
+    public String venueQrToken(long venueId, int version, Instant issuedAt) {
+        return Jwts.builder()
+                .subject(Long.toString(venueId))
+                .claim(TYPE, "venue_qr")
+                .claim("venueId", venueId)
+                .claim("version", version)
+                .issuedAt(Date.from(issuedAt))
+                .signWith(key)
+                .compact();
+    }
+
+    public Optional<VenueQrClaims> parseVenueQr(String token) {
+        return parse(token, "venue_qr").map(c -> new VenueQrClaims(
+                c.get("venueId", Number.class).longValue(),
+                c.get("version", Number.class).intValue()));
+    }
+
+    public record VenueQrClaims(long venueId, int version) {}
+
     private Optional<Claims> parse(String token, String expectedType) {
         if (token == null || token.isBlank()) {
             return Optional.empty();

@@ -19,4 +19,7 @@ public interface AccessLogRepository extends JpaRepository<AccessLog, Long> {
     List<Instant> grantedBetween(@Param("from") Instant from, @Param("to") Instant to);
 
     Optional<AccessLog> findFirstByUserIdAndGrantedTrueOrderByScannedAtDesc(Long userId);
+
+    Optional<AccessLog> findFirstByUserIdAndMethodAndGrantedTrueAndScannedAtGreaterThanEqualOrderByScannedAtDesc(
+            Long userId, AccessLog.Method method, Instant scannedAt);
 }
