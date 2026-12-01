@@ -78,7 +78,9 @@ export default function ChallengeDetailPage() {
           </div>
           <div>
             <div className="flex items-center gap-1 text-muted"><Timer className="size-3.5" /> Tiempo</div>
-            <div className="font-semibold">{c.status === 'UPCOMING' ? 'Próximo' : timeLeft(c.endsAt).replace('Quedan ', '')}</div>
+            <div className="font-semibold">
+              {c.status === 'FINISHED' ? 'Finalizado' : c.status === 'UPCOMING' ? 'Próximo' : timeLeft(c.endsAt).replace('Quedan ', '')}
+            </div>
           </div>
           <div>
             <div className="flex items-center gap-1 text-muted"><Users className="size-3.5" /> Atletas</div>
@@ -87,7 +89,14 @@ export default function ChallengeDetailPage() {
         </div>
         {c.collective && c.joined && (
           <p className="mt-4 text-xs text-muted">
-            Tu aporte: {fmtNumber(c.myProgress ?? 0)} {c.unit} · Puesto {c.myRank} de {c.participants}
+            {c.status === 'FINISHED' ? 'Tu resultado final' : 'Tu aporte'}: {fmtNumber(c.myProgress ?? 0)} {c.unit} · Puesto {c.myRank} de {c.participants}
+          </p>
+        )}
+        {c.status === 'FINISHED' && c.joined && !c.collective && (
+          <p className="mt-4 text-xs text-muted">
+            {c.goalType === 'ONE_RM'
+              ? `Resultado final: ${fmtNumber(c.myProgress ?? 0)} ${c.unit} · Puesto ${c.myRank ?? '—'} de ${c.participants}`
+              : `Resultado final: ${fmtNumber(c.myProgress ?? 0)} / ${fmtNumber(c.targetValue ?? 0)} ${c.unit} · ${c.myCompleted ? 'Conquistado' : 'No completado'}${c.myRank != null ? ` · Puesto ${c.myRank} de ${c.participants}` : ''}`}
           </p>
         )}
         {c.status !== 'FINISHED' && (

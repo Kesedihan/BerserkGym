@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, Check, Plus, Timer, Users, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChallenges } from '@/api/hooks';
 import { useAuth } from '@/lib/auth-store';
-import { Avatar, cx, EmptyState, PhotoBackdrop, ProgressBar, Segmented, Spinner } from '@/components/ui';
-import { api } from '@/lib/api';
-import { fmtNumber, timeLeft } from '@/lib/format';
+import { Avatar, cx, EmptyState, ErrorBox, PhotoBackdrop, ProgressBar, Segmented, Spinner } from '@/components/ui';
+import { api, apiError } from '@/lib/api';
+import { fmtDate, fmtNumber, timeLeft } from '@/lib/format';
 import type { ChallengeDto } from '@/types/api';
 import { CreateChallengeSheet } from './CreateChallengeSheet';
 
@@ -14,11 +14,28 @@ export function ChallengesTab() {
   const { user } = useAuth();
   const canCreateOfficial = user?.role === 'ADMIN' || user?.role === 'TRAINER';
   const [scope, setScope] = useState<'OFFICIAL' | 'COMMUNITY'>('OFFICIAL');
-  const { data, isLoading } = useChallenges(scope);
+  const [view, setView] = useState<'ACTIVE' | 'HISTORY'>('ACTIVE');
+  const { data, isLoading, error } = useChallenges(
+    view === 'HISTORY' ? 'PARTICIPATED' : scope,
+    view === 'HISTORY' ? 'FINISHED' : 'ACTIVE',
+  );
+  const visibleChallenges = useMemo(
+    () => (data ?? []).filter((challenge) => view !== 'HISTORY' || challenge.official === (scope === 'OFFICIAL')),
+    [data, scope, view],
+  );
   const [creating, setCreating] = useState(false);
 
   return (
     <div className="relative">
+      <Segmented
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'ACTIVE', label: 'Activos' },
+          { value: 'HISTORY', label: 'Mi historial' },
+        ]}
+      />
+      <div className="mt-4">
       <Segmented
         value={scope}
         onChange={setScope}
@@ -27,35 +44,46 @@ export function ChallengesTab() {
           { value: 'COMMUNITY', label: <>Comunidad <span className="text-[10px] text-subtle">(Usuarios)</span></> },
         ]}
       />
-      <div className="mb-1 mt-7 flex items-end justify-between">
-        <h2 className="display text-[26px]">Retos activos</h2>
-        <span className="rounded-lg bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase text-muted">{data?.length ?? 0} activos</span>
       </div>
-      <p className="mb-4 text-xs text-muted">Supera tus límites y compite con tu equipo.</p>
+      <div className="mb-1 mt-7 flex items-end justify-between">
+        <h2 className="display text-[26px]">{view === 'HISTORY' ? 'Mi historial de retos' : 'Retos activos'}</h2>
+        <span className="rounded-lg bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase text-muted">
+          {visibleChallenges.length} {view === 'HISTORY' ? 'finalizados' : 'retos'}
+        </span>
+      </div>
+      <p className="mb-4 text-xs text-muted">
+        {view === 'HISTORY' ? 'Consulta tu resultado en los retos que ya terminaron.' : 'Supera tus límites y compite con tu equipo.'}
+      </p>
 
       {isLoading ? (
         <Spinner />
-      ) : !data?.length ? (
+      ) : error ? (
+        <ErrorBox message={apiError(error).message} />
+      ) : !visibleChallenges.length ? (
         <EmptyState
-          title={scope === 'OFFICIAL' ? 'Sin retos oficiales ahora' : 'Nadie ha lanzado un reto aún'}
-          text={scope === 'COMMUNITY' ? 'Sé el primero: crea un reto y despierta a tu comunidad.' : 'Tu gimnasio publicará aquí sus próximos retos.'}
+          title={view === 'HISTORY'
+            ? `Sin retos ${scope === 'OFFICIAL' ? 'oficiales' : 'comunitarios'} finalizados`
+            : scope === 'OFFICIAL' ? 'Sin retos oficiales ahora' : 'Nadie ha lanzado un reto aún'}
+          text={view === 'HISTORY'
+            ? 'Cuando termine un reto en el que participaste, encontrarás aquí tu resultado.'
+            : scope === 'COMMUNITY' ? 'Sé el primero: crea un reto y despierta a tu comunidad.' : 'Tu gimnasio publicará aquí sus próximos retos.'}
         />
       ) : (
         <div className="space-y-4">
-          {data.map((c) => (
+          {visibleChallenges.map((c) => (
             <ChallengeCard key={c.id} c={c} />
           ))}
         </div>
       )}
 
-      <div className="pointer-events-none sticky bottom-24 z-10 mt-6 flex justify-end lg:bottom-6">
+      {view === 'ACTIVE' && <div className="pointer-events-none sticky bottom-24 z-10 mt-6 flex justify-end lg:bottom-6">
         <button
           onClick={() => setCreating(true)}
           className="pointer-events-auto flex h-14 items-center gap-2 rounded-full bg-brand px-6 font-semibold shadow-[var(--shadow-glow)] ring-1 ring-gold/70 transition active:scale-95"
         >
           <Plus className="size-5 text-gold" /> {canCreateOfficial ? 'Crear Reto Oficial' : 'Crear Reto'}
         </button>
-      </div>
+      </div>}
       <CreateChallengeSheet
         open={creating}
         onClose={() => setCreating(false)}
@@ -72,6 +100,9 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
     mutationFn: () => api.post(`/challenges/${c.id}/join`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['challenges'] }),
   });
+  const finalResult = c.goalType === 'ONE_RM'
+    ? c.myRank != null ? `Puesto ${c.myRank}` : 'Participación finalizada'
+    : `${c.myCompleted ? 'Conquistado' : 'No completado'}${c.myRank != null ? ` · Puesto ${c.myRank}` : ''}`;
 
   return (
     <article className="card overflow-hidden">
@@ -113,7 +144,7 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
         )}
         <div className="mt-3 flex justify-between text-sm text-muted">
           <span className="flex items-center gap-1.5">
-            <Timer className="size-4" /> {c.status === 'UPCOMING' ? 'Próximamente' : timeLeft(c.endsAt)}
+            <Timer className="size-4" /> {c.status === 'FINISHED' ? `Finalizó ${fmtDate(c.endDate)}` : c.status === 'UPCOMING' ? 'Próximamente' : timeLeft(c.endsAt)}
           </span>
           <span className="flex items-center gap-1.5">
             <Users className="size-4" /> {c.participants} participantes
@@ -125,7 +156,7 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
           </span>
           {c.joined ? (
             <span className="flex items-center gap-1.5 rounded-lg bg-brand-soft px-3 py-1.5 text-sm font-semibold">
-              <Check className="size-4" /> {c.myCompleted ? 'Conquistado' : 'Participando'}
+              <Check className="size-4" /> {c.status === 'FINISHED' ? finalResult : c.myCompleted ? 'Conquistado' : 'Participando'}
             </span>
           ) : (
             <button

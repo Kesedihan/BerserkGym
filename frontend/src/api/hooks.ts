@@ -353,8 +353,16 @@ export const useLeaderboard = (
     queryFn: () => get<T.Leaderboard>(`/leaderboards/${type}`, { period, limit, month, lift }),
   });
 
-export const useChallenges = (scope: 'ALL' | 'OFFICIAL' | 'COMMUNITY' | 'MINE' = 'ALL') =>
-  useQuery({ queryKey: ['challenges', scope], queryFn: () => get<T.ChallengeDto[]>('/challenges', { scope }) });
+export const useChallenges = (
+  scope: 'ALL' | 'OFFICIAL' | 'COMMUNITY' | 'MINE' | 'PARTICIPATED' = 'ALL',
+  status: 'ACTIVE' | 'FINISHED' = 'ACTIVE',
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: ['challenges', scope, status],
+    queryFn: () => get<T.ChallengeDto[]>('/challenges', { scope, status }),
+    enabled,
+  });
 
 export const useChallenge = (id: number | undefined) =>
   useQuery({ queryKey: ['challenge', id], queryFn: () => get<T.ChallengeDetail>(`/challenges/${id}`), enabled: !!id });

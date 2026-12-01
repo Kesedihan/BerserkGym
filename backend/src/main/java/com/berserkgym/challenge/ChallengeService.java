@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ChallengeService {
 
-    public enum Scope { ALL, OFFICIAL, COMMUNITY, MINE }
+    public enum Scope { ALL, OFFICIAL, COMMUNITY, MINE, PARTICIPATED }
 
     public enum Status { ACTIVE, FINISHED }
 
@@ -64,15 +64,28 @@ public class ChallengeService {
     @Transactional(readOnly = true)
     public List<ChallengeDto> list(AuthUser me, Scope scope, Status status) {
         LocalDate today = LocalDate.now(clock);
-        Set<Long> friends = new HashSet<>(friendships.friendIds(me.id()));
+        Set<Long> friends = scope == Scope.PARTICIPATED ? Set.of() : new HashSet<>(friendships.friendIds(me.id()));
         List<Challenge> base = status == Status.FINISHED ? challenges.findFinished(today) : challenges.findNotFinished(today);
-        List<Challenge> visible = base.stream().filter(c -> canSee(me, c, friends)).toList();
+        List<Challenge> visible;
+        Map<Long, ChallengeParticipant> mine;
+        if (scope == Scope.PARTICIPATED) {
+            List<Long> baseIds = base.stream().map(Challenge::getId).toList();
+            mine = baseIds.isEmpty() ? Map.of() : participants.findMine(me.id(), baseIds).stream()
+                    .collect(Collectors.toMap(p -> p.getChallenge().getId(), Function.identity()));
+            visible = base.stream().filter(c -> mine.containsKey(c.getId())).toList();
+        } else {
+            visible = base.stream().filter(c -> canSee(me, c, friends)).toList();
+            if (visible.isEmpty()) {
+                return List.of();
+            }
+            List<Long> visibleIds = visible.stream().map(Challenge::getId).toList();
+            mine = participants.findMine(me.id(), visibleIds).stream()
+                    .collect(Collectors.toMap(p -> p.getChallenge().getId(), Function.identity()));
+        }
         if (visible.isEmpty()) {
             return List.of();
         }
         List<Long> ids = visible.stream().map(Challenge::getId).toList();
-        Map<Long, ChallengeParticipant> mine = participants.findMine(me.id(), ids).stream()
-                .collect(Collectors.toMap(p -> p.getChallenge().getId(), Function.identity()));
         Map<Long, Object[]> stats = participants.statsFor(ids).stream().collect(Collectors.toMap(r -> (Long) r[0], r -> r));
 
         List<Challenge> selected = visible.stream()
@@ -81,6 +94,7 @@ public class ChallengeService {
                     case OFFICIAL -> c.isOfficial();
                     case COMMUNITY -> !c.isOfficial();
                     case MINE -> mine.containsKey(c.getId()) || c.getCreator().getId().equals(me.id());
+                    case PARTICIPATED -> mine.containsKey(c.getId());
                 })
                 .toList();
         Map<Long, Double> personalBests = personalBestsByExercise(me.id(), selected);
@@ -100,11 +114,12 @@ public class ChallengeService {
     @Transactional(readOnly = true)
     public ChallengeDetail detail(AuthUser me, Long id) {
         Challenge c = find(id);
-        if (!canSee(me, c, new HashSet<>(friendships.friendIds(me.id())))) {
+        var mine = participants.findByChallengeIdAndUserId(id, me.id());
+        if (mine.isEmpty() && !canSee(me, c, new HashSet<>(friendships.friendIds(me.id())))) {
             throw ApiException.forbidden("Este reto es solo para amigos del creador");
         }
         var stats = participants.statsFor(List.of(id)).stream().findFirst().orElse(null);
-        var mine = participants.findByChallengeIdAndUserId(id, me.id()).orElse(null);
+        var mineParticipant = mine.orElse(null);
         List<ChallengeParticipant> top = participants.ranking(id, PageRequest.of(0, 20));
         List<ParticipantDto> ranking = new ArrayList<>();
         for (int i = 0; i < top.size(); i++) {
@@ -112,7 +127,7 @@ public class ChallengeService {
             ranking.add(new ParticipantDto(i + 1, UserSummary.of(p.getUser()), p.getProgress(), p.isCompleted()));
         }
         Double personalBest = personalBest(me.id(), c);
-        return new ChallengeDetail(toDto(c, stats, mine, LocalDate.now(clock), personalBest), ranking);
+        return new ChallengeDetail(toDto(c, stats, mineParticipant, LocalDate.now(clock), personalBest), ranking);
     }
 
     // ------------------------------------------------------------------ comandos
@@ -298,7 +313,8 @@ public class ChallengeService {
         double sum = stats == null ? (mine == null ? 0 : mine.getProgress()) : ((Number) stats[2]).doubleValue();
         boolean collective = c.getGoalType().isCollective();
         double progressValue = collective ? sum : mine == null ? 0 : mine.getProgress();
-        if (c.getGoalType() == GoalType.ONE_RM && personalBest != null) {
+        boolean historicalParticipant = c.getEndDate().isBefore(today) && mine != null;
+        if (c.getGoalType() == GoalType.ONE_RM && personalBest != null && !historicalParticipant) {
             progressValue = Math.max(progressValue, personalBest);
         }
         Double targetValue = c.getTargetValue();
