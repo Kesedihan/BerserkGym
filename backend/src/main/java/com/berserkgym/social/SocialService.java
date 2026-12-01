@@ -1,6 +1,7 @@
 package com.berserkgym.social;
 
 import com.berserkgym.common.ApiException;
+import com.berserkgym.common.FuzzyTextSearch;
 import com.berserkgym.gamification.XpService;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
@@ -71,7 +72,16 @@ public class SocialService {
         String like = "%" + query.trim().toLowerCase(Locale.ROOT) + "%";
         Map<Long, Friendship> relations = friendships.allOf(me).stream()
                 .collect(Collectors.toMap(f -> f.other(me).getId(), f -> f, (a, b) -> a));
-        return users.searchAthletes(like, me, PageRequest.of(0, 20)).stream().map(u -> {
+        List<User> matches = users.searchAthletes(like, me, PageRequest.of(0, 20));
+        if (matches.isEmpty()) {
+            matches = users.findEnabledAthletes().stream()
+                    .filter(user -> !user.getId().equals(me))
+                    .filter(user -> FuzzyTextSearch.matches(query, user.getFullName(), user.getNickname()))
+                    .sorted(Comparator.comparing(User::getNickname, String.CASE_INSENSITIVE_ORDER))
+                    .limit(20)
+                    .toList();
+        }
+        return matches.stream().map(u -> {
             Friendship f = relations.get(u.getId());
             Relation rel = f == null ? Relation.NONE
                     : f.getStatus() == Friendship.Status.ACCEPTED ? Relation.FRIEND

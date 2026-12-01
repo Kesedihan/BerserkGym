@@ -20,7 +20,8 @@ public class AccessConfigurationService {
         this.clock = clock;
     }
 
-    public record AccessConfig(AccessMode accessMode, int staticQrVersion, Instant staticQrUpdatedAt) {}
+    public record AccessConfig(AccessMode accessMode, int staticQrVersion, Instant staticQrUpdatedAt,
+                               boolean storiesEnabled) {}
 
     public record StaticVenueQr(long venueId, int version, Instant updatedAt, String token) {}
 
@@ -32,6 +33,18 @@ public class AccessConfigurationService {
     @Transactional(readOnly = true)
     public AccessMode mode() {
         return getSettings().getAccessMode();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean storiesEnabled() {
+        return getSettings().isStoriesEnabled();
+    }
+
+    @Transactional
+    public boolean updateStoriesEnabled(boolean enabled) {
+        GymAccessSettings current = lockSettings();
+        current.setStoriesEnabled(enabled);
+        return current.isStoriesEnabled();
     }
 
     @Transactional
@@ -73,6 +86,7 @@ public class AccessConfigurationService {
     }
 
     private static AccessConfig toConfig(GymAccessSettings settings) {
-        return new AccessConfig(settings.getAccessMode(), settings.getStaticQrVersion(), settings.getStaticQrUpdatedAt());
+        return new AccessConfig(settings.getAccessMode(), settings.getStaticQrVersion(),
+                settings.getStaticQrUpdatedAt(), settings.isStoriesEnabled());
     }
 }

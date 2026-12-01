@@ -5,6 +5,7 @@ import com.berserkgym.auth.RefreshTokenRepository;
 import com.berserkgym.access.AccessLog;
 import com.berserkgym.access.AccessLogRepository;
 import com.berserkgym.common.ApiException;
+import com.berserkgym.common.FuzzyTextSearch;
 import com.berserkgym.common.PageResponse;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
@@ -27,6 +28,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -107,10 +109,22 @@ public class AdminUserService {
 
     @Transactional(readOnly = true)
     public PageResponse<AdminUserRow> list(StatusFilter status, String q, int page, int size, DirectoryScope scope) {
-        var spec = spec(status, q, scope);
-        var result = users.findAll(spec, PageRequest.of(page, Math.min(size, 100),
-                Sort.by(Sort.Order.asc("planExpiresAt").nullsFirst(), Sort.Order.asc("fullName"))));
-        return PageResponse.of(result, this::row);
+        var sort = Sort.by(Sort.Order.asc("planExpiresAt").nullsFirst(), Sort.Order.asc("fullName"));
+        var pageable = PageRequest.of(page, Math.min(size, 100), sort);
+        var result = users.findAll(spec(status, q, scope), pageable);
+        if (q == null || q.isBlank() || result.hasContent() || result.getTotalElements() > 0) {
+            return PageResponse.of(result, this::row);
+        }
+
+        String phoneQuery = q.replaceAll("[\\s()-]", "");
+        var candidates = users.findAll(spec(status, null, scope), sort).stream()
+                .filter(user -> FuzzyTextSearch.matches(q, user.getFullName(), user.getNickname(), user.getMemberCode())
+                        || (!phoneQuery.isEmpty() && user.getPhone().contains(phoneQuery)))
+                .toList();
+        int from = (int) Math.min(pageable.getOffset(), candidates.size());
+        int to = Math.min(from + pageable.getPageSize(), candidates.size());
+        var fuzzyPage = new PageImpl<>(candidates.subList(from, to), pageable, candidates.size());
+        return PageResponse.of(fuzzyPage, this::row);
     }
 
     @Transactional(readOnly = true)

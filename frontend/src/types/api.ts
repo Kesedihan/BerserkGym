@@ -20,6 +20,7 @@ export interface AccessConfig {
   accessMode: AccessMode;
   staticQrVersion: number;
   staticQrUpdatedAt: string;
+  storiesEnabled: boolean;
 }
 
 export interface StaticVenueQr {

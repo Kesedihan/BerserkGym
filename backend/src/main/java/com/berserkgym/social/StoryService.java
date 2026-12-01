@@ -1,5 +1,6 @@
 package com.berserkgym.social;
 
+import com.berserkgym.access.AccessConfigurationService;
 import com.berserkgym.common.ApiException;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
@@ -25,23 +26,26 @@ public class StoryService {
     private final FriendshipRepository friendships;
     private final FollowRepository follows;
     private final StoryCollectionRepository collections;
+    private final AccessConfigurationService configuration;
     private final StoryMediaStorage storage;
     private final Clock clock;
 
     public StoryService(StoryRepository stories, UserRepository users, FriendshipRepository friendships,
                         FollowRepository follows, StoryCollectionRepository collections,
-                        StoryMediaStorage storage, Clock clock) {
+                        AccessConfigurationService configuration, StoryMediaStorage storage, Clock clock) {
         this.stories = stories;
         this.users = users;
         this.friendships = friendships;
         this.follows = follows;
         this.collections = collections;
+        this.configuration = configuration;
         this.storage = storage;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<StoryView> list(Long viewerId, Long profileId) {
+        requireStoriesEnabled();
         requireCanView(viewerId, profileId);
         return stories.findByUserIdOrderByCreatedAtDesc(profileId).stream()
                 .map(story -> view(story, storage.signedUrl(story.getStoragePath()))).toList();
@@ -49,6 +53,7 @@ public class StoryService {
 
     @Transactional(readOnly = true)
     public List<StoryCollectionView> listCollections(Long viewerId, Long profileId) {
+        requireStoriesEnabled();
         requireCanView(viewerId, profileId);
         return collections.findByUserIdOrderByCreatedAtDesc(profileId).stream()
                 .map(this::collectionView).toList();
@@ -56,6 +61,7 @@ public class StoryService {
 
     @Transactional
     public StoryCollectionView createCollection(Long userId, String name, List<Long> storyIds) {
+        requireStoriesEnabled();
         User user = users.findById(userId).filter(User::isEnabled).filter(User::hasAthleteAccess)
                 .orElseThrow(() -> ApiException.notFound("Usuario"));
         String normalizedName = normalizeCollectionName(name);
@@ -69,6 +75,7 @@ public class StoryService {
 
     @Transactional
     public StoryCollectionView updateCollection(Long userId, Long collectionId, String name, List<Long> storyIds) {
+        requireStoriesEnabled();
         StoryCollection collection = collections.findByIdAndUserId(collectionId, userId)
                 .orElseThrow(() -> ApiException.notFound("Lista de historias"));
         collection.setName(normalizeCollectionName(name));
@@ -78,6 +85,7 @@ public class StoryService {
 
     @Transactional
     public void deleteCollection(Long userId, Long collectionId) {
+        requireStoriesEnabled();
         StoryCollection collection = collections.findByIdAndUserId(collectionId, userId)
                 .orElseThrow(() -> ApiException.notFound("Lista de historias"));
         collections.delete(collection);
@@ -85,6 +93,7 @@ public class StoryService {
 
     @Transactional
     public void replaceStoryCollections(Long userId, Long storyId, List<Long> collectionIds) {
+        requireStoriesEnabled();
         Story story = stories.findById(storyId).orElseThrow(() -> ApiException.notFound("Historia"));
         if (!story.getUser().getId().equals(userId)) {
             throw ApiException.forbidden("Solo puedes organizar tus propias historias");
@@ -113,6 +122,7 @@ public class StoryService {
 
     @Transactional
     public StoryView create(Long userId, MultipartFile media, String caption) {
+        requireStoriesEnabled();
         if (media == null || media.isEmpty()) {
             throw ApiException.badRequest("STORY_MEDIA_REQUIRED", "Selecciona una foto");
         }
@@ -156,6 +166,7 @@ public class StoryService {
 
     @Transactional
     public void delete(Long userId, Long storyId) {
+        requireStoriesEnabled();
         Story story = stories.findById(storyId).orElseThrow(() -> ApiException.notFound("Historia"));
         if (!story.getUser().getId().equals(userId)) {
             throw ApiException.forbidden("Solo puedes borrar tus propias historias");
@@ -183,6 +194,12 @@ public class StoryService {
                 && friendships.between(viewerId, profileId)
                         .filter(friend -> friend.getStatus() == Friendship.Status.ACCEPTED).isEmpty()) {
             throw ApiException.forbidden("Las historias solo son visibles para seguidores y amigos");
+        }
+    }
+
+    private void requireStoriesEnabled() {
+        if (!configuration.storiesEnabled()) {
+            throw ApiException.notFound("Historias");
         }
     }
 

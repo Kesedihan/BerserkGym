@@ -101,6 +101,11 @@ public class NotificationService {
     }
 
     @Transactional
+    public void clear(Long userId) {
+        notifications.deleteAllByUserId(userId);
+    }
+
+    @Transactional
     public void registerDevice(User user, String token, String platform) {
         if (token == null || token.isBlank() || !List.of("ANDROID", "IOS").contains(platform)) {
             throw ApiException.badRequest("INVALID_DEVICE", "Token móvil o plataforma no válidos");

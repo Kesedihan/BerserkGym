@@ -8,6 +8,7 @@ import { ImageUploadField } from '@/components/ImageUpload';
 import { Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Sheet, Spinner, TextArea } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtMoney, fmtTime, pad2 } from '@/lib/format';
+import { matchesFuzzySearch } from '@/lib/fuzzy-search';
 import { EQUIPMENT_STATUS_LABEL } from '@/lib/labels';
 import type { EquipmentDto, EquipmentStatus } from '@/types/api';
 import { ExerciseRow } from '../training/ExerciseRow';
@@ -36,7 +37,7 @@ export default function EquipmentPage() {
       (data?.items ?? []).filter(
         (e) =>
           (filter === 'ALL' || (filter === 'AVAILABLE') === (e.status === 'AVAILABLE')) &&
-          (!q || `${e.code} ${e.name} ${e.exercises.join(' ')}`.toLowerCase().includes(q.toLowerCase())),
+          matchesFuzzySearch(q, e.code, e.name, ...e.exercises),
       ),
     [data, filter, q],
   );

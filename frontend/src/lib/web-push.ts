@@ -47,23 +47,31 @@ export function requiresIosHomeScreenInstall(): boolean {
 }
 
 async function activeServiceWorkerRegistration(): Promise<ServiceWorkerRegistration> {
+  if (!window.isSecureContext) {
+    throw new Error('Las notificaciones requieren una conexión segura HTTPS.');
+  }
   const scope = new URL('/', window.location.origin).href;
   const registration = await navigator.serviceWorker.getRegistration(scope)
-    ?? await navigator.serviceWorker.register('/sw.js', { scope });
+    ?? await navigator.serviceWorker.register('/sw.js', { scope, updateViaCache: 'none' });
+  if (registration.active?.state === 'activated') return registration;
 
   let timeoutId: number | undefined;
   try {
-    return await Promise.race([
-      registration.active
-        ? Promise.resolve(registration)
-        : navigator.serviceWorker.ready,
+    const readyRegistration = await Promise.race([
+      navigator.serviceWorker.ready,
       new Promise<never>((_, reject) => {
         timeoutId = window.setTimeout(
-          () => reject(new Error('El Service Worker no se activó. Recarga la página y, si el problema continúa, verifica que /sw.js esté publicado en el mismo dominio.')),
-          10_000,
+          () => reject(new Error('El Service Worker sigue instalándose. Comprueba tu conexión, recarga la app y vuelve a intentarlo.')),
+          30_000,
         );
       }),
     ]);
+    const activeRegistration = await navigator.serviceWorker.getRegistration(scope);
+    if (activeRegistration?.active?.state === 'activated') return activeRegistration;
+    if (readyRegistration.scope === scope && readyRegistration.active?.state === 'activated') {
+      return readyRegistration;
+    }
+    throw new Error('El Service Worker no quedó activo. Recarga la app y vuelve a intentarlo.');
   } finally {
     if (timeoutId !== undefined) window.clearTimeout(timeoutId);
   }

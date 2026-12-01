@@ -46,6 +46,9 @@ export const useAccessMode = () =>
 export const useAccessConfig = () =>
   useQuery({ queryKey: ['admin', 'access-config'], queryFn: () => get<T.AccessConfig>('/admin/access/config') });
 
+export const useStoriesEnabled = () =>
+  useQuery({ queryKey: ['stories-enabled'], queryFn: () => get<boolean>('/me/stories-enabled') });
+
 export const useStaticVenueQr = (enabled = true) =>
   useQuery({
     queryKey: ['admin', 'static-qr'],

@@ -9,6 +9,7 @@ import {
   useReplaceStoryCollectionStories,
   useReplaceStoryCollections,
   useStories,
+  useStoriesEnabled,
   useStoryCollections,
   useUploadStory,
 } from '@/api/hooks';
@@ -119,8 +120,10 @@ export function ProfileStories({
   owner: boolean;
   canView: boolean;
 }) {
-  const stories = useStories(canView ? profileId : undefined);
-  const collections = useStoryCollections(canView ? profileId : undefined);
+  const storiesFeature = useStoriesEnabled();
+  const isStoriesEnabled = storiesFeature.data === true;
+  const stories = useStories(isStoriesEnabled && canView ? profileId : undefined);
+  const collections = useStoryCollections(isStoriesEnabled && canView ? profileId : undefined);
   const upload = useUploadStory(profileId);
   const remove = useDeleteStory(profileId);
   const createCollection = useCreateStoryCollection(profileId);
@@ -203,6 +206,10 @@ export function ProfileStories({
     if (!selected) return;
     remove.mutate(selected.id, { onSuccess: () => setViewerId(null) });
   };
+
+  if (storiesFeature.isLoading) return null;
+  if (storiesFeature.error) return <ErrorBox message={apiError(storiesFeature.error).message} />;
+  if (!isStoriesEnabled) return null;
 
   if (!owner && !canView) {
     return (

@@ -54,6 +54,12 @@ public class NotificationController {
         service.markAllRead(me.id());
     }
 
+    @DeleteMapping("/notifications")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void clear(@AuthenticationPrincipal AuthUser me) {
+        service.clear(me.id());
+    }
+
     /** La app Capacitor registra aquí su token de push tras pedir permiso al usuario. */
     @PostMapping("/devices")
     @ResponseStatus(HttpStatus.NO_CONTENT)

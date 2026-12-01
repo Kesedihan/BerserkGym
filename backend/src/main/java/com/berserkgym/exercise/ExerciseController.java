@@ -1,6 +1,7 @@
 package com.berserkgym.exercise;
 
 import com.berserkgym.common.ApiException;
+import com.berserkgym.common.FuzzyTextSearch;
 import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.equipment.EquipmentRepository;
 import jakarta.validation.Valid;
@@ -9,7 +10,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -44,16 +44,12 @@ public class ExerciseController {
                                   @RequestParam(required = false) String equipmentType,
                                   @RequestParam(defaultValue = "ALL") Availability status,
                                   @RequestParam(required = false) String q) {
-        String query = q == null ? null : q.toLowerCase(Locale.ROOT).trim();
         return exercises.findAllActiveWithEquipment().stream()
                 .filter(e -> muscle == null || e.getMuscleGroup() == muscle)
                 .filter(e -> equipmentType == null || equipmentType.isBlank() || e.getEquipmentType().equalsIgnoreCase(equipmentType))
                 .filter(e -> status == Availability.ALL || (status == Availability.AVAILABLE) == e.isAvailable())
-                .filter(e -> query == null || query.isEmpty()
-                        || e.getName().toLowerCase(Locale.ROOT).contains(query)
-                        || e.getEquipmentType().toLowerCase(Locale.ROOT).contains(query)
-                        || (e.getTarget() != null && e.getTarget().toLowerCase(Locale.ROOT).contains(query))
-                        || (e.getEquipment() != null && e.getEquipment().getCode().toLowerCase(Locale.ROOT).contains(query)))
+                .filter(e -> FuzzyTextSearch.matches(q, e.getName(), e.getEquipmentType(), e.getTarget(),
+                        e.getEquipment() == null ? null : e.getEquipment().getCode()))
                 .map(ExerciseDto::summary)
                 .toList();
     }

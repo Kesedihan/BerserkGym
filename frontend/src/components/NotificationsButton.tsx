@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff } from 'lucide-react';
+import { Bell, BellOff, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNotifications } from '@/api/hooks';
-import { api } from '@/lib/api';
+import { api, apiError } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
-import { Button, cx, IconButton, Sheet, Spinner } from './ui';
+import { Button, cx, ErrorBox, IconButton, Sheet, Spinner } from './ui';
 
 export function NotificationsButton() {
   const [open, setOpen] = useState(false);
@@ -12,6 +12,13 @@ export function NotificationsButton() {
   const qc = useQueryClient();
   const readAll = useMutation({
     mutationFn: () => api.post('/notifications/read-all'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['home'] });
+    },
+  });
+  const clear = useMutation({
+    mutationFn: () => api.delete('/notifications'),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['notifications'] });
       qc.invalidateQueries({ queryKey: ['home'] });
@@ -69,6 +76,22 @@ export function NotificationsButton() {
         {data?.unread ? (
           <Button variant="secondary" size="md" block className="mt-4" loading={readAll.isPending} onClick={() => readAll.mutate()}>
             Marcar todo como leído
+          </Button>
+        ) : null}
+        <ErrorBox message={clear.error ? apiError(clear.error).message : null} />
+        {data?.items.length ? (
+          <Button
+            variant="danger"
+            size="md"
+            block
+            className="mt-2"
+            loading={clear.isPending}
+            icon={<Trash2 className="size-4" />}
+            onClick={() => {
+              if (window.confirm('¿Eliminar todas tus notificaciones? Esta acción no se puede deshacer.')) clear.mutate();
+            }}
+          >
+            Limpiar notificaciones
           </Button>
         ) : null}
       </Sheet>

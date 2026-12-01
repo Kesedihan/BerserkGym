@@ -3,6 +3,8 @@ package com.berserkgym.social;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.berserkgym.gamification.StreakService;
@@ -21,6 +23,28 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class SocialServiceTest {
+
+    @Test
+    void athleteSearchFallsBackToTypoTolerantMatches() {
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        FollowRepository follows = mock(FollowRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        User john = new User();
+        john.setId(2L);
+        john.setFullName("John Pérez");
+        john.setNickname("John");
+        when(friendships.allOf(1L)).thenReturn(List.of());
+        when(users.searchAthletes(anyString(), eq(1L), any())).thenReturn(List.of());
+        when(users.findEnabledAthletes()).thenReturn(List.of(john));
+        SocialService service = new SocialService(friendships, follows, users, mock(WorkoutSessionRepository.class),
+                mock(WorkoutSetRepository.class), mock(RoutineRepository.class), mock(WorkoutLikeRepository.class),
+                mock(WorkoutCommentRepository.class), mock(StreakService.class), mock(NotificationService.class),
+                Clock.systemUTC());
+
+        var result = service.search(1L, "jhon perez");
+
+        assertThat(result).extracting(athlete -> athlete.user().nickname()).containsExactly("John");
+    }
 
     @Test
     void feedIncludesFollowedAthletesAndFriendsWithoutDuplicates() {

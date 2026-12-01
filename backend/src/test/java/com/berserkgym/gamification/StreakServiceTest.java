@@ -1,8 +1,17 @@
 package com.berserkgym.gamification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.berserkgym.user.User;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class StreakServiceTest {
@@ -25,6 +34,26 @@ class StreakServiceTest {
         StreakService.advance(s, D);
         StreakService.advance(s, D);
         assertThat(s.getCurrentStreak()).isEqualTo(1);
+    }
+
+    @Test
+    void repeatedActivityOnSameDatePersistsOnlyOneActivityDay() {
+        StreakRepository streaks = mock(StreakRepository.class);
+        ActivityDayRepository days = mock(ActivityDayRepository.class);
+        User user = new User();
+        user.setId(1L);
+        Streak streak = new Streak(1L);
+        when(streaks.findById(1L)).thenReturn(Optional.of(streak));
+        when(days.existsByUserIdAndActivityDate(1L, D)).thenReturn(false, true);
+        StreakService service = new StreakService(streaks, days,
+                Clock.fixed(D.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+
+        service.recordActivity(user, D, ActivityDay.Source.WORKOUT);
+        service.recordActivity(user, D, ActivityDay.Source.ACCESS);
+
+        verify(days, times(1)).save(any(ActivityDay.class));
+        assertThat(streak.getCurrentStreak()).isEqualTo(1);
+        assertThat(streak.getBestStreak()).isEqualTo(1);
     }
 
     @Test

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHome } from '@/api/hooks';
 import { AppHeader } from '@/components/layout/AppHeader';
+import { NotificationsButton } from '@/components/NotificationsButton';
 import { LevelCard, RoutinePhotoCard, StreakWeek } from '@/components/gamification';
 import { cx, EmptyState, ErrorBox, IconButton, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
@@ -51,10 +52,13 @@ export default function HomePage() {
       <AppHeader
         sticky
         action={
-          <IconButton aria-label="Pase QR" onClick={() => navigate('/pass')}>
-            <QrCode className={cx('size-5', expired && 'opacity-40')} />
-            {expired && <Lock className="absolute bottom-1.5 right-1.5 size-3 text-danger" />}
-          </IconButton>
+          <div className="flex items-center gap-2">
+            <NotificationsButton />
+            <IconButton aria-label="Pase QR" onClick={() => navigate('/pass')}>
+              <QrCode className={cx('size-5', expired && 'opacity-40')} />
+              {expired && <Lock className="absolute bottom-1.5 right-1.5 size-3 text-danger" />}
+            </IconButton>
+          </div>
         }
       />
 
@@ -69,7 +73,7 @@ export default function HomePage() {
           <Quote className="size-5" />
         </div>
         <div>
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">Frase del día</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">Frase motivacional</div>
           <p className="mt-1 text-[15px] font-medium leading-relaxed text-ink">{data.motivationalMessage}</p>
         </div>
       </section>

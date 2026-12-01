@@ -26,6 +26,7 @@ public class AccessController {
     public record ManualAccessRequest(@NotNull Long userId, String checkpoint) {}
     public record VenueCheckInRequest(@NotBlank String token, String checkpoint) {}
     public record AccessConfigRequest(@NotNull AccessMode accessMode) {}
+    public record StoriesEnabledRequest(@NotNull Boolean enabled) {}
 
     @GetMapping("/api/me/access-mode")
     public AccessMode mode() {
@@ -40,6 +41,16 @@ public class AccessController {
     @PutMapping("/api/admin/access/config")
     public AccessConfig updateConfig(@Valid @RequestBody AccessConfigRequest request) {
         return configuration.updateMode(request.accessMode());
+    }
+
+    @GetMapping("/api/me/stories-enabled")
+    public boolean storiesEnabled() {
+        return configuration.storiesEnabled();
+    }
+
+    @PutMapping("/api/admin/stories-enabled")
+    public boolean updateStoriesEnabled(@Valid @RequestBody StoriesEnabledRequest request) {
+        return configuration.updateStoriesEnabled(request.enabled());
     }
 
     @GetMapping("/api/admin/access/static-qr")

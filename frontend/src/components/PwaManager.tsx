@@ -206,6 +206,28 @@ export function PwaManager() {
     setHasUnsavedChanges(false);
   }, [location.key]);
 
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    let checking = false;
+    const checkForUpdate = () => {
+      if (!navigator.onLine || document.visibilityState !== 'visible' || checking) return;
+      checking = true;
+      void navigator.serviceWorker.getRegistration('/')
+        .then((registration) => registration?.update())
+        .catch((error: unknown) => console.warn('No se pudo comprobar si hay una actualización de BerserkGym.', error))
+        .finally(() => { checking = false; });
+    };
+    const intervalId = window.setInterval(checkForUpdate, 5 * 60 * 1000);
+    window.addEventListener('focus', checkForUpdate);
+    document.addEventListener('visibilitychange', checkForUpdate);
+    checkForUpdate();
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', checkForUpdate);
+      document.removeEventListener('visibilitychange', checkForUpdate);
+    };
+  }, []);
+
   const install = async () => {
     if (!installPrompt) {
       setShowInstructions(true);

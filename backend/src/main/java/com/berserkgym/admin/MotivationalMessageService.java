@@ -1,9 +1,8 @@
 package com.berserkgym.admin;
 
 import com.berserkgym.common.ApiException;
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,11 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class MotivationalMessageService {
 
     private final MotivationalMessageRepository messages;
-    private final Clock clock;
 
-    public MotivationalMessageService(MotivationalMessageRepository messages, Clock clock) {
+    public MotivationalMessageService(MotivationalMessageRepository messages) {
         this.messages = messages;
-        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -24,8 +21,7 @@ public class MotivationalMessageService {
         if (active.isEmpty()) {
             throw new IllegalStateException("Debe existir al menos un mensaje motivacional activo");
         }
-        int index = Math.floorMod(LocalDate.now(clock).getDayOfYear(), active.size());
-        return active.get(index).getText();
+        return active.get(ThreadLocalRandom.current().nextInt(active.size())).getText();
     }
 
     public void ensureActiveMessageRemains(boolean wasActive, boolean willBeActive) {

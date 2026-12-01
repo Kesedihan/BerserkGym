@@ -32,4 +32,7 @@ public class GymAccessSettings {
 
     @Column(name = "static_qr_updated_at", nullable = false)
     private Instant staticQrUpdatedAt = Instant.now();
+
+    @Column(name = "stories_enabled", nullable = false)
+    private boolean storiesEnabled = true;
 }

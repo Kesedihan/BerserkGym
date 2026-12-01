@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useAccessConfig, useMembershipPricing, useMotivationalMessages } from '@/api/hooks';
+import { useAccessConfig, useMembershipPricing, useMotivationalMessages, useStoriesEnabled } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
 import { Button, ErrorBox, Field, Input, PageTitle, Spinner, TextArea, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
@@ -12,18 +12,11 @@ import { AdminMenu } from './AdminMenu';
 
 type FeeDraft = Record<keyof MembershipPricing, string>;
 
-const RATE_FIELDS: { key: keyof MembershipPricing; label: string; term: string }[] = [
-  { key: 'dailyFee', label: 'Día', term: '1 día' },
-  { key: 'weeklyFee', label: 'Semana', term: '7 días' },
-  { key: 'fortnightlyFee', label: 'Quincena', term: '15 días' },
-  { key: 'monthlyFee', label: 'Mes', term: '1 mes calendario' },
-];
-
-const PLAN_NAME_FIELDS: { key: keyof MembershipPricing; label: string }[] = [
-  { key: 'dailyPlanName', label: 'Nombre del plan de día' },
-  { key: 'weeklyPlanName', label: 'Nombre del plan de semana' },
-  { key: 'fortnightlyPlanName', label: 'Nombre del plan de quincena' },
-  { key: 'monthlyPlanName', label: 'Nombre del plan de mes' },
+const RATE_FIELDS: { key: keyof MembershipPricing; nameKey: keyof MembershipPricing; label: string; term: string }[] = [
+  { key: 'dailyFee', nameKey: 'dailyPlanName', label: 'Día', term: '1 día' },
+  { key: 'weeklyFee', nameKey: 'weeklyPlanName', label: 'Semana', term: '7 días' },
+  { key: 'fortnightlyFee', nameKey: 'fortnightlyPlanName', label: 'Quincena', term: '15 días' },
+  { key: 'monthlyFee', nameKey: 'monthlyPlanName', label: 'Mes', term: '1 mes calendario' },
 ];
 
 const EMPTY_RECEPTION_FORM = { fullName: '', nickname: '', phone: '', email: '', password: '' };
@@ -31,6 +24,7 @@ const EMPTY_RECEPTION_FORM = { fullName: '', nickname: '', phone: '', email: '',
 export default function AdminSettingsPage() {
   const pricingQuery = useMembershipPricing();
   const accessConfigQuery = useAccessConfig();
+  const storiesEnabledQuery = useStoriesEnabled();
   const [messagePage, setMessagePage] = useState(0);
   const [messageQuery, setMessageQuery] = useState('');
   const [messageStatus, setMessageStatus] = useState<'all' | 'active' | 'inactive'>('all');
@@ -109,6 +103,15 @@ export default function AdminSettingsPage() {
     },
   });
 
+  const saveStoriesEnabled = useMutation({
+    mutationFn: (enabled: boolean) => api.put<boolean>('/admin/stories-enabled', { enabled }).then((response) => response.data),
+    onSuccess: (enabled) => {
+      queryClient.setQueryData(['stories-enabled'], enabled);
+      queryClient.invalidateQueries({ queryKey: ['stories'] });
+      queryClient.invalidateQueries({ queryKey: ['story-collections'] });
+    },
+  });
+
   const saveMessage = useMutation({
     mutationFn: ({ id, text, active }: { id: number; text: string; active: boolean }) =>
       api.put<MotivationalMessage>(`/admin/motivations/${id}`, { text, active }).then((r) => r.data),
@@ -141,13 +144,14 @@ export default function AdminSettingsPage() {
     },
   });
 
-  if (pricingQuery.isLoading || accessConfigQuery.isLoading || messagesQuery.isLoading || reminderTemplateQuery.isLoading) return <Spinner />;
-  if (pricingQuery.error || accessConfigQuery.error || messagesQuery.error || reminderTemplateQuery.error || !fees || !messagesQuery.data || !accessModeDraft) {
-    return <ErrorBox message={apiError(pricingQuery.error ?? accessConfigQuery.error ?? messagesQuery.error ?? reminderTemplateQuery.error).message} />;
+  if (pricingQuery.isLoading || accessConfigQuery.isLoading || storiesEnabledQuery.isLoading || messagesQuery.isLoading || reminderTemplateQuery.isLoading) return <Spinner />;
+  if (pricingQuery.error || accessConfigQuery.error || storiesEnabledQuery.error || messagesQuery.error || reminderTemplateQuery.error || !fees || !messagesQuery.data || !accessModeDraft) {
+    return <ErrorBox message={apiError(pricingQuery.error ?? accessConfigQuery.error ?? storiesEnabledQuery.error ?? messagesQuery.error ?? reminderTemplateQuery.error).message} />;
   }
 
-  const validFees = RATE_FIELDS.every(({ key }) => fees[key].trim() !== '' && Number.isFinite(Number(fees[key])) && Number(fees[key]) >= 0)
-    && PLAN_NAME_FIELDS.every(({ key }) => fees[key].trim().length > 0 && fees[key].trim().length <= 80);
+  const validFees = RATE_FIELDS.every(({ key, nameKey }) =>
+    fees[key].trim() !== '' && Number.isFinite(Number(fees[key])) && Number(fees[key]) >= 0
+      && fees[nameKey].trim().length > 0 && fees[nameKey].trim().length <= 80);
   const submitFees = () => {
     if (!validFees) return;
     savePricing.mutate({
@@ -199,29 +203,58 @@ export default function AdminSettingsPage() {
         </Button>
       </section>
 
+      {isAdmin && (
+        <section className="card mt-6 p-5">
+          <h2 className="display text-[26px]">Historias</h2>
+          <p className="mt-1 text-sm text-muted">Controla si los perfiles pueden publicar y mostrar historias y listas.</p>
+          <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-line bg-surface-2 p-4">
+            <div>
+              <div className="text-sm font-semibold">{storiesEnabledQuery.data ? 'Historias habilitadas' : 'Historias deshabilitadas'}</div>
+              <p className="mt-1 text-xs text-subtle">Al deshabilitarlas, se ocultan del perfil y se bloquea su consulta y publicación.</p>
+            </div>
+            <Toggle
+              checked={storiesEnabledQuery.data ?? false}
+              disabled={saveStoriesEnabled.isPending}
+              ariaLabel="Habilitar historias"
+              onChange={(enabled) => saveStoriesEnabled.mutate(enabled)}
+            />
+          </div>
+          <ErrorBox message={saveStoriesEnabled.error ? apiError(saveStoriesEnabled.error).message : null} />
+          {saveStoriesEnabled.isSuccess && <p className="mt-3 text-sm text-ok">Ajuste de historias actualizado.</p>}
+        </section>
+      )}
+
       <section className="card mt-6 p-5">
         <h2 className="display text-[26px]">Planes de suscripción</h2>
         <p className="mt-1 text-sm text-muted">El nombre y la tarifa de cada período se muestran según lo que pagó el socio. Los cambios de tarifa se aplican al renovar.</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {RATE_FIELDS.map(({ key, label, term }) => (
-            <Field key={key} label={`${label} · ${term}`}>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1000}
-                value={fees[key]}
-                onChange={(e) => setFees({ ...fees, [key]: e.target.value })}
-              />
-              <p className="mt-1 text-xs text-subtle">{fmtMoney(Number(fees[key]) || 0)} COP</p>
-            </Field>
-          ))}
-        </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          {PLAN_NAME_FIELDS.map(({ key, label }) => (
-            <Field key={key} label={label}>
-              <Input maxLength={80} value={fees[key]} onChange={(e) => setFees({ ...fees, [key]: e.target.value })} />
-            </Field>
+        <div className="mt-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4">
+          {RATE_FIELDS.map(({ key, nameKey, label, term }) => (
+            <div key={key} className="rounded-2xl border border-line bg-surface-2 p-3 sm:p-4">
+              <h3 className="mb-3 text-sm font-semibold">
+                Plan {label}
+                <span className="mt-0.5 block text-xs font-normal text-muted">{term}</span>
+              </h3>
+              <div className="space-y-3">
+                <Field label="Nombre del plan">
+                  <Input
+                    maxLength={80}
+                    value={fees[nameKey]}
+                    onChange={(e) => setFees({ ...fees, [nameKey]: e.target.value })}
+                  />
+                </Field>
+                <Field label="Tarifa (COP)">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1000}
+                    value={fees[key]}
+                    onChange={(e) => setFees({ ...fees, [key]: e.target.value })}
+                  />
+                  <p className="mt-1 text-xs text-subtle">{fmtMoney(Number(fees[key]) || 0)} COP</p>
+                </Field>
+              </div>
+            </div>
           ))}
         </div>
         <ErrorBox message={savePricing.error ? apiError(savePricing.error).message : null} />

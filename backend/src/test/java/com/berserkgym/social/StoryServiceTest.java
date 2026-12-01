@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
+import com.berserkgym.access.AccessConfigurationService;
 import com.berserkgym.common.ApiException;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
@@ -16,6 +17,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
 class StoryServiceTest {
+
+    @Test
+    void hidesStoryEndpointsWhenTheFeatureIsDisabled() {
+        StoryRepository stories = mock(StoryRepository.class);
+        AccessConfigurationService configuration = mock(AccessConfigurationService.class);
+        when(configuration.storiesEnabled()).thenReturn(false);
+        StoryService service = service(stories, mock(UserRepository.class),
+                mock(FriendshipRepository.class), mock(FollowRepository.class),
+                mock(StoryCollectionRepository.class), configuration, mock(StoryMediaStorage.class));
+
+        assertThatThrownBy(() -> service.list(1L, 1L))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Historias");
+        verifyNoInteractions(stories);
+    }
 
     @Test
     void onlyFollowersOrFriendsCanListSomeonesStories() {
@@ -121,7 +137,16 @@ class StoryServiceTest {
     private static StoryService service(StoryRepository stories, UserRepository users,
                                         FriendshipRepository friendships, FollowRepository follows,
                                         StoryCollectionRepository collections, StoryMediaStorage storage) {
-        return new StoryService(stories, users, friendships, follows, collections, storage,
+        AccessConfigurationService configuration = mock(AccessConfigurationService.class);
+        when(configuration.storiesEnabled()).thenReturn(true);
+        return service(stories, users, friendships, follows, collections, configuration, storage);
+    }
+
+    private static StoryService service(StoryRepository stories, UserRepository users,
+                                        FriendshipRepository friendships, FollowRepository follows,
+                                        StoryCollectionRepository collections, AccessConfigurationService configuration,
+                                        StoryMediaStorage storage) {
+        return new StoryService(stories, users, friendships, follows, collections, configuration, storage,
                 Clock.fixed(Instant.parse("2026-11-24T12:00:00Z"), ZoneOffset.UTC));
     }
 
