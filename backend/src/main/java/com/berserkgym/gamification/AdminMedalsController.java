@@ -79,6 +79,15 @@ public class AdminMedalsController {
         return MedalDefinitionDto.of(medal);
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void delete(@PathVariable Long id) {
+        MedalDefinition medal = definitions.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Medalla"));
+        definitions.delete(medal);
+    }
+
     private void apply(MedalDefinition medal, MedalRequest request) {
         medal.setName(request.name().trim());
         medal.setDescription(request.description().trim());

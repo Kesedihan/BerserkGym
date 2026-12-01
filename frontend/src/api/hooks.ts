@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
+import { useCallback } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { cacheRoutine, getCachedRoutine, getCachedRoutines } from '@/lib/offline-storage';
@@ -361,10 +362,13 @@ export const useChallenge = (id: number | undefined) =>
 /** Invalida las vistas afectadas por un entrenamiento (CU-02 actualiza rangos, racha, retos y feed). */
 export function useInvalidateAfterWorkout() {
   const qc = useQueryClient();
-  return () =>
-    ['home', 'profile', 'ranks', 'streak', 'challenges', 'feed', 'leaderboard', 'workouts', 'workout-progression', 'strength', 'trained-exercises', 'muscle-exercises', 'coach', 'routines', 'notifications'].forEach(
-      (k) => qc.invalidateQueries({ queryKey: [k] }),
-    );
+  return useCallback(
+    () =>
+      ['home', 'profile', 'ranks', 'streak', 'challenges', 'feed', 'leaderboard', 'workouts', 'workout-progression', 'strength', 'trained-exercises', 'muscle-exercises', 'coach', 'routines', 'notifications'].forEach(
+        (k) => qc.invalidateQueries({ queryKey: [k] }),
+      ),
+    [qc],
+  );
 }
 
 export function useCompleteWorkout() {

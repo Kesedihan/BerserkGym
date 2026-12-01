@@ -25,7 +25,7 @@ export function ExerciseRanksCard({
         <p className="py-3 text-sm text-muted">Aún no hay rangos de levantamiento.</p>
       )}
       {!!lifts?.length && (
-        <div className="divide-y divide-line">
+        <div className="divide-y divide-divider">
           {lifts.map((lift) => (
             <div key={lift.lift} className="flex items-center justify-between gap-3 py-2.5">
               <div className="min-w-0">

@@ -7,7 +7,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { ImageUploadField } from '@/components/ImageUpload';
 import { RankBadge } from '@/components/RankBadge';
 import { TrendChart } from '@/components/TrendChart';
-import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Select, Sheet, Spinner } from '@/components/ui';
+import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Select, Sheet, SkeletonBlock } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { fmtMonthYear, fmtNumber, pad2, parseDate } from '@/lib/format';
@@ -29,7 +29,7 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const logout = useLogout();
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <ProfileLoadingSkeleton />;
   if (error || !profile) return <ErrorBox message={apiError(error).message} />;
 
   const lvl = profile.level;
@@ -92,7 +92,7 @@ export default function ProfilePage() {
             </div>
           ))}
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3">
+        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-divider pt-3">
           {([
             ['FRIENDS', profile.friends, 'Amigos'],
             ['FOLLOWERS', publicProfile.data?.followers ?? 0, 'Seguidores'],
@@ -274,6 +274,52 @@ export function StrengthCard({ months, profileId }: { months: number; profileId?
   );
 }
 
+function ProfileLoadingSkeleton() {
+  return (
+    <div role="status" aria-label="Cargando perfil" aria-busy="true">
+      <AppHeader action={<SkeletonBlock className="size-11 rounded-2xl" />} />
+      <PageTitle title="Tu esfuerzo, visible." subtitle="Cada paso cuenta. Mira hasta dónde has llegado." />
+      <div className="card mt-6 p-5">
+        <div className="flex items-start gap-4">
+          <SkeletonBlock className="size-20 shrink-0 rounded-2xl" />
+          <div className="min-w-0 flex-1 space-y-3">
+            <SkeletonBlock className="h-6 w-2/3" />
+            <SkeletonBlock className="h-4 w-1/2" />
+            <SkeletonBlock className="h-4 w-2/5" />
+          </div>
+        </div>
+        <div className="mt-5 flex justify-between">
+          <SkeletonBlock className="h-3 w-1/3" />
+          <SkeletonBlock className="h-3 w-1/4" />
+        </div>
+        <SkeletonBlock className="mt-2 h-2 w-full" />
+        <div className="mt-5 grid grid-cols-3 gap-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="space-y-2">
+              <SkeletonBlock className="h-8 w-3/4" />
+              <SkeletonBlock className="h-3 w-full" />
+            </div>
+          ))}
+        </div>
+        <SkeletonBlock className="mt-5 h-11 w-full rounded-xl" />
+      </div>
+      <SkeletonBlock className="mt-4 h-14 w-full rounded-2xl" />
+      <SkeletonBlock className="mt-5 h-14 w-full rounded-2xl" />
+      <div className="card mt-5 space-y-4 p-4">
+        <SkeletonBlock className="h-6 w-1/2" />
+        <div className="grid grid-cols-3 gap-3">
+          {Array.from({ length: 3 }, (_, index) => <SkeletonBlock key={index} className="aspect-square rounded-2xl" />)}
+        </div>
+      </div>
+      <div className="card mt-5 space-y-4 p-4">
+        <SkeletonBlock className="h-6 w-2/5" />
+        <SkeletonBlock className="h-20 w-full" />
+        <SkeletonBlock className="h-20 w-full" />
+      </div>
+    </div>
+  );
+}
+
 function ActivityCalendar() {
   const [month, setMonth] = useState(() => {
     const d = new Date();
@@ -360,10 +406,12 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
       email: form.email,
       heightCm: form.heightCm ? Number(form.heightCm) : null,
       avatarUrl: form.avatarUrl,
-      strengthReference: {
-        birthYear: form.birthYear ? Number(form.birthYear) : null,
-        sex: form.strengthReferenceSex || null,
-      },
+      strengthReference: form.birthYear || form.strengthReferenceSex
+        ? {
+            birthYear: form.birthYear ? Number(form.birthYear) : null,
+            sex: form.strengthReferenceSex || null,
+          }
+        : null,
     }).then((r) => r.data),
     onSuccess: (m) => {
       setUser(m.user);
@@ -394,7 +442,7 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <Field label="Apodo público"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
         <Field label="Correo (opcional)"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
         <Field label="Altura (cm)"><Input type="number" value={form.heightCm} onChange={(e) => setForm({ ...form, heightCm: e.target.value })} /></Field>
-        <div className="border-t border-line pt-4">
+        <div className="border-t border-divider pt-4">
           <label className="flex items-start gap-3 text-sm">
             <input
               type="checkbox"
@@ -410,7 +458,7 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
           </label>
           <ErrorBox message={saveWhatsappConsent.error ? apiError(saveWhatsappConsent.error).message : null} />
         </div>
-        <div className="border-t border-line pt-4">
+        <div className="border-t border-divider pt-4">
           <div className="mb-1 font-semibold">Referencia de fuerza (opcional)</div>
           <p className="mb-3 text-xs text-muted">
             Se usa solo para comparar tus levantamientos con competidores de edad, peso y categoría similares. No se publica.
@@ -435,7 +483,7 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <ErrorBox message={save.error ? apiError(save.error).message : null} />
         <Button block loading={save.isPending} onClick={() => save.mutate()}>Guardar cambios</Button>
 
-        <div className="border-t border-line pt-4">
+        <div className="border-t border-divider pt-4">
           <div className="mb-3 font-semibold">Cambiar contraseña</div>
           <div className="space-y-3">
             <Input type="password" placeholder="Contraseña actual" value={pwd.currentPassword} onChange={(e) => setPwd({ ...pwd, currentPassword: e.target.value })} />

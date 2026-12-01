@@ -16,7 +16,6 @@ export default defineConfig({
       includeAssets: [
         'logo.svg',
         'logoBerserk.jpeg',
-        'icons/logoBerserk.jpeg',
         'icons/pwa-icon.svg',
         'icons/pwa-icon-192.png',
         'icons/pwa-icon-512.png',

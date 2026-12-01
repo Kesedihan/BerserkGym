@@ -84,9 +84,16 @@ public class ChallengeService {
                 })
                 .toList();
         Map<Long, Double> personalBests = personalBestsByExercise(me.id(), selected);
+        List<Long> joinedIds = selected.stream().filter(c -> mine.containsKey(c.getId()))
+                .map(Challenge::getId).toList();
+        Map<Long, Long> positions = joinedIds.isEmpty() ? Map.of()
+                : participants.positionsForUser(me.id(), joinedIds).stream()
+                        .collect(Collectors.toMap(row -> (Long) row[0],
+                                row -> ((Number) row[1]).longValue() + 1));
         return selected.stream().map(c -> {
             Double personalBest = c.getExercise() == null ? null : personalBests.get(c.getExercise().getId());
-            return toDto(c, stats.get(c.getId()), mine.get(c.getId()), today, personalBest);
+            return toDto(c, stats.get(c.getId()), mine.get(c.getId()), today, personalBest,
+                    positions.get(c.getId()));
         }).toList();
     }
 
@@ -280,6 +287,13 @@ public class ChallengeService {
 
     private ChallengeDto toDto(Challenge c, Object[] stats, ChallengeParticipant mine, LocalDate today,
                                Double personalBest) {
+        Long myRank = mine == null ? null
+                : participants.countByChallengeIdAndProgressGreaterThan(c.getId(), mine.getProgress()) + 1;
+        return toDto(c, stats, mine, today, personalBest, myRank);
+    }
+
+    private ChallengeDto toDto(Challenge c, Object[] stats, ChallengeParticipant mine, LocalDate today,
+                               Double personalBest, Long myRank) {
         long count = stats == null ? (mine == null ? 0 : 1) : (Long) stats[1];
         double sum = stats == null ? (mine == null ? 0 : mine.getProgress()) : ((Number) stats[2]).doubleValue();
         boolean collective = c.getGoalType().isCollective();
@@ -290,7 +304,6 @@ public class ChallengeService {
         Double targetValue = c.getTargetValue();
         double pct = targetValue == null || targetValue <= 0
                 ? 0 : Math.min(100, Math.round(progressValue * 1000 / targetValue) / 10.0);
-        Long myRank = mine == null ? null : participants.countByChallengeIdAndProgressGreaterThan(c.getId(), mine.getProgress()) + 1;
         boolean completed = collective ? c.getCompletedAt() != null : mine != null && mine.isCompleted();
         String status = c.getStartDate().isAfter(today) ? "UPCOMING" : c.getEndDate().isBefore(today) ? "FINISHED" : "ACTIVE";
         return new ChallengeDto(c.getId(), c.getName(), c.getDescription(), c.getGoalType(), c.getGoalType().unit(),

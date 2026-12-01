@@ -36,7 +36,14 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
 
     List<Routine> findByPlanId(Long planId);
 
-    @Query("select distinct r from Routine r join r.exercises re where re.exercise.id in :exerciseIds and r.draft = false")
+    @Query("""
+            select distinct r from Routine r
+            left join r.exercises ownExercise
+            left join r.sourceRoutine source
+            left join source.exercises sourceExercise
+            where (ownExercise.exercise.id in :exerciseIds or sourceExercise.exercise.id in :exerciseIds)
+              and r.draft = false
+            """)
     List<Routine> findContainingExercises(@Param("exerciseIds") Collection<Long> exerciseIds);
 
     boolean existsBySourceRoutineIdAndOwnerId(Long sourceId, Long ownerId);

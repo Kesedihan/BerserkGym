@@ -92,7 +92,7 @@ export function CoachTab() {
             </span>
           </div>
           <div className="card p-4">
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-divider">
               {today.exercises.slice(0, 3).map((e) => (
                 <li key={e.id} className="flex justify-between gap-3 py-3 text-sm">
                   <span className={cx(!e.exercise.available && 'text-warn')}>{e.exercise.name}</span>

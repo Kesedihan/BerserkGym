@@ -84,7 +84,7 @@ export function ProfileConnectionsSheet({
       {!connections.isLoading && !connections.error && !loadedConnections.length && (
         <p className="py-8 text-center text-sm text-muted">Todavía no hay usuarios en esta lista.</p>
       )}
-      <div className="divide-y divide-line">
+      <div className="divide-y divide-divider">
         {loadedConnections.map((user) => (
           <ConnectionRow key={user.id} user={user} onClick={() => { onClose(); navigate(`/users/${user.id}`); }} />
         ))}

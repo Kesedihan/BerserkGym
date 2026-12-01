@@ -83,6 +83,13 @@ public class RoutineController {
         return service.adminCreate(me.id(), req);
     }
 
+    @PostMapping("/api/admin/routines/{id}/assign")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RoutineDetail assignExisting(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                        @Valid @RequestBody RoutineAssignmentRequest req) {
+        return service.assignExisting(me.id(), id, req);
+    }
+
     @PutMapping("/api/admin/routines/{id}")
     public RoutineDetail adminUpdate(@PathVariable Long id, @Valid @RequestBody RoutineRequest req) {
         return service.adminUpdate(id, req);

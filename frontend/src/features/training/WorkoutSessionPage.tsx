@@ -46,6 +46,7 @@ export default function WorkoutSessionPage() {
   const [result, setResult] = useState<WorkoutCompleted | null>(null);
   const [queuedOffline, setQueuedOffline] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
   const complete = useCompleteWorkout();
   const navigate = useNavigate();
   const exerciseIds = useMemo(() => [...new Set(draft?.blocks.map((block) => block.exercise.id) ?? [])], [draft]);
@@ -201,18 +202,25 @@ export default function WorkoutSessionPage() {
     });
   };
 
-  const discard = () => {
-    if (userId) {
-      void deleteActiveWorkoutDraft(userId, draft.routineId).catch((error: unknown) => {
-        setStorageError(error instanceof Error ? error.message : 'No se pudo descartar el borrador local.');
-      });
+  const discard = async () => {
+    if (!userId) {
+      navigate(-1);
+      return;
     }
-    navigate(-1);
+    setDiscarding(true);
+    setStorageError(null);
+    try {
+      await deleteActiveWorkoutDraft(userId, draft.routineId);
+      navigate(-1);
+    } catch (error) {
+      setStorageError(error instanceof Error ? error.message : 'No se pudo descartar el borrador local.');
+      setDiscarding(false);
+    }
   };
 
   return (
     <div className="pb-10">
-      <BackBar right={<button onClick={discard} className="text-sm text-muted hover:text-danger">Descartar</button>} />
+      <BackBar right={<button type="button" disabled={discarding} onClick={() => void discard()} className="text-sm text-muted hover:text-danger disabled:opacity-50">{discarding ? 'Descartando...' : 'Descartar'}</button>} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div className="w-full min-w-0 sm:flex-1">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-brand">Entrenamiento en curso</div>
@@ -401,7 +409,7 @@ export default function WorkoutSessionPage() {
           </div>
           <h2 className="display mt-4 text-3xl">Entrenamiento guardado</h2>
           <p className="mt-2 text-sm text-muted">
-            Se sincronizará automáticamente cuando vuelva la conexión. No cierres sesión antes de que termine.
+            Si cierras la app, se sincronizará cuando vuelvas a abrir BerserkGym con conexión. No cierres sesión antes de que termine.
           </p>
           <Button block className="mt-5" onClick={() => navigate('/train')}>Continuar</Button>
         </div>

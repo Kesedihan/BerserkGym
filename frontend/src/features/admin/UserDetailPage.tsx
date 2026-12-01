@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminUser, useMembershipPricing } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Spinner, Toggle } from '@/components/ui';
+import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Sheet, Spinner, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtDateLong, fmtMoney, fmtTime } from '@/lib/format';
 import { MEMBERSHIP_TERM_LABEL, PAYMENT_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
@@ -41,6 +41,7 @@ export default function UserDetailPage() {
   const [customName, setCustomName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
   const [customDurationDays, setCustomDurationDays] = useState('');
+  const [paymentConfirmation, setPaymentConfirmation] = useState<'renew' | 'custom' | null>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
   useEffect(() => {
@@ -131,6 +132,31 @@ export default function UserDetailPage() {
   const customPlanValid = customName.trim().length > 0
     && Number.isFinite(Number(customPrice)) && Number(customPrice) >= 0
     && Number.isInteger(customDays) && customDays >= 1 && customDays <= 3650;
+  const selectedPlanName = term === 'CUSTOM'
+    ? 'Plan personalizado'
+    : {
+        DAY: pricing?.dailyPlanName,
+        WEEK: pricing?.weeklyPlanName,
+        FORTNIGHT: pricing?.fortnightlyPlanName,
+        MONTH: pricing?.monthlyPlanName,
+      }[term];
+  const isCustomConfirmation = paymentConfirmation === 'custom';
+  const confirmationPending = isCustomConfirmation ? customPlan.isPending : renew.isPending;
+  const confirmationError = isCustomConfirmation ? customPlan.error : renew.error;
+  const confirmationAmount = isCustomConfirmation ? Number(customPrice) : termFees[term];
+  const confirmationExpiry = isCustomConfirmation ? customExpiry : nextExpiry;
+  const confirmationPlan = isCustomConfirmation ? customName.trim() : selectedPlanName;
+  const confirmationTerm = isCustomConfirmation
+    ? `${customDays} días`
+    : termLabels.find((option) => option.value === term)?.label ?? '';
+  const openPaymentConfirmation = (kind: 'renew' | 'custom') => {
+    renew.reset();
+    customPlan.reset();
+    setPaymentConfirmation(kind);
+  };
+  const closePaymentConfirmation = () => {
+    if (!confirmationPending) setPaymentConfirmation(null);
+  };
   const box = {
     ACTIVE: { cls: 'bg-surface border-line', tone: 'text-ok', icon: <CheckCircle2 className="size-5" />, title: `Plan vigente · ${sub.daysLeft} días restantes` },
     EXPIRING: { cls: 'bg-warn-soft border-warn/20', tone: 'text-warn', icon: <Clock className="size-5" />, title: sub.message },
@@ -162,7 +188,7 @@ export default function UserDetailPage() {
           {!u.enabled && <Badge tone="danger"><Lock className="mr-1 inline size-3" />Cuenta bloqueada</Badge>}
         </div>
         {isAdmin && (
-          <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4 text-sm">
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-divider pt-4 text-sm">
             <div>
               <div className="font-semibold">Cuenta habilitada</div>
               <div className="text-xs text-subtle">{u.enabled ? 'Puede iniciar sesión y acceder.' : 'No puede iniciar sesión ni entrar al gimnasio.'}</div>
@@ -171,7 +197,7 @@ export default function UserDetailPage() {
           </div>
         )}
         {isAdmin && (
-          <div className="mt-4 border-t border-line pt-4">
+          <div className="mt-4 border-t border-divider pt-4">
             {u.user.role === 'RECEPTION' ? (
               <>
                 <div className="flex items-center justify-between gap-3">
@@ -278,7 +304,7 @@ export default function UserDetailPage() {
                 block
                 loading={customPlan.isPending}
                 disabled={!customPlanValid}
-                onClick={() => customPlan.mutate()}
+                onClick={() => openPaymentConfirmation('custom')}
                 icon={<CalendarCheck className="size-5" />}
               >
                 Asignar y registrar pago
@@ -309,7 +335,7 @@ export default function UserDetailPage() {
         onChange={setMethod}
         options={(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((m) => ({ value: m, label: PAYMENT_LABEL[m] }))}
       />
-      <Button block className="mt-3" loading={renew.isPending} disabled={!pricing} onClick={() => renew.mutate()} icon={<CalendarCheck className="size-5" />}>
+      <Button block className="mt-3" loading={renew.isPending} disabled={!pricing} onClick={() => openPaymentConfirmation('renew')} icon={<CalendarCheck className="size-5" />}>
         Plan Renovado
       </Button>
       <p className="mt-2 text-xs text-subtle">
@@ -325,9 +351,10 @@ export default function UserDetailPage() {
           {u.pushEnabled ? <Bell className="size-4" /> : <BellOff className="size-4" />}
           {u.pushEnabled ? 'Notificaciones push habilitadas' : 'Sin dispositivo registrado: recibirá el aviso dentro de la app'}
         </div>
-        <Button variant="secondary" block className="mt-4" loading={remind.isPending} onClick={() => remind.mutate()} icon={<Send className="size-4" />}>
+        <Button variant="secondary" block className="mt-4" loading={remind.isPending} disabled={!u.canSendReminder} onClick={() => remind.mutate()} icon={<Send className="size-4" />}>
           {remind.isSuccess ? 'Recordatorio enviado' : 'Enviar recordatorio push'}
         </Button>
+        {u.reminderDisabledReason && <p className="mt-2 text-xs text-subtle">{u.reminderDisabledReason}</p>}
         <ErrorBox message={remind.error ? apiError(remind.error).message : null} />
         {u.lastReminderAt && (
           <p className="mt-2 text-xs text-subtle">
@@ -341,7 +368,7 @@ export default function UserDetailPage() {
       <div className="card mt-3 p-5 text-sm">
         <div>{u.phone}</div>
         <div className="text-muted">{u.email ?? 'Sin correo'}</div>
-        <dl className="mt-4 space-y-2 border-t border-line pt-4">
+        <dl className="mt-4 space-y-2 border-t border-divider pt-4">
           <div className="flex justify-between"><dt className="text-muted">Último acceso</dt><dd className="font-semibold">{u.lastAccessAt ? `${fmtDate(u.lastAccessAt, { day: 'numeric', month: 'short' })} · ${fmtTime(u.lastAccessAt)} h` : '—'}</dd></div>
           <div className="flex justify-between"><dt className="text-muted">Entrenamientos</dt><dd className="font-semibold">{u.totalWorkouts} · racha {u.currentStreak} días</dd></div>
           <div className="flex justify-between"><dt className="text-muted">Entrenador</dt><dd className="font-semibold">{u.coach ?? '—'}</dd></div>
@@ -354,6 +381,56 @@ export default function UserDetailPage() {
         </Button>
       )}
       <ErrorBox message={update.error ? apiError(update.error).message : null} />
+      <Sheet
+        open={paymentConfirmation !== null}
+        onClose={closePaymentConfirmation}
+        title="Confirmar pago"
+        subtitle={`Revisa los datos antes de registrar el pago de ${u.user.fullName}.`}
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="secondary" disabled={confirmationPending} onClick={closePaymentConfirmation}>
+              Cancelar
+            </Button>
+            <Button
+              loading={confirmationPending}
+              onClick={() => {
+                if (isCustomConfirmation) customPlan.mutate();
+                else renew.mutate();
+              }}
+            >
+              Confirmar pago
+            </Button>
+          </div>
+        }
+      >
+        <dl className="space-y-3 text-sm">
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Socio</dt>
+            <dd className="text-right font-semibold">{u.user.fullName} · {u.user.nickname}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Plan</dt>
+            <dd className="text-right font-semibold">{confirmationPlan}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Plazo</dt>
+            <dd className="text-right font-semibold">{confirmationTerm}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Medio de pago</dt>
+            <dd className="text-right font-semibold">{PAYMENT_LABEL[method]}</dd>
+          </div>
+          <div className="flex justify-between gap-4 border-t border-divider pt-3">
+            <dt className="text-muted">Valor a cobrar</dt>
+            <dd className="text-right font-bold">{fmtMoney(confirmationAmount)}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Nuevo vencimiento</dt>
+            <dd className="text-right font-semibold">{fmtDate(confirmationExpiry.toISOString())}</dd>
+          </div>
+        </dl>
+        <ErrorBox message={confirmationError ? apiError(confirmationError).message : null} />
+      </Sheet>
     </div>
   );
 }

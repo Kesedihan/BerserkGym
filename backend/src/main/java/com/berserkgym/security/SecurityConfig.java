@@ -35,6 +35,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/ping").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/exercises/*/video").permitAll()
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/info",
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET,
@@ -50,6 +51,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/admin/routines", "/api/admin/plans")
                         .hasAnyRole("ADMIN", "TRAINER")
                         .requestMatchers(HttpMethod.POST, "/api/admin/routines", "/api/admin/plans")
+                        .hasAnyRole("ADMIN", "TRAINER")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/routines/*/assign")
                         .hasAnyRole("ADMIN", "TRAINER")
                         .requestMatchers(HttpMethod.PUT, "/api/admin/routines/*")
                         .hasAnyRole("ADMIN", "TRAINER")

@@ -51,7 +51,7 @@ export default function RoutineDetailPage() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line p-4 text-sm text-muted">
+        <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-divider p-4 text-sm text-muted">
           <span className="flex items-center gap-1.5">
             <Clock className="size-4" /> {r.durationMin} min
           </span>
@@ -132,14 +132,18 @@ export default function RoutineDetailPage() {
                   <p className="text-sm text-muted">Este ejercicio aún no tiene pasos detallados. Consulta al entrenador antes de realizarlo.</p>
                 )}
                 {e.exercise.videoUrl && (
-                  <a
-                    href={e.exercise.videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white"
-                  >
-                    <Play className="size-4 fill-current" /> Ver video demostrativo <ExternalLink className="size-4" />
-                  </a>
+                  e.exercise.videoUrl.startsWith('exercises/') ? (
+                    <video controls playsInline src={api.getUri({ url: e.exercise.videoUrl })} className="mt-3 max-h-72 w-full rounded-lg bg-black" />
+                  ) : (
+                    <a
+                      href={e.exercise.videoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white"
+                    >
+                      <Play className="size-4 fill-current" /> Ver video demostrativo <ExternalLink className="size-4" />
+                    </a>
+                  )
                 )}
               </div>
             )}

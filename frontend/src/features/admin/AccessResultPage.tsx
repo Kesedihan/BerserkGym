@@ -45,7 +45,7 @@ export default function AccessResultPage() {
           <Badge tone={r.granted ? (sub.status === 'EXPIRING' ? 'warn' : 'neutral') : 'danger'} className="mt-3">
             {r.granted ? (sub.status === 'EXPIRING' ? 'Suscripción por vencer' : 'Suscripción activa') : 'Suscripción vencida'}
           </Badge>
-          <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
+          <dl className="mt-4 space-y-2 border-t border-divider pt-4 text-sm">
             <div className="flex justify-between"><dt className="text-muted">Plan</dt><dd className="font-semibold">{sub.planName ?? '—'}</dd></div>
             <div className="flex justify-between">
               <dt className="text-muted">{r.granted ? 'Vigente hasta' : 'Venció el'}</dt>

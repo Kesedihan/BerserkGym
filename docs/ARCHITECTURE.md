@@ -37,15 +37,15 @@ API `/api` comparten dominio; en desarrollo local se pueden ejecutar por separad
 | `subscription` | Estado del plan (Activo / Por vencer / Vencido), renovación, pagos, recordatorios | RF-04, RF-17 |
 | `access` | Pase QR firmado y rotativo, validación en recepción, registro de asistencia | RF-05, RF-18, CU-01 |
 | `equipment` | Inventario, mantenimiento y costes, impacto en rutinas | RF-19 |
-| `exercise` | Catálogo filtrable con disponibilidad en tiempo real y alternativas | RF-07 |
-| `routine` | Rutinas personales, plantillas, rutinas asignadas, planes del entrenador | RF-06, RF-07, RF-19 |
+| `exercise` | Catálogo filtrable con disponibilidad en tiempo real, galería de imágenes, videos y alternativas | RF-07 |
+| `routine` | Rutinas personales, plantillas reutilizables, rutinas asignadas y planes del entrenador | RF-06, RF-07, RF-19 |
 | `workout` | Registro de series y orquestación de "Completar entrenamiento" | RF-08, CU-02 |
 | `gamification` | Rangos por músculo, XP y niveles, rachas con congelador, medallas | RF-09, RF-10 |
 | `social` | Amistades, buscador, feed, likes y comentarios | RF-11 |
 | `challenge` | Retos oficiales y comunitarios, progreso automático, recompensas | RF-12, CU-03 |
 | `leaderboard` | Rankings de fuerza, volumen, racha y consistencia | RF-12 |
-| `admin` | Dashboard financiero, mapa de afluencia, directorio de socios, notas | RF-14 a RF-17 |
-| `notification` | Notificaciones in-app + push (FCM opcional) | RF-17 |
+| `admin` | Dashboard financiero con histórico mensual de pagos, mapa de afluencia, directorio de socios, notas | RF-14 a RF-17 |
+| `notification` | Notificaciones in-app + push (FCM opcional); activación push web deshabilitada en el cliente | RF-17 |
 | `seed` | Administrador inicial (solo si no existe) | — |
 
 Cada módulo sigue `Controller → Service (@Transactional) → Repository (Spring Data JPA) → Entity`, y
@@ -72,6 +72,10 @@ Todo ocurre en **una sola transacción** de `WorkoutService.complete`:
   sin actividad y se recarga tras 7 días activos.
 - **Retos**: el volumen en kg es **colectivo** (barra compartida, CU-03 paso 5). Días entrenados, 1RM y
   asistencia consecutiva son **individuales**.
+- **Multimedia de ejercicios**: hasta tres imágenes se guardan en el catálogo; los videos se suben al
+  almacenamiento de objetos configurado y se sirven mediante enlaces firmados renovables.
+- **Rutinas de entrenador**: reutilizar una rutina crea una asignación que referencia la misma rutina y permite
+  definir por separado para cada atleta el plan, los días y la nota.
 - **Pase QR**: contiene un JWT `typ=qr` firmado que caduca en 5 minutos y la app renueva solo. Una captura
   de pantalla no sirve para entrar.
 - **Zona horaria**: un `Clock` con `GYM_TIMEZONE` define "hoy" en todo el sistema. Las fechas se guardan en UTC.
@@ -89,6 +93,8 @@ Todo ocurre en **una sola transacción** de `WorkoutService.complete`:
 
 Esquema versionado con Flyway (`db/migration`): `V1__schema.sql` (tablas) y `V2__catalog_seed.sql`
 (24 equipos y 36 ejercicios). Hibernate solo **valida** el esquema (`ddl-auto: validate`), nunca lo modifica.
+La búsqueda administrativa normaliza acentos con `unaccent` (instalada por Flyway); los recordatorios de vencimiento
+solo se registran como enviados cuando FCM o Web Push confirma al menos una entrega real.
 
 ## 3. Frontend (`frontend/src`)
 
@@ -117,6 +123,6 @@ features/auth|home|training|ranks|community|profile|admin   Una carpeta por secc
 
 1. Configurar Firebase (push) y un proveedor SMS/email.
 2. WebSocket/SSE para el escáner y la barra de suscripción en tiempo real.
-3. Subida de imágenes (avatares, ejercicios) a un almacenamiento de objetos (S3, Cloudinary).
+3. Migrar las imágenes del catálogo (actualmente comprimidas en la base de datos) a almacenamiento de objetos.
 4. Tests de integración con Testcontainers y CI en GitHub Actions.
 5. Varias sedes: añadir `gym_id` a las tablas principales.

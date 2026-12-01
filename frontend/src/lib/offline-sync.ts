@@ -27,7 +27,7 @@ export function syncPendingWorkouts(userId: number): Promise<number> {
     const pending = await getPendingWorkouts(userId);
     let completed = 0;
     for (const workout of pending) {
-      if (workout.status === 'SYNCING') continue;
+      if (workout.status === 'SYNCING' || workout.status === 'REVIEW_REQUIRED') continue;
       const retries = workout.retries + 1;
       await updatePendingWorkout(workout.clientMutationId, { status: 'SYNCING', retries, lastError: null });
       try {
@@ -35,9 +35,15 @@ export function syncPendingWorkouts(userId: number): Promise<number> {
         await deletePendingWorkout(workout.clientMutationId);
         completed += 1;
       } catch (error) {
+        const apiFailure = apiError(error);
+        const retryable = apiFailure.status === 0
+          || apiFailure.status === 408
+          || apiFailure.status === 429
+          || apiFailure.status >= 500;
+        const fieldErrors = Object.values(apiFailure.fields ?? {}).join(' ');
         await updatePendingWorkout(workout.clientMutationId, {
-          status: 'FAILED',
-          lastError: apiError(error).message,
+          status: retryable ? 'FAILED' : 'REVIEW_REQUIRED',
+          lastError: fieldErrors ? `${apiFailure.message}: ${fieldErrors}` : apiFailure.message,
         });
       }
     }

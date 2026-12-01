@@ -5,6 +5,7 @@ import com.berserkgym.common.ApiException;
 import com.berserkgym.common.AppProperties;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
+import com.berserkgym.notification.PushDeliveryResult;
 import com.berserkgym.user.User;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -145,35 +146,44 @@ public class SubscriptionService {
     /** RF-17: recordatorio push de pago. */
     @Transactional
     public boolean sendReminder(User user) {
-        if (!canSendReminder(user)) return false;
+        if (reminderDisabledReason(user) != null) return false;
         SubscriptionView v = view(user);
         String body = v.expiresAt() == null
                 ? user.getNickname() + ", activa tu plan en recepción y empieza a sumar."
                 : v.status() == SubscriptionStatus.EXPIRED
                 ? user.getNickname() + ", tu plan venció el " + DAY_MONTH.format(v.expiresAt()) + ". Renueva en recepción y vuelve a entrenar."
                 : user.getNickname() + ", tu plan vence el " + DAY_MONTH.format(v.expiresAt()) + ". Renueva en recepción y sigue superándote.";
-        deliverReminder(user, "Recordatorio de pago", body);
-        return true;
+        return deliverReminder(user, "Recordatorio de pago", body);
     }
 
     public boolean sendReminder(User user, String title, String body) {
-        if (!canSendReminder(user)) return false;
-        deliverReminder(user, title, body);
-        return true;
+        if (reminderDisabledReason(user) != null) return false;
+        return deliverReminder(user, title, body);
     }
 
-    private boolean canSendReminder(User user) {
+    public String reminderDisabledReason(User user) {
         ZoneId zone = ZoneId.of(props.timezone());
         LocalDate today = LocalDate.now(clock.withZone(zone));
-        if (user.getPlanExpiresAt() == null || ChronoUnit.DAYS.between(today, user.getPlanExpiresAt()) != 5) {
-            return false;
+        if (user.getPlanExpiresAt() == null) {
+            return "El socio no tiene fecha de vencimiento.";
         }
-        return user.getLastReminderAt() == null
-                || !LocalDate.ofInstant(user.getLastReminderAt(), zone).equals(today);
+        if (ChronoUnit.DAYS.between(today, user.getPlanExpiresAt()) != 5) {
+            return "El recordatorio solo se puede enviar cinco días antes del vencimiento.";
+        }
+        if (user.getLastReminderAt() != null
+                && LocalDate.ofInstant(user.getLastReminderAt(), zone).equals(today)) {
+            return "El recordatorio ya se envió hoy.";
+        }
+        return null;
     }
 
-    private void deliverReminder(User user, String title, String body) {
-        notifications.notify(user, NotificationType.PAYMENT_REMINDER, title, body, true);
+    private boolean deliverReminder(User user, String title, String body) {
+        PushDeliveryResult result = notifications.notifyIfPushDelivered(
+                user, NotificationType.PAYMENT_REMINDER, title, body);
+        if (!result.delivered()) {
+            return false;
+        }
         user.setLastReminderAt(clock.instant());
+        return true;
     }
 }

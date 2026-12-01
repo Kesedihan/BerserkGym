@@ -84,7 +84,7 @@ export function AdminMenu() {
             icon={<Trophy className="size-4" />}
             onClick={() => {
               setOpen(false);
-              navigate('/community?tab=challenges');
+              navigate(user?.role === 'ADMIN' ? '/admin/challenges' : '/community?tab=challenges');
             }}
           >
             Retos oficiales

@@ -27,7 +27,8 @@ public record ExerciseDto(Long id, String name, MuscleGroup muscleGroup, Mechani
                 e.getDescription(), e.getImageUrl(), imageUrls(e), e.getSourceId(), e.getBodyPart(), e.getTarget(),
                 e.getSecondaryMuscles() == null || e.getSecondaryMuscles().isBlank()
                         ? List.of() : List.of(e.getSecondaryMuscles().split("\\|")),
-                includeInstructions ? e.getInstructionsEs() : null, e.getVideoUrl(), e.isRankable());
+                includeInstructions ? e.getInstructionsEs() : null,
+                e.getVideoPath() == null ? e.getVideoUrl() : "exercises/" + e.getId() + "/video", e.isRankable());
     }
 
     private static List<String> imageUrls(Exercise e) {

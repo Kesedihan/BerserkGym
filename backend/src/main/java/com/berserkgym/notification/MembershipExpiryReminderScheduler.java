@@ -72,7 +72,12 @@ public class MembershipExpiryReminderScheduler {
             String memberTitle = "Tu membresía vence en 5 días";
             String memberBody = "Hola " + member.getNickname() + ", tu membresía de BerserkGym vence el "
                     + date + ", en 5 días. Renueva en recepción para seguir entrenando.";
-            subscriptions.sendReminder(member, memberTitle, memberBody);
+            if (!subscriptions.sendReminder(member, memberTitle, memberBody)) {
+                dispatches.release(member.getId(), expiresAt, "FIVE_DAYS");
+                log.warn("No se marcó como enviado el recordatorio de vencimiento para el socio {} porque no hubo entrega push real.",
+                        member.getId());
+                continue;
+            }
 
             String actionUrl = member.isWhatsappOptIn()
                     ? WhatsAppLinkBuilder.build(member.getPhone(), reminderTemplate.render(member, planDetail))

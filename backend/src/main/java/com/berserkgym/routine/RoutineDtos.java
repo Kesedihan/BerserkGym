@@ -20,9 +20,10 @@ public final class RoutineDtos {
                                  List<DayOfWeek> scheduleDays, int unavailableCount, Instant createdAt) {
 
         public static RoutineSummary of(Routine r) {
-            int unavailable = (int) r.getExercises().stream().filter(re -> !re.getExercise().isAvailable()).count();
+            List<RoutineExercise> exercises = r.effectiveExercises();
+            int unavailable = (int) exercises.stream().filter(re -> !re.getExercise().isAvailable()).count();
             return new RoutineSummary(r.getId(), r.getName(), r.getDescription(), r.getObjective(), r.getCategory(),
-                    r.getLevel(), r.getDurationMin(), r.getExercises().size(), r.getImageUrl(), r.getKind(),
+                    r.getLevel(), r.getDurationMin(), exercises.size(), r.getImageUrl(), r.getKind(),
                     r.getVisibility(), r.isFeatured(), r.isDraft(), UserSummary.of(r.getOwner()),
                     UserSummary.of(r.getAssignedTo()), r.getSaveCount(), r.getLastPerformedAt(),
                     r.scheduleDaysList(), unavailable, r.getCreatedAt());
@@ -43,7 +44,7 @@ public final class RoutineDtos {
             return new RoutineDetail(RoutineSummary.of(r), r.getCoachNote(),
                     r.getPlan() == null ? null : r.getPlan().getId(),
                     r.getPlan() == null ? null : r.getPlan().getName(),
-                    r.getExercises().stream().map(RoutineExerciseDto::of).toList());
+                    r.effectiveExercises().stream().map(RoutineExerciseDto::of).toList());
         }
     }
 
@@ -78,6 +79,9 @@ public final class RoutineDtos {
     public record PlanRequest(@NotNull Long athleteId, @NotBlank @Size(max = 100) String name,
                               @Size(max = 200) String objective, @NotNull LocalDate startDate,
                               @NotNull LocalDate endDate, @Min(1) @Max(7) int sessionsPerWeek) {}
+
+    public record RoutineAssignmentRequest(@NotNull Long assignedToId, Long planId,
+                                           List<DayOfWeek> scheduleDays, @Size(max = 500) String coachNote) {}
 
     /** Pestaña "Entrenador" del atleta (RF-07 / HU-05). */
     public record CoachView(PlanDto plan, List<RoutineSummary> routines, List<RoutineDetail> routineDetails,

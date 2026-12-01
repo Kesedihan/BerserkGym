@@ -56,7 +56,7 @@ export default function PublicProfilePage() {
             </Button>
           )}
         </div>
-        <div className="mt-5 grid grid-cols-4 gap-2 border-t border-line pt-4">
+        <div className="mt-5 grid grid-cols-4 gap-2 border-t border-divider pt-4">
           {([
             ['FRIENDS', profile.friends, 'Amigos'],
             ['FOLLOWERS', profile.followers, 'Seguidores'],

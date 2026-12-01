@@ -3,6 +3,7 @@ package com.berserkgym.social;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -20,9 +21,64 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Test;
 
 class SocialServiceTest {
+
+    @Test
+    void friendsOverviewLoadsCurrentStreaksInOneBatch() {
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        StreakService streaks = mock(StreakService.class);
+        User me = athlete(1L, "Yo");
+        User friend = athlete(2L, "Amigo");
+        Friendship friendship = new Friendship();
+        friendship.setId(8L);
+        friendship.setRequester(me);
+        friendship.setAddressee(friend);
+        friendship.setRespondedAt(Instant.parse("2026-01-01T10:00:00Z"));
+        friendship.setStatus(Friendship.Status.ACCEPTED);
+        when(friendships.acceptedOf(1L)).thenReturn(List.of(friendship));
+        when(friendships.incoming(1L)).thenReturn(List.of());
+        when(friendships.outgoing(1L)).thenReturn(List.of());
+        when(streaks.currentStreaks(List.of(2L))).thenReturn(Map.of(2L, 5));
+        SocialService service = new SocialService(friendships, mock(FollowRepository.class), mock(UserRepository.class),
+                mock(WorkoutSessionRepository.class), mock(WorkoutSetRepository.class), mock(RoutineRepository.class),
+                mock(WorkoutLikeRepository.class), mock(WorkoutCommentRepository.class), streaks,
+                mock(NotificationService.class), Clock.systemUTC());
+
+        var result = service.overview(1L);
+
+        assertThat(result.friends()).extracting(SocialDtos.FriendDto::currentStreak).containsExactly(5);
+        verify(streaks).currentStreaks(List.of(2L));
+        verify(streaks, never()).view(anyLong());
+    }
+
+    @Test
+    void friendsConnectionsUseDatabasePagination() {
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        User me = athlete(1L, "Yo");
+        User friend = athlete(2L, "Amigo");
+        Friendship friendship = new Friendship();
+        friendship.setRequester(me);
+        friendship.setAddressee(friend);
+        friendship.setStatus(Friendship.Status.ACCEPTED);
+        PageRequest pageable = PageRequest.of(1, 1);
+        when(friendships.acceptedPageOf(1L, pageable))
+                .thenReturn(new PageImpl<>(List.of(friendship), pageable, 2));
+        SocialService service = new SocialService(friendships, mock(FollowRepository.class), mock(UserRepository.class),
+                mock(WorkoutSessionRepository.class), mock(WorkoutSetRepository.class), mock(RoutineRepository.class),
+                mock(WorkoutLikeRepository.class), mock(WorkoutCommentRepository.class), mock(StreakService.class),
+                mock(NotificationService.class), Clock.systemUTC());
+
+        var result = service.connections(1L, SocialService.ConnectionType.FRIENDS, 1, 1);
+
+        assertThat(result).extracting(user -> user.id()).containsExactly(2L);
+        verify(friendships).acceptedPageOf(1L, pageable);
+        verify(friendships, never()).acceptedOf(1L);
+    }
 
     @Test
     void athleteSearchFallsBackToTypoTolerantMatches() {
@@ -103,5 +159,14 @@ class SocialServiceTest {
         assertThat(feed.get(0).authorLevel()).isEqualTo("Berserker");
         assertThat(feed.get(0).exercises()).containsExactly(
                 new SocialDtos.FeedExercise("Press banca", 3, 24, 40.0));
+    }
+
+    private static User athlete(Long id, String nickname) {
+        User user = new User();
+        user.setId(id);
+        user.setFullName(nickname);
+        user.setNickname(nickname);
+        user.setRole(com.berserkgym.user.Role.USER);
+        return user;
     }
 }

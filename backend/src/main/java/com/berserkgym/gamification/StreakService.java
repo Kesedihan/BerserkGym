@@ -5,7 +5,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,6 +84,18 @@ public class StreakService {
     public StreakView view(Long userId) {
         return streaks.findById(userId).map(this::view)
                 .orElseGet(() -> new StreakView(0, 0, null, false, 1, false, null, false));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> currentStreaks(Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        LocalDate today = LocalDate.now(clock);
+        Map<Long, Integer> currentByUser = new HashMap<>();
+        streaks.findAllById(userIds).forEach(streak ->
+                currentByUser.put(streak.getUserId(), effectiveCurrent(streak, today)));
+        return currentByUser;
     }
 
     /** La racha "efectiva" hoy: si ya pasó más de un día sin actividad (y sin congelador), es 0. */

@@ -117,4 +117,10 @@ public class Routine {
             exercises.add(item);
         }
     }
+
+    public List<RoutineExercise> effectiveExercises() {
+        return exercises.isEmpty() && sourceRoutine != null
+                ? sourceRoutine.effectiveExercises()
+                : exercises;
+    }
 }

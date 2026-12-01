@@ -1,9 +1,9 @@
-import { Plus, Save } from 'lucide-react';
+import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAdminMedals } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Button, ErrorBox, Field, Input, PageTitle, Spinner, TextArea } from '@/components/ui';
+import { Button, ErrorBox, Field, Input, PageTitle, Sheet, Spinner, TextArea } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import type { MedalDefinition, MedalMetric } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
@@ -53,6 +53,8 @@ export default function AdminMedalsPage() {
   const query = useAdminMedals();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<MedalDraft>(INITIAL_DRAFT);
+  const [editing, setEditing] = useState<MedalDefinition | null>(null);
+  const [editDraft, setEditDraft] = useState<MedalDraft>(INITIAL_DRAFT);
   const [metricFilter, setMetricFilter] = useState('');
   const [minGoal, setMinGoal] = useState('');
   const [maxGoal, setMaxGoal] = useState('');
@@ -69,16 +71,29 @@ export default function AdminMedalsPage() {
     },
   });
   const update = useMutation({
-    mutationFn: (medal: MedalDefinition) =>
-      api.put<MedalDefinition>(`/admin/medals/${medal.id}`, {
-        name: medal.name,
-        description: medal.description,
-        icon: medal.icon,
-        metric: medal.metric,
-        target: medal.target,
-        active: !medal.active,
-      }).then((response) => response.data),
+    mutationFn: ({ id, values }: { id: number; values: Omit<MedalDraft, 'target'> & { target: number; active: boolean } }) =>
+      api.put<MedalDefinition>(`/admin/medals/${id}`, values).then((response) => response.data),
     onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => api.delete(`/admin/medals/${id}`),
+    onSuccess: refresh,
+  });
+  const saveEdit = useMutation({
+    mutationFn: () => {
+      if (!editing || editing.id === null) throw new Error('Selecciona una medalla personalizada para editar.');
+      return api.put<MedalDefinition>(`/admin/medals/${editing.id}`, {
+        ...editDraft,
+        name: editDraft.name.trim(),
+        description: editDraft.description.trim(),
+        target: Number(editDraft.target),
+        active: editing.active,
+      }).then((response) => response.data);
+    },
+    onSuccess: async () => {
+      setEditing(null);
+      await refresh();
+    },
   });
   if (query.isLoading) return <Spinner />;
   if (query.error) return <ErrorBox message={apiError(query.error).message} />;
@@ -185,25 +200,120 @@ export default function AdminMedalsPage() {
                 </div>
                 {!medal.editable && <div className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-gold">Medalla del sistema</div>}
               </div>
-              {medal.editable && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={medal.active ? 'secondary' : 'outline'}
-                  loading={update.isPending}
-                  onClick={() => update.mutate(medal)}
-                  icon={<Save className="size-3.5" />}
-                  className="mt-3"
-                >
-                  {medal.active ? 'Pausar' : 'Activar'}
-                </Button>
+              {medal.editable && medal.id !== null && (
+                <div className="mt-3 flex w-full flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setEditing(medal);
+                      setEditDraft({
+                        name: medal.name,
+                        description: medal.description,
+                        icon: medal.icon,
+                        metric: medal.metric,
+                        target: String(medal.target),
+                      });
+                    }}
+                    icon={<Pencil className="size-3.5" />}
+                  >
+                    Editar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={medal.active ? 'outline' : 'secondary'}
+                    loading={update.isPending}
+                    onClick={() => {
+                      const id = medal.id;
+                      if (id !== null) {
+                        update.mutate({
+                          id,
+                          values: {
+                            name: medal.name,
+                            description: medal.description,
+                            icon: medal.icon,
+                            metric: medal.metric,
+                            target: medal.target,
+                            active: !medal.active,
+                          },
+                        });
+                      }
+                    }}
+                    icon={<Save className="size-3.5" />}
+                  >
+                    {medal.active ? 'Pausar' : 'Activar'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    loading={remove.isPending}
+                    onClick={() => {
+                      if (medal.id !== null && window.confirm(`¿Eliminar «${medal.name}»? Dejará de aparecer en los perfiles de todos los usuarios.`)) {
+                        remove.mutate(medal.id);
+                      }
+                    }}
+                    icon={<Trash2 className="size-3.5" />}
+                  >
+                    Eliminar
+                  </Button>
+                </div>
               )}
             </div>
           ))}
           {filteredMedals.length === 0 && <div className="card col-span-full p-4 text-sm text-muted">No hay medallas que coincidan con esos filtros.</div>}
         </div>
         <ErrorBox message={update.error ? apiError(update.error).message : null} />
+        <ErrorBox message={remove.error ? apiError(remove.error).message : null} />
       </section>
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title="Editar medalla" eyebrow="Medallas globales">
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!editDraft.name.trim() || !editDraft.description.trim() || !Number.isFinite(Number(editDraft.target)) || !(Number(editDraft.target) >= 1)) return;
+            saveEdit.mutate();
+          }}
+        >
+          <Field label="Nombre">
+            <Input maxLength={60} value={editDraft.name} onChange={(event) => setEditDraft({ ...editDraft, name: event.target.value })} />
+          </Field>
+          <Field label="Descripción del logro">
+            <TextArea rows={2} maxLength={300} value={editDraft.description} onChange={(event) => setEditDraft({ ...editDraft, description: event.target.value })} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Métrica">
+              <select
+                data-pwa-ignore
+                value={editDraft.metric}
+                onChange={(event) => setEditDraft({ ...editDraft, metric: event.target.value as MedalMetric })}
+                className="h-14 w-full rounded-2xl border border-line bg-surface px-4 text-[15px] text-ink outline-none focus:border-brand"
+              >
+                {METRICS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </select>
+            </Field>
+            <Field label="Meta">
+              <Input type="number" min={1} step={editDraft.metric === 'VOLUME_KG' ? 100 : 1} value={editDraft.target} onChange={(event) => setEditDraft({ ...editDraft, target: event.target.value })} />
+            </Field>
+          </div>
+          <Field label="Ícono">
+            <select
+              data-pwa-ignore
+              value={editDraft.icon}
+              onChange={(event) => setEditDraft({ ...editDraft, icon: event.target.value })}
+              className="h-14 w-full rounded-2xl border border-line bg-surface px-4 text-[15px] text-ink outline-none focus:border-brand"
+            >
+              {ICONS.map((icon) => <option key={icon.value} value={icon.value}>{icon.label}</option>)}
+            </select>
+          </Field>
+          <ErrorBox message={saveEdit.error ? apiError(saveEdit.error).message : null} />
+          <Button type="submit" block loading={saveEdit.isPending} disabled={!editDraft.name.trim() || !editDraft.description.trim() || !Number.isFinite(Number(editDraft.target)) || !(Number(editDraft.target) >= 1)}>
+            Guardar medalla
+          </Button>
+        </form>
+      </Sheet>
     </div>
   );
 }

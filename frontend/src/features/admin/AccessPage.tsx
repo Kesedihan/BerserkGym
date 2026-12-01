@@ -113,7 +113,7 @@ export default function AccessPage() {
           <h2 className="display mb-3 mt-8 text-[26px]">¿No tiene su QR?</h2>
           <Input icon={<Search className="size-5" />} placeholder="Buscar por nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
           {deferred.trim().length >= 2 && (
-            <div className="card mt-3 divide-y divide-line">
+            <div className="card mt-3 divide-y divide-divider">
               {search.data?.items.slice(0, 6).map((u) => (
                 <button key={u.user.id} disabled={manual.isPending} onClick={() => manual.mutate(u.user.id)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-surface-2">
                   <Avatar initials={u.user.initials} size="sm" />
@@ -135,7 +135,7 @@ export default function AccessPage() {
       <div className="mb-3 mt-8 flex items-end justify-between">
         <h2 className="display text-[26px]">Accesos recientes</h2>
       </div>
-      <div className="card divide-y divide-line">
+      <div className="card divide-y divide-divider">
         {recent?.items.map((a) => (
           <div key={a.id} className="flex items-center gap-3 p-4">
             <Avatar initials={a.user.initials} url={a.user.avatarUrl} />

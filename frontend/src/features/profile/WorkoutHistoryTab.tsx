@@ -95,7 +95,7 @@ function WorkoutHistoryCard({
       </button>
 
       {open && (
-        <div className="border-t border-line p-4">
+        <div className="border-t border-divider p-4">
           {detail.isLoading ? <Spinner className="py-5" /> : null}
           {detail.error ? <ErrorBox message={apiError(detail.error).message} /> : null}
           {detail.data && (
@@ -137,7 +137,7 @@ function WorkoutHistoryCard({
               )}
               <section>
                 <h3 className="mb-2 text-sm font-semibold">Ejercicios realizados</h3>
-                <div className="divide-y divide-line rounded-xl border border-line">
+                <div className="divide-y divide-divider rounded-xl border border-line">
                   {detail.data.exercises.map((exercise) => (
                     <div key={exercise.exerciseId} className="px-3 py-2.5">
                       <div className="flex items-start justify-between gap-2">

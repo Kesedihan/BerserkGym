@@ -52,7 +52,7 @@ export default function RenewalSuccessPage() {
         <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Nueva vigencia</div>
         <div className="display mt-2 text-[40px]">{fmtDateLong(result.subscription.expiresAt)}</div>
         <div className="text-sm text-muted">Acceso total habilitado hasta las 23:59 h.</div>
-        <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
+        <dl className="mt-4 space-y-2 border-t border-divider pt-4 text-sm">
           <div className="flex justify-between"><dt className="text-muted">Vencimiento anterior</dt><dd className="font-semibold">{prev ? fmtDate(prev) : 'Sin plan'}</dd></div>
           <div className="flex justify-between">
             <dt className="text-muted">Periodo añadido</dt>

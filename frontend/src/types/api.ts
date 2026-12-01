@@ -708,6 +708,8 @@ export interface AdminUserDetail {
   totalWorkouts: number;
   currentStreak: number;
   reminderPreview: string;
+  canSendReminder: boolean;
+  reminderDisabledReason: string | null;
 }
 
 export interface RenewalResult {

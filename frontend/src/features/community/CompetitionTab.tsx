@@ -200,7 +200,7 @@ function RankingBoard({
 
 /** RF-10 / HU-08: racha actual, récord, congelador, calendario y ranking de consistencia. */
 function StreakBoard() {
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState<string>();
   const { data, isLoading } = useStreak(month);
   const consistency = useLeaderboard('CONSISTENCY', 'MONTH', 3);
   if (isLoading || !data) return <Spinner />;
@@ -245,25 +245,25 @@ function StreakBoard() {
       </div>
 
       <div className="card flex items-center gap-4 p-4">
-        <ShieldCheck className={cx('size-6', s.freezesAvailable ? 'text-[#8fd3ff]' : 'text-subtle')} />
+        <ShieldCheck className={cx('size-6', s.freezesAvailable > 0 ? 'text-[#8fd3ff]' : 'text-subtle')} />
         <div className="flex-1">
-          <div className="font-semibold">{s.freezesAvailable ? 'Tu racha está protegida' : 'Congelador gastado'}</div>
+          <div className="font-semibold">{s.freezesAvailable > 0 ? 'Día de descanso disponible' : 'Congelador gastado'}</div>
           <div className="text-xs text-muted">
-            {s.freezesAvailable
-              ? '1 día de descanso disponible'
+            {s.freezesAvailable > 0
+              ? 'Puedes descansar un día sin perder tu racha.'
               : `Usado el ${fmtDate(s.freezeUsedOn, { day: 'numeric', month: 'short' })}. Se recarga tras 7 días activos.`}
           </div>
         </div>
-        <Snowflake className={cx('size-5', s.freezesAvailable ? 'text-[#8fd3ff]' : 'text-subtle')} />
+        <Snowflake className={cx('size-5', s.freezesAvailable > 0 ? 'text-[#8fd3ff]' : 'text-subtle')} />
       </div>
 
       <div className="card p-4">
         <div className="flex items-center justify-between">
           <h3 className="text-2xl font-bold">Cada día cuenta</h3>
           <div className="flex items-center gap-1 text-sm text-muted">
-            <button onClick={() => shift(-1)} className="p-1" aria-label="Mes anterior"><ChevronLeft className="size-4" /></button>
+            <button type="button" onClick={() => shift(-1)} className="grid size-11 place-items-center rounded-lg hover:bg-surface-2" aria-label="Mes anterior"><ChevronLeft className="size-4" /></button>
             <span>{fmtMonthYear(first)}</span>
-            <button onClick={() => shift(1)} className="p-1" aria-label="Mes siguiente"><ChevronRight className="size-4" /></button>
+            <button type="button" onClick={() => shift(1)} className="grid size-11 place-items-center rounded-lg hover:bg-surface-2" aria-label="Mes siguiente"><ChevronRight className="size-4" /></button>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-7 gap-1.5 text-center text-xs text-muted">

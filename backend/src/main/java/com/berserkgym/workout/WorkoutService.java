@@ -103,8 +103,9 @@ public class WorkoutService {
             throw ApiException.badRequest("UNKNOWN_EXERCISE", "Algún ejercicio no existe");
         }
         // Mejores marcas previas (antes de guardar) para detectar récords personales.
-        Map<Long, Double> previousMax = new HashMap<>();
-        exerciseIds.forEach(id -> previousMax.put(id, sets.maxWeight(userId, id)));
+        Map<Long, Double> previousMax = sets.maxWeightsByExercises(userId, exerciseIds).stream()
+                .collect(Collectors.toMap(row -> ((Number) row[0]).longValue(),
+                        row -> ((Number) row[1]).doubleValue()));
 
         ZoneId zone = clock.getZone();
         LocalDate day = LocalDate.ofInstant(finished, zone);

@@ -3,7 +3,12 @@ package com.berserkgym.challenge;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.berserkgym.challenge.Challenge.ChallengeVisibility;
@@ -164,6 +169,52 @@ class ChallengeServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).progressValue()).isEqualTo(140.0);
         assertThat(result.get(0).joined()).isFalse();
+    }
+
+    @Test
+    void calculatesJoinedChallengePositionsInOneBatch() {
+        ChallengeRepository challenges = mock(ChallengeRepository.class);
+        ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
+        LocalDate today = LocalDate.now(clock);
+        User creator = new User();
+        creator.setId(8L);
+        creator.setFullName("Creador");
+        creator.setNickname("creador");
+        User athlete = new User();
+        athlete.setId(7L);
+        athlete.setFullName("Atleta");
+        athlete.setNickname("atleta");
+        Challenge challenge = new Challenge();
+        challenge.setId(12L);
+        challenge.setName("Reto");
+        challenge.setGoalType(GoalType.VOLUME_KG);
+        challenge.setTargetValue(1000.0);
+        challenge.setStartDate(today);
+        challenge.setEndDate(today.plusDays(7));
+        challenge.setVisibility(ChallengeVisibility.PUBLIC);
+        challenge.setCreator(creator);
+        ChallengeParticipant mine = new ChallengeParticipant(challenge, athlete, clock.instant());
+        mine.setProgress(100.0);
+        when(friendships.friendIds(7L)).thenReturn(List.of());
+        when(challenges.findNotFinished(today)).thenReturn(List.of(challenge));
+        when(participants.findMine(7L, List.of(12L))).thenReturn(List.of(mine));
+        when(participants.statsFor(List.of(12L)))
+                .thenReturn(List.<Object[]>of(new Object[] {12L, 3L, 300.0}));
+        when(participants.positionsForUser(7L, List.of(12L)))
+                .thenReturn(List.<Object[]>of(new Object[] {12L, 2L}));
+        ChallengeService service = new ChallengeService(
+                challenges, participants, mock(ExerciseRepository.class), mock(UserRepository.class), friendships,
+                mock(XpService.class), mock(NotificationService.class), mock(WorkoutSetRepository.class), clock);
+
+        List<ChallengeDto> result = service.list(new AuthUser(7L, Role.USER),
+                ChallengeService.Scope.ALL, ChallengeService.Status.ACTIVE);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().myRank()).isEqualTo(3L);
+        verify(participants).positionsForUser(eq(7L), eq(List.of(12L)));
+        verify(participants, never()).countByChallengeIdAndProgressGreaterThan(anyLong(), anyDouble());
     }
 
     @Test

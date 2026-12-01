@@ -5,7 +5,6 @@ import com.berserkgym.auth.RefreshTokenRepository;
 import com.berserkgym.access.AccessLog;
 import com.berserkgym.access.AccessLogRepository;
 import com.berserkgym.common.ApiException;
-import com.berserkgym.common.FuzzyTextSearch;
 import com.berserkgym.common.PageResponse;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
@@ -21,6 +20,7 @@ import com.berserkgym.workout.WorkoutSessionRepository;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -28,7 +28,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.springframework.data.domain.PageImpl;
+import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -88,7 +88,8 @@ public class AdminUserService {
     public record AdminUserDetail(UserSummary user, String phone, String email, Instant memberSince, boolean enabled,
                                   Double weightKg, Integer heightCm, SubscriptionView subscription, PaymentDto lastPayment,
                                   Instant lastAccessAt, String coach, String trainingPlan, boolean pushEnabled,
-                                  Instant lastReminderAt, long totalWorkouts, int currentStreak, String reminderPreview) {}
+                                  Instant lastReminderAt, long totalWorkouts, int currentStreak, String reminderPreview,
+                                  boolean canSendReminder, String reminderDisabledReason) {}
 
     public record RenewRequest(@NotNull MembershipTerm term, PaymentMethod method) {}
 
@@ -112,19 +113,7 @@ public class AdminUserService {
         var sort = Sort.by(Sort.Order.asc("planExpiresAt").nullsFirst(), Sort.Order.asc("fullName"));
         var pageable = PageRequest.of(page, Math.min(size, 100), sort);
         var result = users.findAll(spec(status, q, scope), pageable);
-        if (q == null || q.isBlank() || result.hasContent() || result.getTotalElements() > 0) {
-            return PageResponse.of(result, this::row);
-        }
-
-        String phoneQuery = q.replaceAll("[\\s()-]", "");
-        var candidates = users.findAll(spec(status, null, scope), sort).stream()
-                .filter(user -> FuzzyTextSearch.matches(q, user.getFullName(), user.getNickname(), user.getMemberCode())
-                        || (!phoneQuery.isEmpty() && user.getPhone().contains(phoneQuery)))
-                .toList();
-        int from = (int) Math.min(pageable.getOffset(), candidates.size());
-        int to = Math.min(from + pageable.getPageSize(), candidates.size());
-        var fuzzyPage = new PageImpl<>(candidates.subList(from, to), pageable, candidates.size());
-        return PageResponse.of(fuzzyPage, this::row);
+        return PageResponse.of(result, this::row);
     }
 
     @Transactional(readOnly = true)
@@ -141,13 +130,15 @@ public class AdminUserService {
         User u = findAccount(id);
         TrainingPlan plan = plans.findFirstByAthleteIdAndActiveTrueOrderByStartDateDesc(id).orElse(null);
         SubscriptionView sub = subscriptions.view(u);
+        String reminderDisabledReason = subscriptions.reminderDisabledReason(u);
         return new AdminUserDetail(UserSummary.of(u), u.getPhone(), u.getEmail(), u.getCreatedAt(), u.isEnabled(),
                 u.getWeightKg(), u.getHeightCm(), sub,
                 PaymentDto.of(payments.findFirstByUserIdOrderByPaidAtDesc(id).orElse(null)),
                 accessLogs.findFirstByUserIdAndGrantedTrueOrderByScannedAtDesc(id).map(AccessLog::getScannedAt).orElse(null),
                 plan == null ? null : plan.getCoach().getFullName(), plan == null ? null : plan.getName(),
                 notifications.hasPushEnabled(id), u.getLastReminderAt(), sessions.countByUserId(id),
-                streaks.view(id).current(), reminderPreview(u, sub));
+                streaks.view(id).current(), reminderPreview(u, sub),
+                reminderDisabledReason == null, reminderDisabledReason);
     }
 
     /** CU-04 paso 3-4: "Marcar Plan Renovado". */
@@ -170,9 +161,14 @@ public class AdminUserService {
 
     @Transactional
     public void remind(Long userId) {
-        if (!subscriptions.sendReminder(findAthlete(userId))) {
-            throw ApiException.badRequest("REMINDER_NOT_DUE",
-                    "El recordatorio se envía una sola vez, cinco días antes del vencimiento.");
+        User user = findAthlete(userId);
+        String disabledReason = subscriptions.reminderDisabledReason(user);
+        if (disabledReason != null) {
+            throw ApiException.badRequest("REMINDER_NOT_DUE", disabledReason);
+        }
+        if (!subscriptions.sendReminder(user)) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PUSH_NOT_DELIVERED",
+                    "No se pudo entregar el recordatorio push. Verifica la configuración y las suscripciones del socio.");
         }
     }
 
@@ -282,15 +278,26 @@ public class AdminUserService {
                 }
             }
             if (q != null && !q.isBlank()) {
-                String like = "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
+                String normalizedQuery = normalizeSearch(q);
+                String like = "%" + normalizedQuery + "%";
+                String phoneLike = "%" + q.replaceAll("[\\s()-]", "") + "%";
+                var fullName = cb.function("unaccent", String.class, root.get("fullName"));
+                var nickname = cb.function("unaccent", String.class, root.get("nickname"));
+                var memberCode = cb.function("unaccent", String.class, root.get("memberCode"));
                 List<Predicate> or = new ArrayList<>(List.of(
-                        cb.like(cb.lower(root.get("fullName")), like),
-                        cb.like(cb.lower(root.get("nickname")), like),
-                        cb.like(root.get("phone"), "%" + q.replaceAll("[\\s()-]", "") + "%"),
-                        cb.like(cb.lower(root.get("memberCode")), like)));
+                        cb.like(cb.lower(fullName), like),
+                        cb.like(cb.lower(nickname), like),
+                        cb.like(root.get("phone"), phoneLike),
+                        cb.like(cb.lower(memberCode), like)));
                 ps.add(cb.or(or.toArray(Predicate[]::new)));
             }
             return cb.and(ps.toArray(Predicate[]::new));
         };
+    }
+
+    private static String normalizeSearch(String query) {
+        return Normalizer.normalize(query.trim(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(Locale.ROOT);
     }
 }

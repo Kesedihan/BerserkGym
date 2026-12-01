@@ -3,7 +3,8 @@ import { ChevronRight, Dumbbell, Plus, Search, Trash2 } from 'lucide-react';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useEquipment, useExercise, useExerciseFilters, useExercises } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { ImageUploadField } from '@/components/ImageUpload';
+import { ImageGalleryUpload } from '@/components/ImageUpload';
+import { VideoUploadField } from '@/components/VideoUpload';
 import { Badge, Button, EmptyState, ErrorBox, Field, Input, PageTitle, Select, Sheet, Spinner, TextArea, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { MECHANIC_LABEL, MUSCLE_LABEL } from '@/lib/labels';
@@ -99,12 +100,28 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
     alternativeId: ex?.alternativeId ? String(ex.alternativeId) : '',
     liftKey: (ex?.liftKey ?? '') as LiftKey | '',
     description: ex?.description ?? '',
-    imageUrl: ex?.imageUrl ?? '',
-    videoUrl: ex?.videoUrl ?? '',
     rankable: ex?.rankable ?? true,
   });
+  const [images, setImages] = useState<string[]>(
+    ex?.imageUrls?.length ? ex.imageUrls : ex?.imageUrl ? [ex.imageUrl] : [],
+  );
+  const [videoLink, setVideoLink] = useState(
+    ex?.videoUrl && !ex.videoUrl.startsWith('exercises/') ? ex.videoUrl : '',
+  );
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [removeUploadedVideo, setRemoveUploadedVideo] = useState(false);
+  const [videoTouched, setVideoTouched] = useState(false);
+  const [persistedExerciseId, setPersistedExerciseId] = useState(ex?.id);
   const [editedInstructions, setEditedInstructions] = useState<string>();
   const instructions = editedInstructions ?? exerciseDetails?.instructionsEs ?? '';
+  const uploadedVideoUrl = exerciseDetails?.videoUrl?.startsWith('exercises/')
+    ? exerciseDetails.videoUrl
+    : null;
+  useEffect(() => {
+    if (exerciseDetails && !videoTouched) {
+      setVideoLink(exerciseDetails.videoUrl?.startsWith('exercises/') ? '' : exerciseDetails.videoUrl ?? '');
+    }
+  }, [exerciseDetails, videoTouched]);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const done = () => {
@@ -114,7 +131,7 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
     onClose();
   };
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body = {
         name: form.name.trim(),
         muscleGroup: form.muscleGroup,
@@ -125,11 +142,25 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
         liftKey: form.liftKey || null,
         description: form.description.trim() || null,
         ...(editedInstructions === undefined ? {} : { instructionsEs: editedInstructions.trim() }),
-        imageUrl: form.imageUrl.trim() || null,
-        videoUrl: form.videoUrl.trim() || null,
+        imageUrl: images[0] ?? null,
+        imageUrls: images,
+        videoUrl: videoFile ? null : videoLink.trim() || null,
         rankable: form.rankable,
       };
-      return ex ? api.put(`/admin/exercises/${ex.id}`, body) : api.post('/admin/exercises', body);
+      const currentExerciseId = persistedExerciseId ?? ex?.id;
+      const response = currentExerciseId
+        ? await api.put<Exercise>(`/admin/exercises/${currentExerciseId}`, body)
+        : await api.post<Exercise>('/admin/exercises', body);
+      const exerciseId = response.data.id;
+      setPersistedExerciseId(exerciseId);
+      if (videoFile) {
+        const upload = new FormData();
+        upload.append('video', videoFile);
+        await api.post(`/admin/exercises/${exerciseId}/video`, upload);
+      } else if (removeUploadedVideo && uploadedVideoUrl) {
+        await api.delete(`/admin/exercises/${exerciseId}/video`);
+      }
+      return response;
     },
     onSuccess: done,
   });
@@ -140,13 +171,6 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
   return (
     <Sheet open onClose={onClose} title={ex ? 'Editar ejercicio' : 'Nuevo ejercicio'} eyebrow="Catálogo">
       <div className="space-y-4">
-        {exerciseDetails && exerciseDetails.imageUrls.length > 0 && (
-          <div className="grid grid-cols-2 gap-3">
-            {exerciseDetails.imageUrls.map((url, index) => (
-              <img key={url} src={url} alt={`${exerciseDetails.name}, posición ${index + 1}`} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-xl bg-surface-2 object-contain" />
-            ))}
-          </div>
-        )}
         <Field label="Nombre">
           <Input value={form.name} maxLength={150} onChange={(e) => set('name', e.target.value)} placeholder="Press inclinado con mancuernas" />
         </Field>
@@ -205,12 +229,33 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
             placeholder={'Colócate en la posición inicial.\nRealiza el movimiento de forma controlada.\nVuelve lentamente.'}
           />
         </Field>
-        <Field label="Video demostrativo (opcional)" hint="Pega un enlace público de YouTube u otro sitio (http o https).">
+        <VideoUploadField
+          value={videoFile || removeUploadedVideo ? null : videoLink || uploadedVideoUrl}
+          file={videoFile}
+          onFileChange={(file) => {
+            setVideoFile(file);
+            setVideoTouched(true);
+            setRemoveUploadedVideo(false);
+            if (file) setVideoLink('');
+          }}
+          onRemove={() => {
+            setVideoFile(null);
+            setVideoLink('');
+            setVideoTouched(true);
+            setRemoveUploadedVideo(true);
+          }}
+        />
+        <Field label="Enlace de video (opcional)" hint="También puedes pegar un enlace público de YouTube u otro sitio.">
           <Input
             type="url"
             maxLength={2048}
-            value={form.videoUrl}
-            onChange={(event) => set('videoUrl', event.target.value)}
+            value={videoLink}
+            onChange={(event) => {
+              setVideoLink(event.target.value);
+              setVideoFile(null);
+              setVideoTouched(true);
+              setRemoveUploadedVideo(false);
+            }}
             placeholder="https://youtu.be/..."
           />
         </Field>
@@ -221,7 +266,7 @@ function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: () => vo
           </div>
           <Toggle checked={form.rankable} onChange={(value) => set('rankable', value)} />
         </div>
-        <ImageUploadField label="Foto del ejercicio" value={form.imageUrl || null} onChange={(imageUrl) => set('imageUrl', imageUrl ?? '')} />
+        <ImageGalleryUpload value={images} onChange={setImages} maxImages={3} label="Imágenes del ejercicio" />
 
         <ErrorBox message={save.error ? apiError(save.error).message : remove.error ? apiError(remove.error).message : null} />
         <Button block loading={save.isPending} disabled={!valid} onClick={() => save.mutate()}>

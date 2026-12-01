@@ -38,4 +38,13 @@ public interface ChallengeParticipantRepository extends JpaRepository<ChallengeP
 
     @Query("select p from ChallengeParticipant p where p.user.id = :userId and p.challenge.id in :ids")
     List<ChallengeParticipant> findMine(@Param("userId") Long userId, @Param("ids") Collection<Long> challengeIds);
+
+    @Query("""
+            select mine.challenge.id, count(ahead)
+            from ChallengeParticipant mine left join ChallengeParticipant ahead
+              on ahead.challenge.id = mine.challenge.id and ahead.progress > mine.progress
+            where mine.user.id = :userId and mine.challenge.id in :ids
+            group by mine.challenge.id
+            """)
+    List<Object[]> positionsForUser(@Param("userId") Long userId, @Param("ids") Collection<Long> challengeIds);
 }

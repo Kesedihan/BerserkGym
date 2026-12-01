@@ -6,6 +6,7 @@ import com.berserkgym.equipment.EquipmentStatus;
 import com.berserkgym.equipment.MaintenanceRecord;
 import com.berserkgym.equipment.MaintenanceRecordRepository;
 import com.berserkgym.subscription.PaymentRepository;
+import com.berserkgym.subscription.PaymentRepository.RevenueEntry;
 import com.berserkgym.subscription.SubscriptionService;
 import com.berserkgym.user.Role;
 import com.berserkgym.user.UserRepository;
@@ -79,7 +80,7 @@ public class DashboardService {
         long upToDate = users.countByRoleInAndPlanExpiresAtGreaterThanEqual(athleteRoles, today);
         long expiring = users.countByRoleInAndPlanExpiresAtBetween(athleteRoles, today, today.plusDays(threshold));
 
-        // Altas por mes (últimos 12 meses) e ingresos por mes (últimos 6).
+        // Altas por mes (últimos 12 meses) e ingresos de todo el histórico.
         YearMonth current = YearMonth.from(today);
         Instant yearAgo = current.minusMonths(11).atDay(1).atStartOfDay(zone).toInstant();
         Map<YearMonth, Long> regs = users.registrationDatesSince(yearAgo).stream()
@@ -89,14 +90,16 @@ public class DashboardService {
             YearMonth ym = current.minusMonths(i);
             registrations.add(new MonthValue(ym, regs.getOrDefault(ym, 0L)));
         }
-        Instant sixAgo = current.minusMonths(5).atDay(1).atStartOfDay(zone).toInstant();
-        Map<YearMonth, Double> rev = payments.findByPaidAtGreaterThanEqual(sixAgo).stream()
-                .collect(Collectors.groupingBy(p -> YearMonth.from(p.getPaidAt().atZone(zone)),
-                        Collectors.summingDouble(p -> p.getAmount().doubleValue())));
+        Instant nextMonth = current.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
+        Map<YearMonth, BigDecimal> rev = payments.findRevenueHistoryBefore(nextMonth).stream()
+                .collect(Collectors.groupingBy(
+                        entry -> YearMonth.from(entry.getPaidAt().atZone(zone)),
+                        Collectors.mapping(RevenueEntry::getAmount,
+                                Collectors.reducing(BigDecimal.ZERO, BigDecimal::add))));
         List<MonthValue> revenueByMonth = new ArrayList<>();
-        for (int i = 5; i >= 0; i--) {
-            YearMonth ym = current.minusMonths(i);
-            revenueByMonth.add(new MonthValue(ym, rev.getOrDefault(ym, 0.0)));
+        YearMonth firstRevenueMonth = rev.keySet().stream().min(YearMonth::compareTo).orElse(current);
+        for (YearMonth ym = firstRevenueMonth; !ym.isAfter(current); ym = ym.plusMonths(1)) {
+            revenueByMonth.add(new MonthValue(ym, rev.getOrDefault(ym, BigDecimal.ZERO).doubleValue()));
         }
 
         long newThisMonth = users.countByRoleInAndCreatedAtGreaterThanEqual(athleteRoles, current.atDay(1).atStartOfDay(zone).toInstant());

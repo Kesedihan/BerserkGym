@@ -210,7 +210,7 @@ function AthletePicker({ open, onClose, onPick }: { open: boolean; onClose: () =
   return (
     <Sheet open={open} onClose={onClose} title="Elegir atleta" eyebrow="Asignar rutina">
       <Input icon={<Search className="size-5" />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, apodo, teléfono o ID" autoFocus />
-      <div className="mt-3 divide-y divide-line">
+      <div className="mt-3 divide-y divide-divider">
         {isLoading ? <Spinner /> : data?.items.map((u) => (
           <button key={u.user.id} onClick={() => { onPick(u.user); onClose(); }} className="flex w-full items-center gap-3 py-3 text-left">
             <Avatar initials={u.user.initials} size="sm" />

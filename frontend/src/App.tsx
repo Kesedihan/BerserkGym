@@ -7,7 +7,6 @@ import { ProfileSetupGate } from './components/ProfileSetupGate';
 import { useAuth } from './lib/auth-store';
 import { isNative, registerPush } from './lib/native';
 import { PwaManager } from './components/PwaManager';
-import { PushSubscriptionBanner } from './components/PushSubscriptionBanner';
 import { OfflineSyncStatus } from './components/OfflineSyncStatus';
 import type { Role } from './types/api';
 
@@ -41,6 +40,8 @@ const EquipmentPage = lazy(() => import('./features/admin/EquipmentPage'));
 const ExercisesAdminPage = lazy(() => import('./features/admin/ExercisesAdminPage'));
 const AdminSettingsPage = lazy(() => import('./features/admin/AdminSettingsPage'));
 const AdminMedalsPage = lazy(() => import('./features/admin/AdminMedalsPage'));
+const AdminModulesPage = lazy(() => import('./features/admin/AdminModulesPage'));
+const AdminChallengesPage = lazy(() => import('./features/admin/AdminChallengesPage'));
 
 function homeForUser(user: { role: Role }) {
   return user.role === 'USER' ? '/' : user.role === 'TRAINER' ? '/admin/users' : user.role === 'ADMIN' || user.role === 'RECEPTION' ? '/admin' : '/';
@@ -81,7 +82,7 @@ function StaffShell() {
 
 function StaffLanding() {
   const role = useAuth((s) => s.user?.role);
-  return role === 'TRAINER' ? <Navigate to="/admin/users" replace /> : <DashboardPage />;
+  return role === 'TRAINER' ? <Navigate to="/admin/users" replace /> : role === 'ADMIN' ? <AdminModulesPage /> : <DashboardPage />;
 }
 
 function PushRouterEffects() {
@@ -147,6 +148,7 @@ export function App() {
             <Route path="users" element={<UsersPage />} />
             <Route path="users/:id" element={<UserDetailPage />} />
             <Route path="users/:id/renewed" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><RenewalSuccessPage /></RequireRoles>} />
+            <Route path="overview" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><DashboardPage /></RequireRoles>} />
             <Route path="access" element={<AccessPage />} />
             <Route path="access/result" element={<AccessResultPage />} />
             <Route path="routines" element={<RequireRoles roles={['ADMIN', 'TRAINER']}><AdminRoutinesPage /></RequireRoles>} />
@@ -156,13 +158,13 @@ export function App() {
             <Route path="exercises" element={<RequireRoles roles={['ADMIN']}><ExercisesAdminPage /></RequireRoles>} />
             <Route path="settings" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><AdminSettingsPage /></RequireRoles>} />
             <Route path="medals" element={<AdminMedalsPage />} />
+            <Route path="challenges" element={<RequireRoles roles={['ADMIN']}><AdminChallengesPage /></RequireRoles>} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
       {!isNative() && <PwaManager />}
-      {!isNative() && <PushSubscriptionBanner />}
     </BrowserRouter>
   );
 }

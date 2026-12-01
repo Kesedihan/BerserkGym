@@ -92,9 +92,13 @@ public class SocialService {
 
     @Transactional(readOnly = true)
     public FriendsOverview overview(Long me) {
-        List<FriendDto> friends = friendships.acceptedOf(me).stream().map(f -> {
+        List<Friendship> accepted = friendships.acceptedOf(me);
+        Map<Long, Integer> currentStreaks = streaks.currentStreaks(
+                accepted.stream().map(friendship -> friendship.other(me).getId()).toList());
+        List<FriendDto> friends = accepted.stream().map(f -> {
             User other = f.other(me);
-            return new FriendDto(f.getId(), UserSummary.of(other), streaks.view(other.getId()).current(), f.getRespondedAt());
+            return new FriendDto(f.getId(), UserSummary.of(other), currentStreaks.getOrDefault(other.getId(), 0),
+                    f.getRespondedAt());
         }).toList();
         List<FriendRequestDto> incoming = friendships.incoming(me).stream()
                 .map(f -> new FriendRequestDto(f.getId(), UserSummary.of(f.getRequester()), f.getCreatedAt())).toList();
@@ -107,10 +111,12 @@ public class SocialService {
     public List<UserSummary> connections(Long profileId, ConnectionType type, int page, int size) {
         int boundedSize = Math.max(1, Math.min(size, 50));
         PageRequest pageable = PageRequest.of(Math.max(0, page), boundedSize);
+        if (type == ConnectionType.FRIENDS) {
+            return friendships.acceptedPageOf(profileId, pageable).getContent().stream()
+                    .map(friendship -> UserSummary.of(friendship.other(profileId))).toList();
+        }
         List<Long> ids = switch (type) {
-            case FRIENDS -> friendships.acceptedOf(profileId).stream()
-                    .map(friendship -> friendship.other(profileId).getId()).skip((long) pageable.getPageNumber() * boundedSize)
-                    .limit(boundedSize).toList();
+            case FRIENDS -> throw new IllegalStateException("Friend connections are paged by the repository");
             case FOLLOWERS -> follows.followerIds(profileId, pageable);
             case FOLLOWING -> follows.followingIds(profileId, pageable);
         };
@@ -227,7 +233,7 @@ public class SocialService {
                     ? List.of() : List.of(s.getPhotos().split("\\n"));
             Routine routine = s.getRoutine() == null ? null : routinesById.get(s.getRoutine().getId());
             FeedRoutine routineDto = routine == null ? null : new FeedRoutine(routine.getName(),
-                    routine.getExercises().stream()
+                    routine.effectiveExercises().stream()
                             .map(item -> new FeedRoutineExercise(item.getExercise().getName(), item.getSets(),
                                     item.getReps(), item.getWeightKg()))
                             .toList());

@@ -33,7 +33,7 @@ public class WebPushConfig {
             log.warn("VAPID no configurado: los avisos Web Push solo se registrarán en el log.");
             return (subscriptions, title, body, data) -> {
                 log.info("[Web Push simulado] {} suscripción(es) · {}", subscriptions.size(), title);
-                return List.of();
+                return PushDeliveryResult.skippedUnconfigured();
             };
         }
         if (subject == null || subject.isBlank()) {
@@ -46,6 +46,9 @@ public class WebPushConfig {
                 new nl.martijndwars.webpush.PushService(publicKey, privateKey, subject);
         log.info("Web Push configurado con VAPID.");
         return (subscriptions, title, body, data) -> {
+            if (subscriptions.isEmpty()) {
+                return PushDeliveryResult.noSubscriptions();
+            }
             Map<String, Object> payload = new HashMap<>();
             payload.put("title", title);
             payload.put("body", body == null ? "" : body);
@@ -59,6 +62,8 @@ public class WebPushConfig {
             }
 
             List<String> invalid = new ArrayList<>();
+            int successfulDeliveries = 0;
+            boolean failed = false;
             for (DeviceToken subscription : subscriptions) {
                 try {
                     var message = new nl.martijndwars.webpush.Notification(
@@ -68,18 +73,27 @@ public class WebPushConfig {
                     int status = response.getStatusLine().getStatusCode();
                     if (status == 404 || status == 410) {
                         invalid.add(subscription.getWebPushEndpoint());
-                    } else if (status < 200 || status >= 300) {
+                        failed = true;
+                    } else if (status >= 200 && status < 300) {
+                        successfulDeliveries++;
+                    } else {
+                        failed = true;
                         log.warn("Web Push rechazado por el proveedor (HTTP {})", status);
                     }
                 } catch (GeneralSecurityException | IOException | JoseException | ExecutionException e) {
+                    failed = true;
                     log.error("Error enviando Web Push a una suscripción.", e);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    failed = true;
                     log.error("Envío Web Push interrumpido.", e);
                     break;
                 }
             }
-            return invalid;
+            if (successfulDeliveries > 0) {
+                return PushDeliveryResult.sent(invalid);
+            }
+            return failed ? PushDeliveryResult.failed(invalid) : PushDeliveryResult.noSubscriptions();
         };
     }
 }

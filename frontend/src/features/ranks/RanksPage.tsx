@@ -6,7 +6,7 @@ import { LevelCard } from '@/components/gamification';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { RankBadge, rankBadgeColor } from '@/components/RankBadge';
-import { cx, ErrorBox, PageTitle, ProgressBar, Segmented, Sheet, Spinner } from '@/components/ui';
+import { cx, ErrorBox, PageTitle, ProgressBar, Segmented, Sheet, SkeletonBlock, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtKg, fmtNumber, pad2 } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
@@ -97,7 +97,7 @@ export default function RanksPage() {
     setActiveMuscle(null);
     setSelectedMuscle(null);
   }, [side]);
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <RanksLoadingSkeleton />;
   if (error || !data) return <ErrorBox message={apiError(error).message} />;
 
   const SelectedMedalIcon = selectedMedal ? MEDAL_ICON[selectedMedal.icon] ?? Star : Star;
@@ -220,7 +220,7 @@ export default function RanksPage() {
           </span>
           <ChevronDown className="size-5 shrink-0 text-muted" />
         </summary>
-        <div className="border-t border-line p-4">
+        <div className="border-t border-divider p-4">
           <div className="rounded-xl bg-surface-2 p-3">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">Tu nivel de usuario</div>
             <div className="mt-1 font-semibold text-gold">{data.level.title} · Nivel {pad2(data.level.level)}</div>
@@ -337,6 +337,45 @@ export default function RanksPage() {
           </div>
         )}
       </Sheet>
+    </div>
+  );
+}
+
+function RanksLoadingSkeleton() {
+  return (
+    <div role="status" aria-label="Cargando rangos" aria-busy="true">
+      <AppHeader action={<NotificationsButton />} />
+      <PageTitle title="Forja tu leyenda." subtitle="Tu rango global, mapa muscular y medallas." />
+      <div className="card mt-6 flex items-center gap-4 p-4">
+        <SkeletonBlock className="size-12 shrink-0 rounded-2xl" />
+        <div className="min-w-0 flex-1 space-y-3">
+          <SkeletonBlock className="h-4 w-2/3" />
+          <SkeletonBlock className="h-2 w-full" />
+          <SkeletonBlock className="h-3 w-1/2" />
+        </div>
+      </div>
+      <div className="card mt-4 space-y-4 p-4">
+        <SkeletonBlock className="h-4 w-2/5" />
+        <SkeletonBlock className="h-8 w-1/2" />
+        <SkeletonBlock className="h-2 w-full" />
+      </div>
+      <div className="card mt-4 space-y-4 p-4">
+        <SkeletonBlock className="h-4 w-1/3" />
+        <div className="grid grid-cols-2 gap-3">
+          <SkeletonBlock className="h-20" />
+          <SkeletonBlock className="h-20" />
+        </div>
+      </div>
+      <div className="card mt-4 space-y-4 p-4">
+        <SkeletonBlock className="h-4 w-1/2" />
+        <SkeletonBlock className="h-64 w-full" />
+      </div>
+      <div className="card mt-4 space-y-4 p-4">
+        <SkeletonBlock className="h-4 w-1/3" />
+        <div className="grid grid-cols-4 gap-3">
+          {Array.from({ length: 8 }, (_, index) => <SkeletonBlock key={index} className="aspect-square rounded-2xl" />)}
+        </div>
+      </div>
     </div>
   );
 }

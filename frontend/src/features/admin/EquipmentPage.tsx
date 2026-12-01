@@ -112,7 +112,7 @@ export default function EquipmentPage() {
                 </button>
               </div>
               {e.openMaintenance && (
-                <div className="mt-4 border-t border-line pt-4">
+                <div className="mt-4 border-t border-divider pt-4">
                   <div className="flex items-center justify-between font-semibold">
                     Mantenimiento {e.openMaintenance.kind === 'CORRECTIVE' ? 'correctivo' : 'preventivo'}
                     <button onClick={() => setEditing({ eq: e, status: e.status })} className="text-muted" aria-label="Editar"><Pencil className="size-4" /></button>
@@ -156,7 +156,7 @@ export default function EquipmentPage() {
             <p className="mt-2 text-sm text-muted">
               {impact.unavailableExercises.length} ejercicio(s) no disponible(s) · {impact.affectedRoutines.length} rutinas afectadas · {impact.affectedUsers} usuarios con alternativa indicada.
             </p>
-            <ul className="mt-3 divide-y divide-line border-t border-line">
+            <ul className="mt-3 divide-y divide-divider border-t border-divider">
               {impact.affectedRoutines.slice(0, 5).map((r) => (
                 <li key={r.id} className="py-2.5">
                   <div className="text-sm font-semibold">{r.name}</div>

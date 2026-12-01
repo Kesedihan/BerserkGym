@@ -22,4 +22,13 @@ class ExerciseDtoTest {
         assertThat(ExerciseDto.summary(exercise).imageUrls())
                 .isEqualTo(List.of("https://example.test/first.jpg"));
     }
+
+    @Test
+    void exposesUploadedVideosThroughTheRenewableExerciseVideoRoute() {
+        Exercise exercise = new Exercise();
+        exercise.setId(42L);
+        exercise.setVideoPath("exercise-videos/42.mp4");
+
+        assertThat(ExerciseDto.of(exercise).videoUrl()).isEqualTo("exercises/42/video");
+    }
 }

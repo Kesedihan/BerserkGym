@@ -40,4 +40,40 @@ class AdminMedalsControllerTest {
         assertThat(result.metricLabel()).isEqualTo("Entrenos del mes");
         verify(definitions).save(argThat(definition -> definition.getMetric() == MedalMetric.MONTHLY_WORKOUTS));
     }
+
+    @Test
+    void deletesCustomMedalsButNeverLooksUpSystemDefinitions() {
+        MedalDefinitionRepository definitions = mock(MedalDefinitionRepository.class);
+        MedalDefinition medal = new MedalDefinition();
+        medal.setId(42L);
+        when(definitions.findById(42L)).thenReturn(Optional.of(medal));
+        AdminMedalsController controller = new AdminMedalsController(definitions, mock(UserRepository.class));
+
+        controller.delete(42L);
+
+        verify(definitions).delete(medal);
+    }
+
+    @Test
+    void editsAllCustomMedalFieldsWithoutChangingItsActiveState() {
+        MedalDefinitionRepository definitions = mock(MedalDefinitionRepository.class);
+        MedalDefinition medal = new MedalDefinition();
+        medal.setId(42L);
+        medal.setName("Constancia");
+        medal.setDescription("Entrena.");
+        medal.setIcon("calendar");
+        medal.setMetric(MedalMetric.WORKOUTS);
+        medal.setTarget(10);
+        medal.setActive(false);
+        when(definitions.findById(42L)).thenReturn(Optional.of(medal));
+        AdminMedalsController controller = new AdminMedalsController(definitions, mock(UserRepository.class));
+
+        var updated = controller.update(42L, new AdminMedalsController.MedalRequest(
+                "Disciplina", "Completa veinte entrenos.", "dumbbell", MedalMetric.MONTHLY_WORKOUTS, 20.0, false));
+
+        assertThat(updated.name()).isEqualTo("Disciplina");
+        assertThat(updated.metric()).isEqualTo(MedalMetric.MONTHLY_WORKOUTS);
+        assertThat(updated.target()).isEqualTo(20);
+        assertThat(updated.active()).isFalse();
+    }
 }

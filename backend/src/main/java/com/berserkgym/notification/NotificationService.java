@@ -41,40 +41,24 @@ public class NotificationService {
 
     /** Guarda la notificación in-app (campana) y, si {@code sendPush}, la envía a los dispositivos del usuario. */
     @Transactional
-    public void notify(User user, NotificationType type, String title, String body, boolean sendPush) {
-        notify(user, type, title, body, sendPush, null);
+    public PushDeliveryResult notify(User user, NotificationType type, String title, String body, boolean sendPush) {
+        return notify(user, type, title, body, sendPush, null);
     }
 
     @Transactional
-    public void notify(User user, NotificationType type, String title, String body, boolean sendPush, String actionUrl) {
-        Notification n = new Notification();
-        n.setUser(user);
-        n.setType(type);
-        n.setTitle(title);
-        n.setBody(body);
-        n.setActionUrl(actionUrl);
-        n.setCreatedAt(clock.instant());
-        notifications.save(n);
-        if (sendPush) {
-            List<DeviceToken> mobileDevices = devices.findByUserIdAndPlatformIn(user.getId(), List.of("ANDROID", "IOS"));
-            List<String> tokens = mobileDevices.stream().map(DeviceToken::getToken).toList();
-            if (!tokens.isEmpty()) {
-                Map<String, String> data = new HashMap<>();
-                data.put("type", type.name());
-                data.put("actionUrl", actionUrl == null ? "/" : actionUrl);
-                List<String> invalid = push.send(tokens, title, body, data);
-                if (!invalid.isEmpty()) {
-                    devices.deleteByTokenIn(invalid);
-                }
-            }
-            List<DeviceToken> webSubscriptions = devices.findByUserIdAndPlatformIn(user.getId(), List.of("WEB"));
-            if (!webSubscriptions.isEmpty()) {
-                List<String> invalid = webPush.send(webSubscriptions, title, body, dataFor(type, actionUrl));
-                if (!invalid.isEmpty()) {
-                    devices.deleteByWebPushEndpointIn(invalid);
-                }
-            }
+    public PushDeliveryResult notify(User user, NotificationType type, String title, String body, boolean sendPush,
+                                     String actionUrl) {
+        saveNotification(user, type, title, body, actionUrl);
+        return sendPush ? dispatchPush(user, type, title, body, actionUrl) : PushDeliveryResult.notRequested();
+    }
+
+    @Transactional
+    public PushDeliveryResult notifyIfPushDelivered(User user, NotificationType type, String title, String body) {
+        PushDeliveryResult result = dispatchPush(user, type, title, body, null);
+        if (result.delivered()) {
+            saveNotification(user, type, title, body, null);
         }
+        return result;
     }
 
     public boolean hasPushEnabled(Long userId) {
@@ -154,5 +138,54 @@ public class NotificationService {
         data.put("type", type.name());
         data.put("actionUrl", actionUrl == null ? "/" : actionUrl);
         return data;
+    }
+
+    private void saveNotification(User user, NotificationType type, String title, String body, String actionUrl) {
+        Notification n = new Notification();
+        n.setUser(user);
+        n.setType(type);
+        n.setTitle(title);
+        n.setBody(body);
+        n.setActionUrl(actionUrl);
+        n.setCreatedAt(clock.instant());
+        notifications.save(n);
+    }
+
+    private PushDeliveryResult dispatchPush(User user, NotificationType type, String title, String body,
+                                             String actionUrl) {
+        List<DeviceToken> mobileDevices = devices.findByUserIdAndPlatformIn(user.getId(), List.of("ANDROID", "IOS"));
+        List<DeviceToken> webSubscriptions = devices.findByUserIdAndPlatformIn(user.getId(), List.of("WEB"));
+        if (mobileDevices.isEmpty() && webSubscriptions.isEmpty()) {
+            return PushDeliveryResult.noSubscriptions();
+        }
+
+        Map<String, String> data = dataFor(type, actionUrl);
+        List<PushDeliveryResult> results = new java.util.ArrayList<>(2);
+        if (!mobileDevices.isEmpty()) {
+            List<String> tokens = mobileDevices.stream().map(DeviceToken::getToken).toList();
+            PushDeliveryResult result = push.send(tokens, title, body, data);
+            if (!result.invalidIdentifiers().isEmpty()) {
+                devices.deleteByTokenIn(result.invalidIdentifiers());
+            }
+            results.add(result);
+        }
+        if (!webSubscriptions.isEmpty()) {
+            PushDeliveryResult result = webPush.send(webSubscriptions, title, body, data);
+            if (!result.invalidIdentifiers().isEmpty()) {
+                devices.deleteByWebPushEndpointIn(result.invalidIdentifiers());
+            }
+            results.add(result);
+        }
+
+        List<String> invalid = results.stream().flatMap(result -> result.invalidIdentifiers().stream()).toList();
+        if (results.stream().anyMatch(PushDeliveryResult::delivered)) {
+            return PushDeliveryResult.sent(invalid);
+        }
+        if (results.stream().anyMatch(result -> result.status() == PushDeliveryResult.Status.FAILED)) {
+            return PushDeliveryResult.failed(invalid);
+        }
+        return results.stream().anyMatch(result -> result.status() == PushDeliveryResult.Status.SKIPPED_UNCONFIGURED)
+                ? PushDeliveryResult.skippedUnconfigured()
+                : PushDeliveryResult.noSubscriptions();
     }
 }

@@ -39,7 +39,7 @@ export interface CachedRoutineRecord {
   cachedAt: string;
 }
 
-export type PendingWorkoutStatus = 'PENDING' | 'SYNCING' | 'FAILED';
+export type PendingWorkoutStatus = 'PENDING' | 'SYNCING' | 'FAILED' | 'REVIEW_REQUIRED';
 
 export interface PendingWorkoutRecord {
   clientMutationId: string;

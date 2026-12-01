@@ -1,4 +1,4 @@
-import { Award, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, User, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { Award, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, Trophy, User, Users, Wrench, type LucideIcon } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-store';
 import { useLogout } from '@/lib/use-logout';
@@ -39,6 +39,7 @@ export const TRAINER_NAV: NavItem[] = [
 
 export const ADMIN_TOOLS: NavItem[] = [
   { to: '/admin/medals', label: 'Medallas', icon: Award },
+  { to: '/admin/challenges', label: 'Retos oficiales', icon: Trophy },
 ];
 
 export const RECEPTION_NAV: NavItem[] = [
@@ -118,7 +119,7 @@ export function Shell({ nav, tools }: { nav: NavItem[]; tools?: NavItem[] }) {
 
 function BottomNav({ nav }: { nav: NavItem[] }) {
   return (
-    <nav className="glass safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line lg:hidden">
+    <nav className="glass safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-divider lg:hidden">
       <ul className="mx-auto grid h-[72px] max-w-xl items-center px-0.5 sm:px-2" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
         {nav.map((item) => (
           <li key={item.to} className="flex min-w-0 justify-center">

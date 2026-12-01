@@ -12,6 +12,7 @@ import type { AthleteResult, CommentDto, FeedItem, OverallRank, RankComparison }
 
 export function FriendsTab() {
   const [q, setQ] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
   const deferred = useDeferredValue(q);
   const search = useAthleteSearch(deferred);
   const { data: friends } = useFriends();
@@ -29,9 +30,24 @@ export function FriendsTab() {
     qc.invalidateQueries({ queryKey: ['athletes'] });
     qc.invalidateQueries({ queryKey: ['feed'] });
   };
-  const request = useMutation({ mutationFn: (id: number) => api.post(`/friends/requests/${id}`), onSuccess: refresh });
-  const accept = useMutation({ mutationFn: (id: number) => api.post(`/friends/${id}/accept`), onSuccess: refresh });
-  const remove = useMutation({ mutationFn: (id: number) => api.delete(`/friends/${id}`), onSuccess: refresh });
+  const request = useMutation({
+    mutationFn: (id: number) => api.post(`/friends/requests/${id}`),
+    onMutate: () => setActionError(null),
+    onSuccess: refresh,
+    onError: (error) => setActionError(apiError(error).message),
+  });
+  const accept = useMutation({
+    mutationFn: (id: number) => api.post(`/friends/${id}/accept`),
+    onMutate: () => setActionError(null),
+    onSuccess: refresh,
+    onError: (error) => setActionError(apiError(error).message),
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => api.delete(`/friends/${id}`),
+    onMutate: () => setActionError(null),
+    onSuccess: refresh,
+    onError: (error) => setActionError(apiError(error).message),
+  });
 
   const invite = async () => {
     const data = { title: 'BerserkGym', text: 'Entrena conmigo en BerserkGym y compitamos en los retos 💪', url: window.location.origin };
@@ -54,9 +70,11 @@ export function FriendsTab() {
   return (
     <div>
       <Input icon={<Search className="size-5" />} placeholder="Buscar usuarios o filtrar actividad por nombre o apodo" value={q} onChange={(e) => setQ(e.target.value)} />
+      {search.error && <ErrorBox message={apiError(search.error).message} />}
+      {actionError && <ErrorBox message={actionError} />}
 
       {q.trim().length >= 2 ? (
-        <div className="card mt-3 divide-y divide-line">
+        <div className="card mt-3 divide-y divide-divider">
           {search.isLoading ? (
             <Spinner className="py-6" />
           ) : !search.data?.length ? (
@@ -64,7 +82,7 @@ export function FriendsTab() {
           ) : (
             search.data.map((r) => (
               <div key={r.user.id} className="flex items-center gap-3 p-3">
-                <Link to={`/users/${r.user.id}`} aria-label={`Ver perfil de ${r.user.nickname}`}>
+                <Link to={`/users/${r.user.id}`} aria-label={`Ver perfil de ${r.user.nickname}`} className="grid size-11 shrink-0 place-items-center">
                   <Avatar initials={r.user.initials} url={r.user.avatarUrl} size="sm" />
                 </Link>
                 <div className="min-w-0 flex-1">
@@ -105,7 +123,7 @@ export function FriendsTab() {
                   <h2 className="font-semibold">Comparar rangos{compareFriend ? ` con ${compareFriend.nickname}` : ''}</h2>
                   <p className="mt-0.5 text-xs text-subtle">Comparación privada entre amistades aceptadas.</p>
                 </div>
-                <button onClick={() => setCompareFriendId(null)} className="text-xs text-muted">Cerrar</button>
+                <button type="button" onClick={() => setCompareFriendId(null)} className="min-h-11 px-2 text-xs text-muted">Cerrar</button>
               </div>
               {comparison.isLoading ? <Spinner className="py-4" /> : null}
               {comparison.error && <ErrorBox message={apiError(comparison.error).message} />}
@@ -114,17 +132,17 @@ export function FriendsTab() {
           )}
 
           {!!friends?.incoming.length && (
-            <div className="card mt-4 divide-y divide-line border-brand/30">
+            <div className="card mt-4 divide-y divide-divider border-brand/30">
               {friends.incoming.map((r) => (
                 <div key={r.id} className="flex items-center gap-3 p-3">
                   <Avatar initials={r.user.initials} size="sm" />
                   <div className="min-w-0 flex-1 text-sm">
                     <span className="font-semibold">{r.user.nickname}</span> <span className="text-muted">quiere ser tu amigo</span>
                   </div>
-                  <button onClick={() => remove.mutate(r.id)} className="grid size-8 place-items-center rounded-lg bg-surface-2 text-muted" aria-label="Rechazar">
+                  <button type="button" onClick={() => remove.mutate(r.id)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted" aria-label="Rechazar">
                     <X className="size-4" />
                   </button>
-                  <button onClick={() => accept.mutate(r.id)} className="grid size-8 place-items-center rounded-lg bg-brand text-white" aria-label="Aceptar">
+                  <button type="button" onClick={() => accept.mutate(r.id)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-brand text-white" aria-label="Aceptar">
                     <Check className="size-4" />
                   </button>
                 </div>
@@ -180,7 +198,7 @@ function RankComparisonPanel({ comparison, friendName }: { comparison: RankCompa
           </div>
         ))}
       </div>
-      <div className="mt-3 divide-y divide-line">
+      <div className="mt-3 divide-y divide-divider">
         {comparison.myMuscles.map((mine) => {
           const theirs = friendMuscles.get(mine.muscle);
           return (
@@ -200,6 +218,8 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
   const qc = useQueryClient();
   const [comment, setComment] = useState('');
   const [comments, setComments] = useState<CommentDto[] | null>(null);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
   const meId = useAuth((s) => s.user?.id);
   const like = useMutation({
     mutationFn: () => api.post<{ liked: boolean; likes: number }>(`/feed/${item.id}/like`).then((r) => r.data),
@@ -226,9 +246,21 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
     },
   });
   const loadComments = async () => {
-    if (comments) return setComments(null);
-    const { data } = await api.get<CommentDto[]>(`/feed/${item.id}/comments`);
-    setComments(data);
+    if (comments) {
+      setComments(null);
+      setCommentsError(null);
+      return;
+    }
+    setCommentsLoading(true);
+    setCommentsError(null);
+    try {
+      const { data } = await api.get<CommentDto[]>(`/feed/${item.id}/comments`);
+      setComments(data);
+    } catch (error) {
+      setCommentsError(apiError(error).message);
+    } finally {
+      setCommentsLoading(false);
+    }
   };
   const shownComments = comments ?? item.latestComments;
   const exercises = item.exercises ?? item.routine?.exercises ?? [];
@@ -281,7 +313,7 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
       )}
 
       {expanded ? (
-        <div className="mt-4 grid grid-cols-3 gap-2 border-b border-line pb-4">
+        <div className="mt-4 grid grid-cols-3 gap-2 border-b border-divider pb-4">
           <div>
             <div className="text-xl font-bold">{item.durationMin} min</div>
             <div className="text-xs text-muted">Duración</div>
@@ -303,14 +335,15 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
       )}
 
       <div className="mt-3 flex items-center gap-5 text-sm">
-        <button onClick={() => like.mutate()} className={cx('flex items-center gap-1.5', item.likedByMe ? 'text-[#ff6f61]' : 'text-muted')}>
+        <button type="button" onClick={() => like.mutate()} className={cx('flex min-h-11 items-center gap-1.5', item.likedByMe ? 'text-[#ff6f61]' : 'text-muted')}>
           <Heart className={cx('size-5', item.likedByMe && 'fill-current')} /> {item.likes}
         </button>
-        <button onClick={loadComments} className="flex items-center gap-1.5 text-muted">
-          <MessageCircle className="size-5" /> {item.commentsCount} comentarios
+        <button type="button" onClick={loadComments} disabled={commentsLoading} aria-expanded={!!comments} aria-busy={commentsLoading} className="flex min-h-11 items-center gap-1.5 text-muted disabled:opacity-50">
+          <MessageCircle className="size-5" /> {commentsLoading ? 'Cargando...' : `${item.commentsCount} comentarios`}
         </button>
       </div>
 
+      {commentsError && <ErrorBox message={commentsError} />}
       {shownComments.length > 0 && (
         <ul className="mt-3 space-y-1.5 text-sm">
           {shownComments.map((c) => (
@@ -323,7 +356,7 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
                   type="button"
                   onClick={() => window.confirm('¿Borrar este comentario?') && removeComment.mutate(c.id)}
                   disabled={removeComment.isPending}
-                  className="shrink-0 text-subtle hover:text-danger"
+                  className="grid size-11 shrink-0 place-items-center text-subtle hover:text-danger"
                   aria-label="Borrar comentario"
                 >
                   <X className="size-4" />
@@ -343,7 +376,7 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
           className="mt-3 flex items-center gap-2 rounded-xl bg-surface-2 px-3"
         >
           <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Escribe un comentario..." maxLength={500} className="h-10 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle" />
-          <button type="submit" disabled={!comment.trim() || send.isPending} className="text-[#ff6f61] disabled:opacity-40" aria-label="Enviar">
+          <button type="submit" disabled={!comment.trim() || send.isPending} className="grid size-11 shrink-0 place-items-center text-[#ff6f61] disabled:opacity-40" aria-label="Enviar">
             <Send className="size-4" />
           </button>
         </form>

@@ -1,7 +1,8 @@
 import { clsx } from 'clsx';
 import { Loader2, X } from 'lucide-react';
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 
 export const cx = clsx;
 
@@ -35,7 +36,7 @@ export function Button({ variant = 'primary', size = 'lg', loading, icon, block,
         'inline-flex select-none items-center justify-center gap-2 font-semibold transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50',
         size === 'lg' && 'h-14 rounded-2xl px-6 text-[15px]',
         size === 'md' && 'h-11 rounded-xl px-4 text-sm',
-        size === 'sm' && 'h-8 rounded-lg px-3 text-xs',
+        size === 'sm' && 'h-11 min-w-11 rounded-xl px-3 text-xs',
         block && 'w-full',
         VARIANTS[variant],
         className,
@@ -69,11 +70,16 @@ export function IconButton({ className, children, badge, ...rest }: ButtonHTMLAt
 
 // ------------------------------------------------------------------ Superficies
 
-export function Card({ className, children, onClick }: { className?: string; children: ReactNode; onClick?: () => void }) {
+export function Card({ className, children, onClick, to }: { className?: string; children: ReactNode; onClick?: () => void; to?: string }) {
+  const interactiveClass = 'card block cursor-pointer transition hover:border-brand/70 active:scale-[0.99]';
+  if (to) {
+    return <Link to={to} className={cx(interactiveClass, className)}>{children}</Link>;
+  }
+  if (onClick) {
+    return <button type="button" onClick={onClick} className={cx(interactiveClass, 'w-full text-left', className)}>{children}</button>;
+  }
   return (
-    <div onClick={onClick} className={cx('card', onClick && 'cursor-pointer transition hover:border-surface-3 active:scale-[0.99]', className)}>
-      {children}
-    </div>
+    <div className={cx('card', className)}>{children}</div>
   );
 }
 
@@ -128,6 +134,10 @@ export function Spinner({ className }: { className?: string }) {
       <Loader2 className="size-6 animate-spin" />
     </div>
   );
+}
+
+export function SkeletonBlock({ className }: { className?: string }) {
+  return <div aria-hidden="true" className={cx('animate-pulse rounded-xl bg-surface-3', className)} />;
 }
 
 export function EmptyState({ icon, title, text, action }: { icon?: ReactNode; title: string; text?: string; action?: ReactNode }) {
@@ -197,7 +207,7 @@ export function Input({ icon, trailing, invalid, className, ...rest }: InputProp
   return (
     <div
       className={cx(
-        'flex h-14 items-center gap-3 rounded-2xl border bg-surface px-4 transition focus-within:border-brand',
+        'input-shell flex h-14 items-center gap-3 rounded-2xl border bg-surface px-4 transition focus-within:border-brand',
         invalid ? 'border-danger/60' : 'border-line',
         className,
       )}
@@ -261,9 +271,11 @@ export function Toggle({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cx('relative h-7 w-12 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-50', checked ? 'bg-brand' : 'bg-surface-3')}
+      className="relative grid h-11 w-14 shrink-0 place-items-center rounded-xl disabled:cursor-not-allowed disabled:opacity-50"
     >
-      <span className={cx('absolute top-1 size-5 rounded-full bg-white transition-all', checked ? 'left-6' : 'left-1')} />
+      <span className={cx('relative h-7 w-12 rounded-full transition', checked ? 'bg-brand' : 'bg-surface-3')}>
+        <span className={cx('absolute top-1 size-5 rounded-full bg-white transition-all', checked ? 'left-6' : 'left-1')} />
+      </span>
     </button>
   );
 }
@@ -286,8 +298,8 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
             type="button"
             onClick={() => onChange(o.value)}
             className={cx(
-              'relative flex-1 rounded-xl px-2 font-medium transition',
-              size === 'md' ? 'h-11 text-sm' : 'h-9 text-xs',
+              'relative min-w-11 flex-1 rounded-xl px-2 font-medium transition',
+              size === 'md' ? 'h-11 text-sm' : 'h-11 text-xs',
               active ? 'bg-surface-3 text-ink shadow-sm' : 'text-muted hover:text-ink',
             )}
           >
@@ -352,38 +364,87 @@ export function Sheet({ open, onClose, title, eyebrow, subtitle, children, foote
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const previousActiveElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    (closeButtonRef.current ?? dialog)?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+
+      const focusable = Array.from(dialog?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? []).filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) {
+        e.preventDefault();
+        dialog?.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const activeElement = document.activeElement;
+      const focusIsInside = activeElement instanceof Node && dialog?.contains(activeElement);
+      if (e.shiftKey && (activeElement === first || !focusIsInside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (activeElement === last || !focusIsInside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
+      if (previousActiveElement?.isConnected) previousActiveElement.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="animate-sheet-up safe-bottom relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] border border-line bg-[#161618] sm:rounded-[28px]">
+      <div aria-hidden="true" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : 'Panel de información'}
+        tabIndex={-1}
+        className="animate-sheet-up safe-bottom relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] border border-line bg-[#161618] sm:rounded-[28px]"
+      >
         <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-surface-3 sm:hidden" />
         {title ? (
           <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-4">
             <div>
               {eyebrow ? <div className="text-[11px] font-semibold uppercase tracking-wider text-subtle">{eyebrow}</div> : null}
-              <h2 className="mt-1 text-3xl font-bold tracking-tight">{title}</h2>
+              <h2 id={titleId} className="mt-1 text-3xl font-bold tracking-tight">{title}</h2>
               {subtitle ? <p className="mt-1 text-sm text-muted">{subtitle}</p> : null}
             </div>
-            <button onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-muted hover:text-ink" aria-label="Cerrar">
+            <button ref={closeButtonRef} type="button" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-muted hover:text-ink" aria-label="Cerrar">
               <X className="size-5" />
             </button>
           </div>
         ) : null}
         <div className="overflow-y-auto px-6 pb-6 pt-2">{children}</div>
-        {footer ? <div className="border-t border-line px-6 py-4">{footer}</div> : null}
+        {footer ? <div className="border-t border-divider px-6 py-4">{footer}</div> : null}
       </div>
     </div>,
     document.body,

@@ -80,7 +80,7 @@ class WorkoutServiceTest {
         when(exercises.findAllById(any())).thenReturn(List.of(exercise));
         when(sessions.countByUserIdAndFinishedAtGreaterThanEqualAndFinishedAtLessThan(eq(7L), any(), any()))
                 .thenReturn(0L);
-        when(sets.maxWeight(7L, 99L)).thenReturn(null);
+        when(sets.maxWeightsByExercises(eq(7L), any())).thenReturn(List.of());
         when(ranks.apply(eq(user), anyMap(), anyMap())).thenReturn(List.of());
         when(streaks.recordActivity(eq(user), any(LocalDate.class), eq(ActivityDay.Source.WORKOUT)))
                 .thenReturn(new StreakView(1, 1, LocalDate.of(2026, 11, 23), true, 1, false, null, false));
@@ -92,6 +92,8 @@ class WorkoutServiceTest {
         service.complete(7L, new CompleteWorkoutRequest(null, null, null, finished.minusSeconds(1800), finished,
                 30, List.of(new SetRequest(99L, 1, 10, 100)), null, null));
 
+        verify(sets).maxWeightsByExercises(eq(7L), eq(java.util.Set.of(99L)));
+        verify(sets, never()).maxWeight(any(), any());
         verify(challenges).onWorkout(eq(user), eq(LocalDate.of(2026, 11, 23)), anyDouble(),
                 argThat(weights -> weights.equals(Map.of(99L, 100.0))), eq(true), eq(1));
         verify(ranks).apply(eq(user), anyMap(),

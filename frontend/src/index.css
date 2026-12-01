@@ -9,7 +9,8 @@
   --color-surface: #1b1b1d;
   --color-surface-2: #232326;
   --color-surface-3: #2c2c30;
-  --color-line: #2e2e33;
+  --color-line: #6e6e75;
+  --color-divider: #39393f;
   --color-brand: #d32f2f;
   --color-brand-hover: #e53935;
   --color-brand-deep: #900c3f;
@@ -18,7 +19,7 @@
   --color-gold-soft: #2f2a12;
   --color-ink: #ffffff;
   --color-muted: #b0b0b0;
-  --color-subtle: #7c7c82;
+  --color-subtle: #8d8d93;
   --color-warn: #f2a25c;
   --color-warn-soft: #2f2219;
   --color-danger: #ff6b6b;
@@ -67,6 +68,25 @@
   input[type="number"] {
     -moz-appearance: textfield;
   }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="switch"]:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+.input-shell:has(input:focus-visible) {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+.input-shell input:focus-visible {
+  outline: none;
 }
 
 @layer components {

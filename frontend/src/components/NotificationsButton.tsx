@@ -47,7 +47,7 @@ export function NotificationsButton() {
             Todo tranquilo por aquí.
           </div>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-divider">
             {data.items.map((n) => (
               <li key={n.id} className="flex gap-3 py-3">
                 <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-brand')} />

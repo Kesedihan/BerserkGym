@@ -62,10 +62,12 @@ export function ImageGalleryUpload({
   value,
   onChange,
   maxImages = 3,
+  label = 'Imágenes del entrenamiento',
 }: {
   value: string[];
   onChange: (value: string[]) => void;
   maxImages?: number;
+  label?: string;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -165,11 +167,12 @@ export function ImageGalleryUpload({
 
   return (
     <div className="space-y-2">
+      <div className="text-sm font-medium">{label}</div>
       {value.length > 0 && (
         <div className="grid grid-cols-3 gap-2">
           {value.map((url, index) => (
             <div key={`${index}-${url.slice(-24)}`} className="relative">
-              <img src={url} alt={`Foto ${index + 1} del entrenamiento`} className="aspect-square w-full rounded-lg bg-surface-2 object-cover" />
+              <img src={url} alt={`${label}, imagen ${index + 1}`} className="aspect-square w-full rounded-lg bg-surface-2 object-cover" />
               <button
                 type="button"
                 onClick={() => onChange(value.filter((_, i) => i !== index))}
@@ -209,7 +212,7 @@ export function ImageGalleryUpload({
           </button>
         </div>
       )}
-      <p className="text-xs text-subtle">Hasta {maxImages} fotos, máximo 2 MB cada una. Se comprimen automáticamente y quedan adjuntas al entrenamiento.</p>
+      <p className="text-xs text-subtle">Hasta {maxImages} fotos, máximo 2 MB cada una. Se comprimen automáticamente antes de guardarse.</p>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <Sheet open={cameraOpen} onClose={() => setCameraOpen(false)} title="Tomar foto" eyebrow="Cámara">
         <div className="space-y-4">

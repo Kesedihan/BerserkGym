@@ -26,6 +26,7 @@ function Kpi({ icon, label, value, foot, footTone }: { icon: ReactNode; label: s
 /** RF-14 / HU-12: "El control, en tus manos". */
 export default function DashboardPage() {
   const [weekStart, setWeekStart] = useState<string>();
+  const [revenueYear, setRevenueYear] = useState<string>();
   const { data, isLoading, error } = useDashboard(weekStart);
   const motivation = useMotivationalMessages(0, '', true);
   const navigate = useNavigate();
@@ -35,6 +36,12 @@ export default function DashboardPage() {
 
   const month = fmtMonthYear(parseDate(`${data.month}-01`));
   const shiftWeek = (n: number) => setWeekStart(toIsoDate(addDays(parseDate(data.attendance.weekStart), n * 7)));
+  const revenueYears = [...new Set(data.revenueByMonth.map((item) => item.month.slice(0, 4)))].reverse();
+  const selectedRevenueYear = revenueYear && revenueYears.includes(revenueYear)
+    ? revenueYear
+    : revenueYears[0] ?? data.month.slice(0, 4);
+  const selectedYearRevenue = data.revenueByMonth.filter((item) => item.month.startsWith(`${selectedRevenueYear}-`));
+  const selectedYearTotal = selectedYearRevenue.reduce((total, item) => total + item.value, 0);
 
   return (
     <div>
@@ -101,10 +108,39 @@ export default function DashboardPage() {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <div className="mt-2 flex justify-between text-xs text-muted">
-          <span>Ingresos últimos 6 meses</span>
-          <span className="text-ink">{fmtMoney(data.revenueByMonth.reduce((a, b) => a + b.value, 0))}</span>
+      </div>
+
+      <div className="card mt-4 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Histórico de ingresos</h2>
+            <p className="mt-1 text-xs text-muted">Total de {selectedRevenueYear}: {fmtMoney(selectedYearTotal)}</p>
+          </div>
+          <Select
+            className="h-10 min-w-28 rounded-xl"
+            value={selectedRevenueYear}
+            onChange={setRevenueYear}
+            options={(revenueYears.length ? revenueYears : [selectedRevenueYear]).map((year) => ({ value: year, label: year }))}
+          />
         </div>
+        {selectedYearRevenue.length > 0 ? (
+          <div className="mt-3 h-40">
+            <ResponsiveContainer>
+              <BarChart data={selectedYearRevenue} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                <XAxis dataKey="month" tickFormatter={(value: string) => parseDate(`${value}-01`).toLocaleDateString(LOCALE, { month: 'short' }).replace('.', '')} tick={{ fill: '#7c7c82', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  cursor={{ fill: '#ffffff08' }}
+                  contentStyle={{ background: '#1b1b1d', border: '1px solid #2e2e33', borderRadius: 12, fontSize: 12 }}
+                  labelFormatter={(value: string) => parseDate(`${value}-01`).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })}
+                  formatter={(value: number) => [fmtMoney(value), 'Ingresos']}
+                />
+                <Bar dataKey="value" fill="#d32f2f" radius={[6, 6, 2, 2]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-muted">Aún no hay ingresos registrados.</p>
+        )}
       </div>
 
       <QuickNotes />

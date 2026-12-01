@@ -1,6 +1,7 @@
 import { ExternalLink, Play } from 'lucide-react';
 import { useExercise } from '@/api/hooks';
 import { ErrorBox, Sheet, Spinner } from '@/components/ui';
+import { api } from '@/lib/api';
 import { apiError } from '@/lib/api';
 import { MECHANIC_LABEL, MUSCLE_LABEL } from '@/lib/labels';
 import { ExerciseThumb, MaintenanceNotice } from './ExerciseRow';
@@ -50,14 +51,18 @@ export function ExerciseDetailsSheet({
             </div>
           )}
           {exercise.videoUrl && (
-            <a
-              href={exercise.videoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-center text-sm font-bold text-white"
-            >
-              <Play className="size-4 fill-current" /> Ver video demostrativo <ExternalLink className="size-4" />
-            </a>
+            exercise.videoUrl.startsWith('exercises/') ? (
+              <video controls playsInline src={api.getUri({ url: exercise.videoUrl })} className="max-h-72 w-full rounded-xl bg-black" />
+            ) : (
+              <a
+                href={exercise.videoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-center text-sm font-bold text-white"
+              >
+                <Play className="size-4 fill-current" /> Ver video demostrativo <ExternalLink className="size-4" />
+              </a>
+            )
           )}
           <MaintenanceNotice exercise={exercise} />
           {exercise.description && <p className="text-sm text-muted">{exercise.description}</p>}

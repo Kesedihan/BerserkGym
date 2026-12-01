@@ -73,6 +73,9 @@ public class Exercise {
     @Column(name = "video_url", length = 2048)
     private String videoUrl;
 
+    @Column(name = "video_path", length = 500)
+    private String videoPath;
+
     @Column(nullable = false)
     private boolean rankable = true;
 

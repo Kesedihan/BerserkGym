@@ -119,7 +119,7 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
             <Users className="size-4" /> {c.participants} participantes
           </span>
         </div>
-        <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
+        <div className="mt-4 flex items-center justify-between border-t border-divider pt-4">
           <span className="flex items-center gap-2 text-sm text-muted">
             <Avatar initials={c.creator.initials} size="sm" /> Creado por @{c.creator.nickname}
           </span>

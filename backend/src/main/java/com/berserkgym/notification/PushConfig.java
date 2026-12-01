@@ -33,7 +33,7 @@ public class PushConfig {
             log.warn("FCM no configurado (FCM_CREDENTIALS_PATH vacío): las notificaciones push solo se registrarán en el log.");
             return (tokens, title, body, data) -> {
                 log.info("[Push simulado] {} dispositivo(s) · {} · {}", tokens.size(), title, body);
-                return List.of();
+                return PushDeliveryResult.skippedUnconfigured();
             };
         }
         FirebaseApp app;
@@ -45,7 +45,7 @@ public class PushConfig {
         log.info("FCM configurado: las notificaciones push se enviarán a dispositivos reales.");
         return (tokens, title, body, data) -> {
             if (tokens.isEmpty()) {
-                return List.of();
+                return PushDeliveryResult.noSubscriptions();
             }
             List<String> invalid = new ArrayList<>();
             try {
@@ -63,10 +63,13 @@ public class PushConfig {
                         invalid.add(tokens.get(i));
                     }
                 }
+                return res.getSuccessCount() > 0
+                        ? PushDeliveryResult.sent(invalid)
+                        : PushDeliveryResult.failed(invalid);
             } catch (Exception e) {
                 log.error("Error enviando push FCM", e);
+                return PushDeliveryResult.failed(invalid);
             }
-            return invalid;
         };
     }
 }

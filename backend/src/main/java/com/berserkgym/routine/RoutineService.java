@@ -129,7 +129,7 @@ public class RoutineService {
         copy.setSourceRoutine(src);
         copy.setCreatedAt(clock.instant());
         copy.setUpdatedAt(clock.instant());
-        copy.replaceExercises(src.getExercises().stream().map(RoutineExercise::copy).toList());
+        copy.replaceExercises(src.effectiveExercises().stream().map(RoutineExercise::copy).toList());
         src.setSaveCount(src.getSaveCount() + 1);
         return RoutineDetail.of(routines.save(copy));
     }
@@ -187,6 +187,48 @@ public class RoutineService {
         routines.save(r);
         notifyAssignment(r, true);
         return RoutineDetail.of(r);
+    }
+
+    @Transactional
+    public RoutineDetail assignExisting(Long coachId, Long sourceId, RoutineAssignmentRequest req) {
+        Routine source = find(sourceId);
+        if (source.isDraft()) {
+            throw ApiException.badRequest("ROUTINE_NOT_PUBLISHED", "Publica la rutina antes de asignarla a un atleta");
+        }
+        if (source.getKind() == RoutineKind.PERSONAL) {
+            throw ApiException.badRequest("INVALID_ROUTINE_SOURCE", "Solo se pueden reutilizar plantillas o rutinas del entrenador");
+        }
+
+        User athlete = findAthlete(req.assignedToId());
+        Routine assignment = new Routine();
+        assignment.setOwner(users.getReferenceById(coachId));
+        assignment.setName(source.getName());
+        assignment.setDescription(source.getDescription());
+        assignment.setObjective(source.getObjective());
+        assignment.setCategory(source.getCategory());
+        assignment.setLevel(source.getLevel());
+        assignment.setDurationMin(source.getDurationMin());
+        assignment.setImageUrl(source.getImageUrl());
+        assignment.setKind(RoutineKind.ASSIGNED);
+        assignment.setVisibility(Visibility.PRIVATE);
+        assignment.setFeatured(false);
+        assignment.setDraft(false);
+        assignment.setAssignedTo(athlete);
+        assignment.setSourceRoutine(source.getSourceRoutine() == null ? source : source.getSourceRoutine());
+        assignment.setCoachNote(req.coachNote());
+        assignment.setScheduleDaysList(req.scheduleDays());
+        assignment.setCreatedAt(clock.instant());
+        assignment.setUpdatedAt(clock.instant());
+
+        if (req.planId() != null) {
+            TrainingPlan plan = plans.findById(req.planId())
+                    .filter(candidate -> candidate.getAthlete().getId().equals(athlete.getId()))
+                    .orElseThrow(() -> ApiException.notFound("Plan del atleta"));
+            assignment.setPlan(plan);
+        }
+        routines.save(assignment);
+        notifyAssignment(assignment, true);
+        return RoutineDetail.of(assignment);
     }
 
     @Transactional

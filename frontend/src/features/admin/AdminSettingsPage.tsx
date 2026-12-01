@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useAccessConfig, useMembershipPricing, useMotivationalMessages, useStoriesEnabled } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Button, ErrorBox, Field, Input, PageTitle, Spinner, TextArea, Toggle } from '@/components/ui';
+import { Button, cx, ErrorBox, Field, Input, PageTitle, SkeletonBlock, TextArea, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtMoney } from '@/lib/format';
 import { useAuth } from '@/lib/auth-store';
@@ -11,6 +11,7 @@ import type { AccessMode, MembershipPricing, MotivationalMessage, UserSummary, W
 import { AdminMenu } from './AdminMenu';
 
 type FeeDraft = Record<keyof MembershipPricing, string>;
+type SettingsTab = 'access' | 'pricing' | 'whatsapp' | 'staff' | 'messages';
 
 const RATE_FIELDS: { key: keyof MembershipPricing; nameKey: keyof MembershipPricing; label: string; term: string }[] = [
   { key: 'dailyFee', nameKey: 'dailyPlanName', label: 'Día', term: '1 día' },
@@ -27,10 +28,11 @@ export default function AdminSettingsPage() {
   const storiesEnabledQuery = useStoriesEnabled();
   const [messagePage, setMessagePage] = useState(0);
   const [messageQuery, setMessageQuery] = useState('');
+  const [debouncedMessageQuery, setDebouncedMessageQuery] = useState('');
   const [messageStatus, setMessageStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const messagesQuery = useMotivationalMessages(
     messagePage,
-    messageQuery,
+    debouncedMessageQuery,
     messageStatus === 'all' ? undefined : messageStatus === 'active',
   );
   const reminderTemplateQuery = useQuery({
@@ -39,12 +41,26 @@ export default function AdminSettingsPage() {
   });
   const queryClient = useQueryClient();
   const isAdmin = useAuth((s) => s.user?.role === 'ADMIN');
+  const settingsTabs = [
+    { id: 'access' as const, label: 'Acceso' },
+    { id: 'pricing' as const, label: 'Planes' },
+    { id: 'whatsapp' as const, label: 'WhatsApp' },
+    ...(isAdmin ? [{ id: 'staff' as const, label: 'Personal' }] : []),
+    { id: 'messages' as const, label: 'Mensajes' },
+  ];
+  const [activeTab, setActiveTab] = useState<SettingsTab>('access');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [fees, setFees] = useState<FeeDraft>();
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [newMessage, setNewMessage] = useState('');
   const [receptionForm, setReceptionForm] = useState(EMPTY_RECEPTION_FORM);
   const [reminderTemplateDraft, setReminderTemplateDraft] = useState('');
   const [accessModeDraft, setAccessModeDraft] = useState<AccessMode>();
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedMessageQuery(messageQuery), 300);
+    return () => window.clearTimeout(timeout);
+  }, [messageQuery]);
 
   useEffect(() => {
     if (accessConfigQuery.data) setAccessModeDraft(accessConfigQuery.data.accessMode);
@@ -144,7 +160,7 @@ export default function AdminSettingsPage() {
     },
   });
 
-  if (pricingQuery.isLoading || accessConfigQuery.isLoading || storiesEnabledQuery.isLoading || messagesQuery.isLoading || reminderTemplateQuery.isLoading) return <Spinner />;
+  if (pricingQuery.isLoading || accessConfigQuery.isLoading || storiesEnabledQuery.isLoading || messagesQuery.isLoading || reminderTemplateQuery.isLoading) return <AdminSettingsLoadingSkeleton />;
   if (pricingQuery.error || accessConfigQuery.error || storiesEnabledQuery.error || messagesQuery.error || reminderTemplateQuery.error || !fees || !messagesQuery.data || !accessModeDraft) {
     return <ErrorBox message={apiError(pricingQuery.error ?? accessConfigQuery.error ?? storiesEnabledQuery.error ?? messagesQuery.error ?? reminderTemplateQuery.error).message} />;
   }
@@ -165,12 +181,49 @@ export default function AdminSettingsPage() {
       monthlyPlanName: fees.monthlyPlanName.trim(),
     });
   };
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % settingsTabs.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + settingsTabs.length) % settingsTabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = settingsTabs.length - 1;
+    else return;
+    event.preventDefault();
+    const nextTab = settingsTabs[nextIndex];
+    setActiveTab(nextTab.id);
+    tabRefs.current[nextIndex]?.focus();
+  };
 
   return (
     <div>
       <AdminHeader action={<AdminMenu />} />
       <PageTitle title="Ajustes del gimnasio." subtitle="Tarifas, plazos y mensajes que ven tus atletas." />
 
+      <div role="tablist" aria-label="Secciones de ajustes" className="no-scrollbar mt-6 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1">
+        {settingsTabs.map((tab, index) => (
+          <button
+            key={tab.id}
+            ref={(element) => { tabRefs.current[index] = element; }}
+            id={`settings-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls="settings-panel"
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onClick={() => setActiveTab(tab.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
+            className={cx(
+              'min-h-11 min-w-11 shrink-0 rounded-xl px-4 text-sm font-medium transition',
+              activeTab === tab.id ? 'bg-surface-3 text-ink shadow-sm' : 'text-muted hover:text-ink',
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${activeTab}`} tabIndex={0}>
+      {activeTab === 'access' && (
       <section className="card mt-6 p-5">
         <h2 className="display text-[26px]">Control de acceso por QR</h2>
         <p className="mt-1 text-sm text-muted">Elige un único flujo para registrar las entradas del gimnasio.</p>
@@ -202,8 +255,9 @@ export default function AdminSettingsPage() {
           Guardar modo de acceso
         </Button>
       </section>
+      )}
 
-      {isAdmin && (
+      {isAdmin && activeTab === 'access' && (
         <section className="card mt-6 p-5">
           <h2 className="display text-[26px]">Historias</h2>
           <p className="mt-1 text-sm text-muted">Controla si los perfiles pueden publicar y mostrar historias y listas.</p>
@@ -224,6 +278,7 @@ export default function AdminSettingsPage() {
         </section>
       )}
 
+      {activeTab === 'pricing' && (
       <section className="card mt-6 p-5">
         <h2 className="display text-[26px]">Planes de suscripción</h2>
         <p className="mt-1 text-sm text-muted">El nombre y la tarifa de cada período se muestran según lo que pagó el socio. Los cambios de tarifa se aplican al renovar.</p>
@@ -263,7 +318,9 @@ export default function AdminSettingsPage() {
           Guardar planes
         </Button>
       </section>
+      )}
 
+      {activeTab === 'whatsapp' && (
       <section className="card mt-8 p-5">
         <h2 className="display text-[26px]">Mensaje predeterminado de WhatsApp</h2>
         <p className="mt-1 text-sm text-muted">
@@ -291,8 +348,9 @@ export default function AdminSettingsPage() {
           Guardar mensaje predeterminado
         </Button>
       </section>
+      )}
 
-      {isAdmin && (
+      {isAdmin && activeTab === 'staff' && (
         <section className="card mt-8 p-5">
           <h2 className="display text-[26px]">Crear personal</h2>
           <p className="mt-1 text-sm text-muted">Crea una cuenta de Recepción sin acceso de atleta. Ese acceso se puede asignar después desde Socios.</p>
@@ -336,6 +394,7 @@ export default function AdminSettingsPage() {
         </section>
       )}
 
+      {activeTab === 'messages' && (
       <section className="mt-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -445,6 +504,40 @@ export default function AdminSettingsPage() {
           </div>
         </div>
         <ErrorBox message={saveMessage.error ? apiError(saveMessage.error).message : deleteMessage.error ? apiError(deleteMessage.error).message : null} />
+      </section>
+      )}
+      </div>
+    </div>
+  );
+}
+
+function AdminSettingsLoadingSkeleton() {
+  return (
+    <div role="status" aria-label="Cargando ajustes del gimnasio" aria-busy="true">
+      <AdminHeader action={<AdminMenu />} />
+      <PageTitle title="Ajustes del gimnasio." subtitle="Tarifas, plazos y mensajes que ven tus atletas." />
+      <div className="mt-6 flex gap-2 overflow-hidden rounded-2xl border border-line bg-surface p-1">
+        {Array.from({ length: 4 }, (_, index) => (
+          <SkeletonBlock key={index} className="h-11 min-w-20 flex-1 rounded-xl" />
+        ))}
+      </div>
+      <section className="card mt-4 space-y-5 p-4">
+        <div className="space-y-2">
+          <SkeletonBlock className="h-6 w-1/3" />
+          <SkeletonBlock className="h-4 w-2/3" />
+        </div>
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className="space-y-2">
+            <SkeletonBlock className="h-4 w-1/4" />
+            <SkeletonBlock className="h-12 w-full rounded-xl" />
+          </div>
+        ))}
+        <SkeletonBlock className="h-11 w-36 rounded-xl" />
+      </section>
+      <section className="card mt-4 space-y-4 p-4">
+        <SkeletonBlock className="h-6 w-2/5" />
+        <SkeletonBlock className="h-12 w-full rounded-xl" />
+        <SkeletonBlock className="h-24 w-full rounded-xl" />
       </section>
     </div>
   );

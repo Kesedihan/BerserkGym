@@ -277,7 +277,7 @@ export function PwaManager() {
             <p className="text-sm font-semibold">{isIos() ? 'Instala BerserkGym en tu iPhone o iPad' : 'Instala BerserkGym'}</p>
             <p className="text-xs text-muted">
               {isIos()
-                ? 'Toca Compartir y selecciona “Agregar a inicio”. Instalarla habilita las notificaciones push en iOS.'
+                ? 'Toca Compartir y selecciona “Agregar a inicio” para abrir BerserkGym desde tu pantalla de inicio.'
                 : 'Ábrela como una app, con acceso directo y sin la barra del navegador.'}
             </p>
             {isIos() && (
