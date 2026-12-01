@@ -156,7 +156,10 @@ public class AdminUserService {
 
     @Transactional
     public void remind(Long userId) {
-        subscriptions.sendReminder(findAthlete(userId));
+        if (!subscriptions.sendReminder(findAthlete(userId))) {
+            throw ApiException.badRequest("REMINDER_NOT_DUE",
+                    "El recordatorio se envía una sola vez, cinco días antes del vencimiento.");
+        }
     }
 
     /** CU-04 paso 2: recordatorio a varios usuarios (seleccionados o todos los "Por vencer"). */
@@ -166,8 +169,8 @@ public class AdminUserService {
                 ? users.findAllById(req.userIds())
                 : users.findAll(spec(req.status() == null ? StatusFilter.EXPIRING : req.status(), null, DirectoryScope.MEMBERS));
         List<User> recipients = targets.stream().filter(AdminUserService::isAthlete).toList();
-        recipients.forEach(subscriptions::sendReminder);
-        return new BulkReminderResult(recipients.size());
+        int sent = (int) recipients.stream().filter(subscriptions::sendReminder).count();
+        return new BulkReminderResult(sent);
     }
 
     @Transactional

@@ -9,6 +9,7 @@ import com.berserkgym.user.User;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
@@ -143,14 +144,36 @@ public class SubscriptionService {
 
     /** RF-17: recordatorio push de pago. */
     @Transactional
-    public void sendReminder(User user) {
+    public boolean sendReminder(User user) {
+        if (!canSendReminder(user)) return false;
         SubscriptionView v = view(user);
         String body = v.expiresAt() == null
                 ? user.getNickname() + ", activa tu plan en recepción y empieza a sumar."
                 : v.status() == SubscriptionStatus.EXPIRED
                 ? user.getNickname() + ", tu plan venció el " + DAY_MONTH.format(v.expiresAt()) + ". Renueva en recepción y vuelve a entrenar."
                 : user.getNickname() + ", tu plan vence el " + DAY_MONTH.format(v.expiresAt()) + ". Renueva en recepción y sigue superándote.";
-        notifications.notify(user, NotificationType.PAYMENT_REMINDER, "Recordatorio de pago", body, true);
+        deliverReminder(user, "Recordatorio de pago", body);
+        return true;
+    }
+
+    public boolean sendReminder(User user, String title, String body) {
+        if (!canSendReminder(user)) return false;
+        deliverReminder(user, title, body);
+        return true;
+    }
+
+    private boolean canSendReminder(User user) {
+        ZoneId zone = ZoneId.of(props.timezone());
+        LocalDate today = LocalDate.now(clock.withZone(zone));
+        if (user.getPlanExpiresAt() == null || ChronoUnit.DAYS.between(today, user.getPlanExpiresAt()) != 5) {
+            return false;
+        }
+        return user.getLastReminderAt() == null
+                || !LocalDate.ofInstant(user.getLastReminderAt(), zone).equals(today);
+    }
+
+    private void deliverReminder(User user, String title, String body) {
+        notifications.notify(user, NotificationType.PAYMENT_REMINDER, title, body, true);
         user.setLastReminderAt(clock.instant());
     }
 }

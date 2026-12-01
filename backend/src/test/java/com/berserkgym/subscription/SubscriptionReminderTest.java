@@ -1,0 +1,62 @@
+package com.berserkgym.subscription;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import com.berserkgym.common.AppProperties;
+import com.berserkgym.notification.NotificationService;
+import com.berserkgym.notification.NotificationType;
+import com.berserkgym.user.User;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.Test;
+
+class SubscriptionReminderTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 3, 10);
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-10T12:00:00Z"), ZoneOffset.UTC);
+
+    @Test
+    void sendsOnlyFiveDaysBeforeAndAtMostOnceThatDay() {
+        NotificationService notifications = mock(NotificationService.class);
+        SubscriptionService service = service(notifications);
+        User user = user(TODAY.plusDays(5));
+
+        assertThat(service.sendReminder(user)).isTrue();
+        assertThat(service.sendReminder(user)).isFalse();
+
+        verify(notifications, times(1)).notify(eq(user), eq(NotificationType.PAYMENT_REMINDER),
+                eq("Recordatorio de pago"), org.mockito.ArgumentMatchers.anyString(), eq(true));
+    }
+
+    @Test
+    void doesNotSendOutsideTheFiveDayWindow() {
+        NotificationService notifications = mock(NotificationService.class);
+        SubscriptionService service = service(notifications);
+
+        assertThat(service.sendReminder(user(TODAY.plusDays(4)))).isFalse();
+        assertThat(service.sendReminder(user(TODAY.plusDays(6)))).isFalse();
+        verifyNoInteractions(notifications);
+    }
+
+    private static SubscriptionService service(NotificationService notifications) {
+        return new SubscriptionService(
+                new AppProperties("UTC", null, null, null,
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
+                null, notifications, null, null, CLOCK);
+    }
+
+    private static User user(LocalDate expiresAt) {
+        User user = new User();
+        user.setNickname("Nia");
+        user.setPlanExpiresAt(expiresAt);
+        return user;
+    }
+}

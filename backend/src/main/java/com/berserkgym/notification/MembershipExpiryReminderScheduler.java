@@ -1,6 +1,7 @@
 package com.berserkgym.notification;
 
 import com.berserkgym.common.AppProperties;
+import com.berserkgym.subscription.SubscriptionService;
 import com.berserkgym.user.Role;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
@@ -31,17 +32,19 @@ public class MembershipExpiryReminderScheduler {
     private final NotificationService notifications;
     private final MembershipExpiryReminderRepository dispatches;
     private final WhatsAppReminderTemplateService reminderTemplate;
+    private final SubscriptionService subscriptions;
     private final Clock clock;
     private final ZoneId zone;
 
     public MembershipExpiryReminderScheduler(UserRepository users, NotificationService notifications,
                                              MembershipExpiryReminderRepository dispatches,
                                              WhatsAppReminderTemplateService reminderTemplate,
-                                             Clock clock, AppProperties properties) {
+                                             SubscriptionService subscriptions, Clock clock, AppProperties properties) {
         this.users = users;
         this.notifications = notifications;
         this.dispatches = dispatches;
         this.reminderTemplate = reminderTemplate;
+        this.subscriptions = subscriptions;
         this.clock = clock;
         this.zone = ZoneId.of(properties.timezone());
     }
@@ -55,24 +58,21 @@ public class MembershipExpiryReminderScheduler {
         if (staff.isEmpty()) {
             log.warn("No hay cuentas habilitadas de Admin o Recepción para recibir avisos de vencimiento.");
         }
-        sendForExpiry(today.plusDays(5), "FIVE_DAYS", "Plan vence en 5 días", staff);
-        sendForExpiry(today, "DUE_TODAY", "Plan vence hoy", staff);
+        sendForExpiry(today.plusDays(5), staff);
     }
 
-    private void sendForExpiry(LocalDate expiresAt, String reminderType, String title, List<User> staff) {
+    private void sendForExpiry(LocalDate expiresAt, List<User> staff) {
         for (User member : users.findByPlanExpiresAtAndEnabledTrue(expiresAt)) {
-            if (!member.hasAthleteAccess() || !dispatches.claim(member.getId(), expiresAt, reminderType)) {
+            if (!member.hasAthleteAccess() || !dispatches.claim(member.getId(), expiresAt, "FIVE_DAYS")) {
                 continue;
             }
 
             String date = DATE_FORMAT.format(expiresAt);
-            String planDetail = "tu plan vence " + (reminderType.equals("DUE_TODAY") ? "hoy, " : "el ") + date;
-            boolean dueToday = reminderType.equals("DUE_TODAY");
-            String memberTitle = dueToday ? "Tu membresía vence hoy" : "Tu membresía vence en 5 días";
-            String memberBody = "Hola " + member.getNickname() + ", tu membresía de BerserkGym vence "
-                    + (dueToday ? "hoy (" + date + ")" : "el " + date + ", en 5 días")
-                    + ". Renueva en recepción para seguir entrenando.";
-            notifications.notify(member, NotificationType.PAYMENT_REMINDER, memberTitle, memberBody, true);
+            String planDetail = "tu plan vence el " + date;
+            String memberTitle = "Tu membresía vence en 5 días";
+            String memberBody = "Hola " + member.getNickname() + ", tu membresía de BerserkGym vence el "
+                    + date + ", en 5 días. Renueva en recepción para seguir entrenando.";
+            subscriptions.sendReminder(member, memberTitle, memberBody);
 
             String actionUrl = member.isWhatsappOptIn()
                     ? WhatsAppLinkBuilder.build(member.getPhone(), reminderTemplate.render(member, planDetail))
@@ -85,7 +85,8 @@ public class MembershipExpiryReminderScheduler {
                     : "No aceptó mensajes por WhatsApp; contacta por otro medio.");
 
             for (User recipient : staff) {
-                notifications.notify(recipient, NotificationType.MEMBERSHIP_EXPIRY_ALERT, title, body, true, actionUrl);
+                notifications.notify(recipient, NotificationType.MEMBERSHIP_EXPIRY_ALERT,
+                        "Plan vence en 5 días", body, true, actionUrl);
             }
         }
     }
