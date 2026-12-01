@@ -33,18 +33,19 @@ export function supportsWebPush(): boolean {
 }
 
 async function activeServiceWorkerRegistration(): Promise<ServiceWorkerRegistration> {
-  const existingRegistration = await navigator.serviceWorker.getRegistration();
-  if (!existingRegistration) {
-    throw new Error('No hay un Service Worker activo. Para probar push, ejecuta `npm run build` y `npm run preview` o usa la web publicada.');
-  }
+  const scope = new URL('/', window.location.origin).href;
+  const registration = await navigator.serviceWorker.getRegistration(scope)
+    ?? await navigator.serviceWorker.register('/sw.js', { scope });
 
   let timeoutId: number | undefined;
   try {
     return await Promise.race([
-      navigator.serviceWorker.ready,
+      registration.active
+        ? Promise.resolve(registration)
+        : navigator.serviceWorker.ready,
       new Promise<never>((_, reject) => {
         timeoutId = window.setTimeout(
-          () => reject(new Error('El Service Worker no se activó a tiempo. Recarga la página e inténtalo de nuevo.')),
+          () => reject(new Error('El Service Worker no se activó. Recarga la página y, si el problema continúa, verifica que /sw.js esté publicado en el mismo dominio.')),
           10_000,
         );
       }),

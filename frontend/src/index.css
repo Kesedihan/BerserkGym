@@ -94,7 +94,7 @@
     scrollbar-width: none;
   }
   .safe-top {
-    padding-top: env(safe-area-inset-top);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
   }
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom);

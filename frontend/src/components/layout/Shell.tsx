@@ -67,10 +67,10 @@ export function Shell({ nav, tools }: { nav: NavItem[]; tools?: NavItem[] }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-7xl">
       <SideNav nav={nav} />
-      <main className="safe-top w-full min-w-0 flex-1 px-3 pb-32 pt-5 min-[375px]:px-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
+      <main className="safe-top w-full min-w-0 flex-1 px-3 pb-32 min-[375px]:px-4 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
         <div className="mx-auto w-full max-w-2xl lg:max-w-4xl">
           {showModuleSwitch && (
-            <nav aria-label="Cambiar módulo" className="mb-5 grid grid-cols-2 rounded-2xl border border-line bg-surface p-1">
+            <nav aria-label="Cambiar módulo" className="sticky top-[env(safe-area-inset-top)] z-30 mb-5 grid grid-cols-2 rounded-2xl border border-line bg-surface/95 p-1 shadow-lg backdrop-blur">
               <button
                 type="button"
                 aria-pressed={!athleteModuleActive}

@@ -2,13 +2,16 @@ import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Logo } from '../Logo';
-import { Badge } from '../ui';
+import { Badge, cx } from '../ui';
 import { useAuth } from '@/lib/auth-store';
 
 /** Cabecera de página: logo + acción a la derecha (campana, QR, ajustes...). */
-export function AppHeader({ action }: { action?: ReactNode }) {
+export function AppHeader({ action, sticky = false }: { action?: ReactNode; sticky?: boolean }) {
   return (
-    <header className="mb-6 flex items-center justify-between">
+    <header className={cx(
+      'mb-6 flex items-center justify-between',
+      sticky && 'sticky top-[env(safe-area-inset-top)] z-30 -mx-3 bg-bg/95 px-3 py-2 backdrop-blur min-[375px]:-mx-4 min-[375px]:px-4 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none',
+    )}>
       <Logo />
       {action}
     </header>

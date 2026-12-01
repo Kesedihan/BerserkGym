@@ -49,6 +49,7 @@ export default function HomePage() {
   return (
     <div>
       <AppHeader
+        sticky
         action={
           <IconButton aria-label="Pase QR" onClick={() => navigate('/pass')}>
             <QrCode className={cx('size-5', expired && 'opacity-40')} />
