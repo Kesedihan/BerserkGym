@@ -2,7 +2,7 @@ import { BellRing } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button, ErrorBox } from '@/components/ui';
 import { isNative } from '@/lib/native';
-import { enableWebPush, registerExistingWebPush, supportsWebPush } from '@/lib/web-push';
+import { enableWebPush, registerExistingWebPush, requiresIosHomeScreenInstall, supportsWebPush } from '@/lib/web-push';
 import { useAuth } from '@/lib/auth-store';
 
 export function PushSubscriptionBanner() {
@@ -11,6 +11,7 @@ export function PushSubscriptionBanner() {
   const [enabled, setEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const iosInstallRequired = requiresIosHomeScreenInstall();
 
   useEffect(() => {
     let active = true;
@@ -38,7 +39,11 @@ export function PushSubscriptionBanner() {
         <BellRing className="size-5 shrink-0 text-brand" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Recibe avisos importantes</p>
-          <p className="text-xs text-muted">Activa las notificaciones del navegador.</p>
+          <p className="text-xs text-muted">
+            {iosInstallRequired
+              ? 'En iPhone, instala la app en inicio y ábrela desde allí (iOS 16.4+).'
+              : 'Activa las notificaciones del navegador.'}
+          </p>
         </div>
         <Button size="sm" loading={loading} onClick={() => {
           setLoading(true);

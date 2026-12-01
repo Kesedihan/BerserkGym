@@ -13,6 +13,7 @@ import com.berserkgym.social.FriendshipRepository;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import com.berserkgym.user.UserSummary;
+import com.berserkgym.workout.WorkoutSetRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -40,11 +41,13 @@ public class ChallengeService {
     private final FriendshipRepository friendships;
     private final XpService xp;
     private final NotificationService notifications;
+    private final WorkoutSetRepository workoutSets;
     private final Clock clock;
 
     public ChallengeService(ChallengeRepository challenges, ChallengeParticipantRepository participants,
                             ExerciseRepository exercises, UserRepository users, FriendshipRepository friendships,
-                            XpService xp, NotificationService notifications, Clock clock) {
+                            XpService xp, NotificationService notifications, WorkoutSetRepository workoutSets,
+                            Clock clock) {
         this.challenges = challenges;
         this.participants = participants;
         this.exercises = exercises;
@@ -52,6 +55,7 @@ public class ChallengeService {
         this.friendships = friendships;
         this.xp = xp;
         this.notifications = notifications;
+        this.workoutSets = workoutSets;
         this.clock = clock;
     }
 
@@ -71,15 +75,19 @@ public class ChallengeService {
                 .collect(Collectors.toMap(p -> p.getChallenge().getId(), Function.identity()));
         Map<Long, Object[]> stats = participants.statsFor(ids).stream().collect(Collectors.toMap(r -> (Long) r[0], r -> r));
 
-        return visible.stream()
+        List<Challenge> selected = visible.stream()
                 .filter(c -> switch (scope) {
                     case ALL -> true;
                     case OFFICIAL -> c.isOfficial();
                     case COMMUNITY -> !c.isOfficial();
                     case MINE -> mine.containsKey(c.getId()) || c.getCreator().getId().equals(me.id());
                 })
-                .map(c -> toDto(c, stats.get(c.getId()), mine.get(c.getId()), today))
                 .toList();
+        Map<Long, Double> personalBests = personalBestsByExercise(me.id(), selected);
+        return selected.stream().map(c -> {
+            Double personalBest = c.getExercise() == null ? null : personalBests.get(c.getExercise().getId());
+            return toDto(c, stats.get(c.getId()), mine.get(c.getId()), today, personalBest);
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +104,8 @@ public class ChallengeService {
             ChallengeParticipant p = top.get(i);
             ranking.add(new ParticipantDto(i + 1, UserSummary.of(p.getUser()), p.getProgress(), p.isCompleted()));
         }
-        return new ChallengeDetail(toDto(c, stats, mine, LocalDate.now(clock)), ranking);
+        Double personalBest = personalBest(me.id(), c);
+        return new ChallengeDetail(toDto(c, stats, mine, LocalDate.now(clock), personalBest), ranking);
     }
 
     // ------------------------------------------------------------------ comandos
@@ -142,11 +151,14 @@ public class ChallengeService {
             c.setExercise(exercise);
         }
         challenges.save(c);
+        Double personalBest = personalBest(me.id(), c);
         ChallengeParticipant p = null;
         if (!c.isOfficial()) {
-            p = participants.save(new ChallengeParticipant(c, creator, clock.instant()));
+            p = new ChallengeParticipant(c, creator, clock.instant());
+            updatePersonalBest(p, personalBest);
+            p = participants.save(p);
         }
-        return toDto(c, null, p, today);
+        return toDto(c, null, p, today, personalBest);
     }
 
     @Transactional
@@ -160,8 +172,12 @@ public class ChallengeService {
             throw ApiException.badRequest("CHALLENGE_FINISHED", "Este reto ya terminó");
         }
         ChallengeParticipant p = participants.findByChallengeIdAndUserId(id, me.id())
-                .orElseGet(() -> participants.save(new ChallengeParticipant(c, users.getReferenceById(me.id()), clock.instant())));
-        return toDto(c, participants.statsFor(List.of(id)).stream().findFirst().orElse(null), p, today);
+                .orElseGet(() -> new ChallengeParticipant(c, users.getReferenceById(me.id()), clock.instant()));
+        Double personalBest = personalBest(me.id(), c);
+        updatePersonalBest(p, personalBest);
+        p = participants.save(p);
+        return toDto(c, participants.statsFor(List.of(id)).stream().findFirst().orElse(null), p, today,
+                personalBest);
     }
 
     @Transactional
@@ -262,11 +278,15 @@ public class ChallengeService {
                 || c.getCreator().getId().equals(me.id()) || friends.contains(c.getCreator().getId());
     }
 
-    private ChallengeDto toDto(Challenge c, Object[] stats, ChallengeParticipant mine, LocalDate today) {
+    private ChallengeDto toDto(Challenge c, Object[] stats, ChallengeParticipant mine, LocalDate today,
+                               Double personalBest) {
         long count = stats == null ? (mine == null ? 0 : 1) : (Long) stats[1];
         double sum = stats == null ? (mine == null ? 0 : mine.getProgress()) : ((Number) stats[2]).doubleValue();
         boolean collective = c.getGoalType().isCollective();
         double progressValue = collective ? sum : mine == null ? 0 : mine.getProgress();
+        if (c.getGoalType() == GoalType.ONE_RM && personalBest != null) {
+            progressValue = Math.max(progressValue, personalBest);
+        }
         Double targetValue = c.getTargetValue();
         double pct = targetValue == null || targetValue <= 0
                 ? 0 : Math.min(100, Math.round(progressValue * 1000 / targetValue) / 10.0);
@@ -280,5 +300,27 @@ public class ChallengeService {
                 c.getExercise() == null ? null : c.getExercise().getName(), c.getXpReward(), c.getImageUrl(), collective,
                 count, progressValue, pct, mine != null, mine == null ? null : mine.getProgress(),
                 mine != null && mine.isCompleted(), myRank, completed, status);
+    }
+
+    private Map<Long, Double> personalBestsByExercise(Long userId, List<Challenge> selected) {
+        List<Long> exerciseIds = selected.stream()
+                .filter(c -> c.getGoalType() == GoalType.ONE_RM && c.getExercise() != null)
+                .map(c -> c.getExercise().getId())
+                .distinct()
+                .toList();
+        if (exerciseIds.isEmpty()) return Map.of();
+        return workoutSets.maxWeightsByExercises(userId, exerciseIds).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Number) row[1]).doubleValue()));
+    }
+
+    private Double personalBest(Long userId, Challenge challenge) {
+        if (challenge.getGoalType() != GoalType.ONE_RM || challenge.getExercise() == null) return null;
+        return workoutSets.maxWeight(userId, challenge.getExercise().getId());
+    }
+
+    private void updatePersonalBest(ChallengeParticipant participant, Double personalBest) {
+        if (personalBest != null) {
+            participant.setProgress(Math.max(participant.getProgress(), personalBest));
+        }
     }
 }

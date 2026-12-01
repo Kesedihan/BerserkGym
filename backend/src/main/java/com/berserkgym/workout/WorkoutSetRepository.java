@@ -32,6 +32,13 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     @Query("select max(s.weightKg) from WorkoutSet s where s.session.user.id = :userId and s.exercise.id = :exerciseId")
     Double maxWeight(@Param("userId") Long userId, @Param("exerciseId") Long exerciseId);
 
+    @Query("""
+            select s.exercise.id, max(s.weightKg) from WorkoutSet s
+            where s.session.user.id = :userId and s.exercise.id in :exerciseIds
+            group by s.exercise.id
+            """)
+    List<Object[]> maxWeightsByExercises(@Param("userId") Long userId, @Param("exerciseIds") Collection<Long> exerciseIds);
+
     /** Serie para la gráfica "Fuerza por ejercicio" (RF-13). Filas: [finishedAt, mejor peso]. */
     @Query("""
             select ws.finishedAt, max(s.weightKg) from WorkoutSet s join s.session ws

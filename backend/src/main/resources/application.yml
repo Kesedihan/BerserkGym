@@ -87,5 +87,6 @@ berserk:
     twilio-from: ${TWILIO_FROM:}
   storage:
     supabase-url: ${STORAGE_SUPABASE_URL:}
+    # Accepts the current sb_secret key or the legacy service_role JWT. Keep it server-side only.
     supabase-service-role-key: ${STORAGE_SUPABASE_SERVICE_ROLE_KEY:}
     stories-bucket: ${STORAGE_STORIES_BUCKET:berserk-stories}

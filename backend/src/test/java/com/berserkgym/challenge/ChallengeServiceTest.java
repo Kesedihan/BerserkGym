@@ -18,6 +18,7 @@ import com.berserkgym.social.FriendshipRepository;
 import com.berserkgym.user.Role;
 import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
+import com.berserkgym.workout.WorkoutSetRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -50,7 +51,7 @@ class ChallengeServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
         ChallengeService service = new ChallengeService(
                 challenges, participants, exercises, users, mock(FriendshipRepository.class),
-                mock(XpService.class), mock(NotificationService.class), clock);
+                mock(XpService.class), mock(NotificationService.class), mock(WorkoutSetRepository.class), clock);
         LocalDate today = LocalDate.now(clock);
         User creator = new User();
         creator.setId(1L);
@@ -79,7 +80,7 @@ class ChallengeServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
         ChallengeService service = new ChallengeService(
                 challenges, participants, mock(ExerciseRepository.class), users, mock(FriendshipRepository.class),
-                mock(XpService.class), mock(NotificationService.class), clock);
+                mock(XpService.class), mock(NotificationService.class), mock(WorkoutSetRepository.class), clock);
         LocalDate today = LocalDate.now(clock);
         User creator = new User();
         creator.setId(5L);
@@ -122,6 +123,101 @@ class ChallengeServiceTest {
         assertThat(completed).isEmpty();
     }
 
+    @Test
+    void showsTheUsersExistingExerciseRecordBeforeJoiningOneRmChallenge() {
+        ChallengeRepository challenges = mock(ChallengeRepository.class);
+        ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
+        ExerciseRepository exercises = mock(ExerciseRepository.class);
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        WorkoutSetRepository workoutSets = mock(WorkoutSetRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
+        ChallengeService service = new ChallengeService(
+                challenges, participants, exercises, mock(UserRepository.class), friendships,
+                mock(XpService.class), mock(NotificationService.class), workoutSets, clock);
+        LocalDate today = LocalDate.now(clock);
+        User creator = new User();
+        creator.setId(8L);
+        creator.setFullName("Creador");
+        creator.setNickname("creador");
+        Exercise exercise = new Exercise();
+        exercise.setId(99L);
+        exercise.setName("Peso muerto con barra");
+        Challenge challenge = new Challenge();
+        challenge.setId(12L);
+        challenge.setName("Reto de peso muerto");
+        challenge.setGoalType(GoalType.ONE_RM);
+        challenge.setExercise(exercise);
+        challenge.setStartDate(today);
+        challenge.setEndDate(today.plusDays(7));
+        challenge.setVisibility(ChallengeVisibility.PUBLIC);
+        challenge.setCreator(creator);
+        when(friendships.friendIds(7L)).thenReturn(List.of());
+        when(challenges.findNotFinished(today)).thenReturn(List.of(challenge));
+        when(participants.findMine(7L, List.of(12L))).thenReturn(List.of());
+        when(participants.statsFor(List.of(12L))).thenReturn(List.of());
+        when(workoutSets.maxWeightsByExercises(7L, List.of(99L)))
+                .thenReturn(List.<Object[]>of(new Object[] {99L, 140.0}));
+
+        List<ChallengeDto> result = service.list(new AuthUser(7L, Role.USER),
+                ChallengeService.Scope.COMMUNITY, ChallengeService.Status.ACTIVE);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).progressValue()).isEqualTo(140.0);
+        assertThat(result.get(0).joined()).isFalse();
+    }
+
+    @Test
+    void seedsExistingExerciseRecordWhenJoiningOneRmChallenge() {
+        ChallengeRepository challenges = mock(ChallengeRepository.class);
+        ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        WorkoutSetRepository workoutSets = mock(WorkoutSetRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
+        ChallengeService service = new ChallengeService(
+                challenges, participants, mock(ExerciseRepository.class), users, friendships,
+                mock(XpService.class), mock(NotificationService.class), workoutSets, clock);
+        LocalDate today = LocalDate.now(clock);
+        User creator = new User();
+        creator.setId(8L);
+        creator.setFullName("Creador");
+        creator.setNickname("creador");
+        Exercise exercise = new Exercise();
+        exercise.setId(99L);
+        exercise.setName("Peso muerto con barra");
+        Challenge challenge = new Challenge();
+        challenge.setId(12L);
+        challenge.setName("Reto de peso muerto");
+        challenge.setGoalType(GoalType.ONE_RM);
+        challenge.setExercise(exercise);
+        challenge.setStartDate(today);
+        challenge.setEndDate(today.plusDays(7));
+        challenge.setVisibility(ChallengeVisibility.PUBLIC);
+        challenge.setCreator(creator);
+        User joiningUser = new User();
+        joiningUser.setId(7L);
+        joiningUser.setFullName("Atleta");
+        joiningUser.setNickname("atleta");
+        List<ChallengeParticipant> savedParticipants = new java.util.ArrayList<>();
+        when(challenges.findById(12L)).thenReturn(Optional.of(challenge));
+        when(friendships.friendIds(7L)).thenReturn(List.of());
+        when(participants.findByChallengeIdAndUserId(12L, 7L)).thenReturn(Optional.empty());
+        when(users.getReferenceById(7L)).thenReturn(joiningUser);
+        when(participants.save(any())).thenAnswer(invocation -> {
+            ChallengeParticipant participant = invocation.getArgument(0);
+            savedParticipants.add(participant);
+            return participant;
+        });
+        when(workoutSets.maxWeight(7L, 99L)).thenReturn(140.0);
+        when(participants.statsFor(List.of(12L))).thenReturn(List.of());
+
+        ChallengeDto result = service.join(new AuthUser(7L, Role.USER), 12L);
+
+        assertThat(result.progressValue()).isEqualTo(140.0);
+        assertThat(result.joined()).isTrue();
+        assertThat(savedParticipants.get(savedParticipants.size() - 1).getProgress()).isEqualTo(140.0);
+    }
+
     private static ChallengeService service(ChallengeParticipantRepository participants) {
         return new ChallengeService(
                 mock(ChallengeRepository.class),
@@ -131,6 +227,7 @@ class ChallengeServiceTest {
                 mock(FriendshipRepository.class),
                 mock(XpService.class),
                 mock(NotificationService.class),
+                mock(WorkoutSetRepository.class),
                 Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC));
     }
 }

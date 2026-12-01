@@ -8,6 +8,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -19,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class StoryMediaStorage {
 
+    private static final Logger log = LoggerFactory.getLogger(StoryMediaStorage.class);
     private final String baseUrl;
     private final String serviceKey;
     private final String bucket;
@@ -55,7 +58,7 @@ public class StoryMediaStorage {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "El almacenamiento no devolvió una URL firmada");
             }
             String value = signed.asText();
-            return value.startsWith("http://") || value.startsWith("https://") ? value : baseUrl + value;
+            return absoluteSignedUrl(baseUrl, value);
         } catch (JacksonException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se pudo leer la respuesta del almacenamiento", e);
         }
@@ -75,17 +78,19 @@ public class StoryMediaStorage {
         String encodedPath = java.util.Arrays.stream(path.split("/"))
                 .map(StoryMediaStorage::encode).collect(java.util.stream.Collectors.joining("/"));
         String operation = signed ? "/sign" : "";
-        return HttpRequest.newBuilder(URI.create(baseUrl + "/storage/v1/object" + operation + "/" + encodedBucket + "/" + encodedPath))
-                .timeout(Duration.ofSeconds(60))
-                .header("Authorization", "Bearer " + serviceKey)
-                .header("apikey", serviceKey);
+        return addApiKeyHeaders(
+                HttpRequest.newBuilder(URI.create(baseUrl + "/storage/v1/object" + operation + "/" + encodedBucket + "/" + encodedPath))
+                        .timeout(Duration.ofSeconds(60)),
+                serviceKey);
     }
 
     private HttpResponse<String> send(HttpRequest request) {
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se pudo guardar o consultar el archivo de la historia");
+                log.warn("Supabase Storage rechazó {} con HTTP {}", request.method(), response.statusCode());
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "El almacenamiento rechazó la operación (HTTP " + response.statusCode() + ")");
             }
             return response;
         } catch (InterruptedException e) {
@@ -105,5 +110,23 @@ public class StoryMediaStorage {
 
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    static String absoluteSignedUrl(String baseUrl, String signedUrl) {
+        if (signedUrl.startsWith("http://") || signedUrl.startsWith("https://")) {
+            return signedUrl;
+        }
+        String path = signedUrl.startsWith("/storage/v1/")
+                ? signedUrl
+                : "/storage/v1/" + (signedUrl.startsWith("/") ? signedUrl.substring(1) : signedUrl);
+        return baseUrl + path;
+    }
+
+    static HttpRequest.Builder addApiKeyHeaders(HttpRequest.Builder request, String apiKey) {
+        request.header("apikey", apiKey);
+        if (!apiKey.startsWith("sb_secret_")) {
+            request.header("Authorization", "Bearer " + apiKey);
+        }
+        return request;
     }
 }

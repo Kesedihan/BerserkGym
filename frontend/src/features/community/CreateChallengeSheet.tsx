@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, CalendarCheck, CalendarDays, Dumbbell, Flame, Search, Users, Weight } from 'lucide-react';
 import { useState } from 'react';
 import { ImageUploadField } from '@/components/ImageUpload';
-import { Button, cx, ErrorBox, Field, Input, Segmented, Sheet, Toggle } from '@/components/ui';
+import { Button, cx, ErrorBox, Field, Input, Segmented, Sheet, TextArea, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { addDays, fmtDate, toIsoDate } from '@/lib/format';
 import { useAuth } from '@/lib/auth-store';
@@ -21,6 +21,7 @@ const GOAL_ICONS: Record<GoalType, typeof Weight> = {
 export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated?: () => void }) {
   const today = new Date();
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [goal, setGoal] = useState<GoalType>('VOLUME_KG');
   const [target, setTarget] = useState('10000');
   const [exerciseId, setExerciseId] = useState('');
@@ -54,6 +55,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
     mutationFn: () =>
       api.post('/challenges', {
         name: name.trim(),
+        description: description.trim() || null,
         goalType: goal,
         targetValue: goal === 'ONE_RM' ? null : Number(target),
         exerciseId: goal === 'ONE_RM' ? Number(exerciseId) : null,
@@ -65,6 +67,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['challenges'] });
       setName('');
+      setDescription('');
       setImageUrl(null);
       onCreated?.();
       onClose();
@@ -100,6 +103,16 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
       <div className="space-y-5">
         <Field label="Nombre" right={`${name.length} / 40`}>
           <Input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Duelo de Peso Muerto" />
+        </Field>
+
+        <Field label="Descripción (opcional)" right={`${description.length} / 200`}>
+          <TextArea
+            value={description}
+            maxLength={200}
+            rows={3}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Explica las reglas y qué deben hacer los participantes."
+          />
         </Field>
 
         <div>

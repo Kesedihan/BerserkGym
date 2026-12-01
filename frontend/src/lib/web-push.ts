@@ -32,6 +32,20 @@ export function supportsWebPush(): boolean {
     && 'PushManager' in window;
 }
 
+function isIos(): boolean {
+  return /iphone|ipad|ipod/i.test(window.navigator.userAgent)
+    || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+}
+
+function isStandalone(): boolean {
+  return window.matchMedia('(display-mode: standalone)').matches
+    || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+export function requiresIosHomeScreenInstall(): boolean {
+  return isIos() && !isStandalone();
+}
+
 async function activeServiceWorkerRegistration(): Promise<ServiceWorkerRegistration> {
   const scope = new URL('/', window.location.origin).href;
   const registration = await navigator.serviceWorker.getRegistration(scope)
@@ -57,6 +71,9 @@ async function activeServiceWorkerRegistration(): Promise<ServiceWorkerRegistrat
 
 export async function enableWebPush(): Promise<void> {
   if (!supportsWebPush()) throw new Error('Este navegador no admite notificaciones push.');
+  if (requiresIosHomeScreenInstall()) {
+    throw new Error('En iPhone o iPad, instala BerserkGym en la pantalla de inicio y ábrela desde allí. Web Push requiere iOS 16.4 o posterior.');
+  }
   const registration = await activeServiceWorkerRegistration();
 
   const { data } = await api.get<VapidPublicKey>('/notifications/vapid-public-key');
