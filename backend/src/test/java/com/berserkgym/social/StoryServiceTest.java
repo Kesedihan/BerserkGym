@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -34,6 +35,50 @@ class StoryServiceTest {
                 .isInstanceOf(ApiException.class)
                 .hasMessageContaining("seguidores y amigos");
         verifyNoInteractions(stories);
+    }
+
+    @Test
+    void onlyFollowersOrFriendsCanListSomeonesStoryCollections() {
+        StoryCollectionRepository collections = mock(StoryCollectionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        FollowRepository follows = mock(FollowRepository.class);
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        User profile = new User();
+        profile.setId(2L);
+        when(users.findById(2L)).thenReturn(Optional.of(profile));
+        when(follows.existsByFollowerIdAndFollowedId(1L, 2L)).thenReturn(false);
+        when(friendships.between(1L, 2L)).thenReturn(Optional.empty());
+
+        StoryService service = service(mock(StoryRepository.class), users, friendships, follows,
+                collections, mock(StoryMediaStorage.class));
+
+        assertThatThrownBy(() -> service.listCollections(1L, 2L))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("seguidores y amigos");
+        verifyNoInteractions(collections);
+    }
+
+    @Test
+    void cannotCreateCollectionWithAnotherUsersStory() {
+        StoryRepository stories = mock(StoryRepository.class);
+        StoryCollectionRepository collections = mock(StoryCollectionRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        User owner = new User();
+        owner.setId(7L);
+        User otherUser = new User();
+        otherUser.setId(8L);
+        Story otherUsersStory = new Story();
+        otherUsersStory.setUser(otherUser);
+        when(users.findById(7L)).thenReturn(Optional.of(owner));
+        when(stories.findAllById(anyIterable())).thenReturn(List.of(otherUsersStory));
+
+        StoryService service = service(stories, users, mock(FriendshipRepository.class),
+                mock(FollowRepository.class), collections, mock(StoryMediaStorage.class));
+
+        assertThatThrownBy(() -> service.createCollection(7L, "Favoritas", List.of(99L)))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("historias o colecciones inválidas");
+        verify(collections, never()).save(any(StoryCollection.class));
     }
 
     @Test
@@ -70,7 +115,13 @@ class StoryServiceTest {
     private static StoryService service(StoryRepository stories, UserRepository users,
                                         FriendshipRepository friendships, FollowRepository follows,
                                         StoryMediaStorage storage) {
-        return new StoryService(stories, users, friendships, follows, storage,
+        return service(stories, users, friendships, follows, mock(StoryCollectionRepository.class), storage);
+    }
+
+    private static StoryService service(StoryRepository stories, UserRepository users,
+                                        FriendshipRepository friendships, FollowRepository follows,
+                                        StoryCollectionRepository collections, StoryMediaStorage storage) {
+        return new StoryService(stories, users, friendships, follows, collections, storage,
                 Clock.fixed(Instant.parse("2026-11-24T12:00:00Z"), ZoneOffset.UTC));
     }
 

@@ -5,7 +5,10 @@ import com.berserkgym.user.User;
 import com.berserkgym.user.UserRepository;
 import java.time.Clock;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,30 +24,91 @@ public class StoryService {
     private final UserRepository users;
     private final FriendshipRepository friendships;
     private final FollowRepository follows;
+    private final StoryCollectionRepository collections;
     private final StoryMediaStorage storage;
     private final Clock clock;
 
     public StoryService(StoryRepository stories, UserRepository users, FriendshipRepository friendships,
-                        FollowRepository follows, StoryMediaStorage storage, Clock clock) {
+                        FollowRepository follows, StoryCollectionRepository collections,
+                        StoryMediaStorage storage, Clock clock) {
         this.stories = stories;
         this.users = users;
         this.friendships = friendships;
         this.follows = follows;
+        this.collections = collections;
         this.storage = storage;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<StoryView> list(Long viewerId, Long profileId) {
-        User profile = users.findById(profileId).filter(User::isEnabled).filter(User::hasAthleteAccess)
-                .orElseThrow(() -> ApiException.notFound("Perfil"));
-        if (!viewerId.equals(profileId) && !follows.existsByFollowerIdAndFollowedId(viewerId, profileId)
-                && friendships.between(viewerId, profileId)
-                        .filter(friend -> friend.getStatus() == Friendship.Status.ACCEPTED).isEmpty()) {
-            throw ApiException.forbidden("Las historias solo son visibles para seguidores y amigos");
-        }
+        requireCanView(viewerId, profileId);
         return stories.findByUserIdOrderByCreatedAtDesc(profileId).stream()
                 .map(story -> view(story, storage.signedUrl(story.getStoragePath()))).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<StoryCollectionView> listCollections(Long viewerId, Long profileId) {
+        requireCanView(viewerId, profileId);
+        return collections.findByUserIdOrderByCreatedAtDesc(profileId).stream()
+                .map(this::collectionView).toList();
+    }
+
+    @Transactional
+    public StoryCollectionView createCollection(Long userId, String name, List<Long> storyIds) {
+        User user = users.findById(userId).filter(User::isEnabled).filter(User::hasAthleteAccess)
+                .orElseThrow(() -> ApiException.notFound("Usuario"));
+        String normalizedName = normalizeCollectionName(name);
+        StoryCollection collection = new StoryCollection();
+        collection.setUser(user);
+        collection.setName(normalizedName);
+        collection.setCreatedAt(clock.instant());
+        collection.setStories(ownedStories(userId, storyIds));
+        return collectionView(collections.save(collection));
+    }
+
+    @Transactional
+    public StoryCollectionView updateCollection(Long userId, Long collectionId, String name, List<Long> storyIds) {
+        StoryCollection collection = collections.findByIdAndUserId(collectionId, userId)
+                .orElseThrow(() -> ApiException.notFound("Lista de historias"));
+        collection.setName(normalizeCollectionName(name));
+        collection.setStories(ownedStories(userId, storyIds));
+        return collectionView(collection);
+    }
+
+    @Transactional
+    public void deleteCollection(Long userId, Long collectionId) {
+        StoryCollection collection = collections.findByIdAndUserId(collectionId, userId)
+                .orElseThrow(() -> ApiException.notFound("Lista de historias"));
+        collections.delete(collection);
+    }
+
+    @Transactional
+    public void replaceStoryCollections(Long userId, Long storyId, List<Long> collectionIds) {
+        Story story = stories.findById(storyId).orElseThrow(() -> ApiException.notFound("Historia"));
+        if (!story.getUser().getId().equals(userId)) {
+            throw ApiException.forbidden("Solo puedes organizar tus propias historias");
+        }
+        if (collectionIds == null) throw invalidCollectionSelection();
+
+        Set<Long> requestedIds = new LinkedHashSet<>(collectionIds);
+        if (requestedIds.size() != collectionIds.size() || requestedIds.contains(null)) {
+            throw invalidCollectionSelection();
+        }
+        List<StoryCollection> userCollections = collections.findByUserIdOrderByCreatedAtDesc(userId);
+        Set<Long> ownedIds = userCollections.stream().map(StoryCollection::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        if (!ownedIds.containsAll(requestedIds)) {
+            throw invalidCollectionSelection();
+        }
+
+        for (StoryCollection collection : userCollections) {
+            if (requestedIds.contains(collection.getId())) {
+                collection.getStories().add(story);
+            } else {
+                collection.getStories().remove(story);
+            }
+        }
     }
 
     @Transactional
@@ -105,6 +169,47 @@ public class StoryService {
                 story.getCaption(), story.getCreatedAt());
     }
 
+    private StoryCollectionView collectionView(StoryCollection collection) {
+        return new StoryCollectionView(collection.getId(), collection.getUser().getId(), collection.getName(),
+                collection.getStories().stream()
+                        .map(story -> view(story, storage.signedUrl(story.getStoragePath())))
+                        .toList());
+    }
+
+    private void requireCanView(Long viewerId, Long profileId) {
+        users.findById(profileId).filter(User::isEnabled).filter(User::hasAthleteAccess)
+                .orElseThrow(() -> ApiException.notFound("Perfil"));
+        if (!viewerId.equals(profileId) && !follows.existsByFollowerIdAndFollowedId(viewerId, profileId)
+                && friendships.between(viewerId, profileId)
+                        .filter(friend -> friend.getStatus() == Friendship.Status.ACCEPTED).isEmpty()) {
+            throw ApiException.forbidden("Las historias solo son visibles para seguidores y amigos");
+        }
+    }
+
+    private Set<Story> ownedStories(Long userId, List<Long> storyIds) {
+        if (storyIds == null || storyIds.isEmpty()) return new LinkedHashSet<>();
+        if (storyIds.stream().anyMatch(Objects::isNull)) throw invalidCollectionSelection();
+        Set<Long> requestedIds = new LinkedHashSet<>(storyIds);
+        if (requestedIds.size() != storyIds.size()) throw invalidCollectionSelection();
+        List<Story> selected = stories.findAllById(requestedIds);
+        if (selected.size() != requestedIds.size()
+                || selected.stream().anyMatch(story -> !story.getUser().getId().equals(userId))) {
+            throw invalidCollectionSelection();
+        }
+        return new LinkedHashSet<>(selected);
+    }
+
+    private static String normalizeCollectionName(String name) {
+        if (name == null || name.isBlank() || name.trim().length() > 60) {
+            throw ApiException.badRequest("INVALID_STORY_COLLECTION", "El nombre debe tener entre 1 y 60 caracteres");
+        }
+        return name.trim();
+    }
+
+    private static ApiException invalidCollectionSelection() {
+        return ApiException.badRequest("INVALID_STORY_COLLECTION", "La lista contiene historias o colecciones inválidas");
+    }
+
     private static boolean validImage(String contentType, byte[] content) {
         if ("image/jpeg".equals(contentType)) {
             return content.length >= 3 && (content[0] & 0xff) == 0xff
@@ -125,4 +230,6 @@ public class StoryService {
 
     public record StoryView(Long id, Long userId, Story.MediaType mediaType, String mediaUrl,
                             String caption, java.time.Instant createdAt) {}
+
+    public record StoryCollectionView(Long id, Long userId, String name, List<StoryView> stories) {}
 }

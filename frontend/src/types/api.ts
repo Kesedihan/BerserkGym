@@ -192,6 +192,13 @@ export interface Story {
   createdAt: string;
 }
 
+export interface StoryCollection {
+  id: number;
+  userId: number;
+  name: string;
+  stories: Story[];
+}
+
 export interface WeightSeries {
   points: { date: string; weightKg: number }[];
   initialKg: number | null;

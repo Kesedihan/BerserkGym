@@ -245,6 +245,13 @@ export const useStories = (profileId: number | undefined) =>
     enabled: profileId !== undefined,
   });
 
+export const useStoryCollections = (profileId: number | undefined) =>
+  useQuery({
+    queryKey: ['story-collections', profileId],
+    queryFn: () => get<T.StoryCollection[]>(`/profiles/${profileId}/story-collections`),
+    enabled: profileId !== undefined,
+  });
+
 export function useFollowProfile(profileId: number) {
   const qc = useQueryClient();
   return useMutation({
@@ -255,6 +262,7 @@ export function useFollowProfile(profileId: number) {
       qc.invalidateQueries({ queryKey: ['public-profile', profileId] });
       qc.invalidateQueries({ queryKey: ['feed'] });
       qc.invalidateQueries({ queryKey: ['stories', profileId] });
+      qc.invalidateQueries({ queryKey: ['story-collections', profileId] });
     },
   });
 }
@@ -276,7 +284,48 @@ export function useDeleteStory(profileId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (storyId: number) => api.delete(`/stories/${storyId}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['stories', profileId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['stories', profileId] });
+      qc.invalidateQueries({ queryKey: ['story-collections', profileId] });
+    },
+  });
+}
+
+export function useCreateStoryCollection(profileId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, storyIds }: { name: string; storyIds: number[] }) =>
+      api.post<T.StoryCollection>('/story-collections', { name, storyIds }).then((response) => response.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['story-collections', profileId] }),
+  });
+}
+
+export function useReplaceStoryCollectionStories(profileId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ collectionId, name, storyIds }: { collectionId: number; name: string; storyIds: number[] }) =>
+      api.put<T.StoryCollection>(`/story-collections/${collectionId}`, { name, storyIds }).then((response) => response.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['story-collections', profileId] }),
+  });
+}
+
+export function useReplaceStoryCollections(profileId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ storyId, collectionIds }: { storyId: number; collectionIds: number[] }) =>
+      api.put(`/stories/${storyId}/collections`, { collectionIds }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['stories', profileId] });
+      qc.invalidateQueries({ queryKey: ['story-collections', profileId] });
+    },
+  });
+}
+
+export function useDeleteStoryCollection(profileId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (collectionId: number) => api.delete(`/story-collections/${collectionId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['story-collections', profileId] }),
   });
 }
 

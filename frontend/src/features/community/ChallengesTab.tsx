@@ -75,8 +75,8 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
 
   return (
     <article className="card overflow-hidden">
-      <button onClick={() => navigate(`/community/challenges/${c.id}`)} className="relative block h-40 w-full text-left">
-        <PhotoBackdrop url={c.imageUrl} seed={c.id + 1} />
+      <button onClick={() => navigate(`/community/challenges/${c.id}`)} className="relative block h-44 w-full text-left sm:h-52">
+        <PhotoBackdrop url={c.imageUrl} seed={c.id + 1} fit="contain" />
         <div className="relative flex h-full flex-col justify-between p-4">
           <div className="flex justify-between">
             <span className={cx('flex items-center gap-1.5 rounded-lg bg-black/50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur', c.official ? 'text-gold' : 'text-ink')}>

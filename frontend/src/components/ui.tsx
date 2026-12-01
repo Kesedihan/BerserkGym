@@ -379,7 +379,17 @@ export function Sheet({ open, onClose, title, eyebrow, subtitle, children, foote
 }
 
 /** Fondo para tarjetas con foto: usa la imagen si existe o un degradado de marca. */
-export function PhotoBackdrop({ url, seed = 0, className }: { url?: string | null; seed?: number; className?: string }) {
+export function PhotoBackdrop({
+  url,
+  seed = 0,
+  className,
+  fit = 'cover',
+}: {
+  url?: string | null;
+  seed?: number;
+  className?: string;
+  fit?: 'cover' | 'contain';
+}) {
   const gradients = [
     'radial-gradient(120% 90% at 85% 10%, #5a1a1d 0%, #241214 45%, #121212 100%)',
     'radial-gradient(120% 90% at 15% 0%, #4a1630 0%, #1e1216 50%, #121212 100%)',
@@ -388,7 +398,14 @@ export function PhotoBackdrop({ url, seed = 0, className }: { url?: string | nul
   return (
     <div className={cx('absolute inset-0', className)}>
       {url ? (
-        <img src={url} alt="" className="size-full object-cover" />
+        fit === 'contain' ? (
+          <div className="relative size-full overflow-hidden bg-black">
+            <img src={url} alt="" className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-xl" />
+            <img src={url} alt="" className="relative size-full object-contain p-2" />
+          </div>
+        ) : (
+          <img src={url} alt="" className="size-full object-cover" />
+        )
       ) : (
         <div className="size-full" style={{ background: gradients[Math.abs(seed) % gradients.length] }} />
       )}
