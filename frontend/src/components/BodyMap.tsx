@@ -122,13 +122,13 @@ export function BodyMap({
       }`
     : '';
   const mapSize = compact
-    ? compactTall ? 'h-[180px] w-auto min-h-0 min-w-0' : 'h-[175px] w-auto min-h-0 min-w-0'
-    : 'h-full w-full min-h-[410px]';
+    ? compactTall ? 'h-[220px] w-full min-h-0 min-w-0' : 'h-full w-full min-h-0 min-w-0'
+    : 'h-[410px] w-full min-h-[410px]';
 
   return (
     <div
       data-body-map
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#121212] p-2 ${mapSize}`}
+      className={`flex shrink-0 items-center justify-center rounded-2xl bg-[#121212] px-1 py-2 ${mapSize}`}
       role="group"
       aria-label={`Mapa anatómico ${side === 'front' ? 'frontal' : 'posterior'}`}
       onMouseOver={(event) => {
@@ -139,6 +139,16 @@ export function BodyMap({
       onMouseLeave={() => onActiveMuscleChange(null)}
     >
       <style>{`
+        [data-body-map] svg {
+          display: block;
+          height: 100%;
+          width: auto;
+          max-width: 100%;
+          max-height: 100%;
+          margin-inline: auto;
+          object-fit: contain;
+          overflow: visible;
+        }
         [data-body-map] svg path[id] {
           cursor: pointer;
           stroke: #3F3F46;

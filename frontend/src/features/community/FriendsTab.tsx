@@ -352,7 +352,7 @@ function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: bool
 
       <section className="mt-3 overflow-hidden rounded-xl border border-line bg-surface-2" aria-label="Detalles del entrenamiento">
         <div className="flex min-h-10 items-center justify-between gap-2 px-3">
-          <span className="truncate text-xs font-semibold text-muted">
+          <span className={cx('truncate text-xs font-semibold text-muted', workoutSlides[workoutSlide] === 'muscles' && 'sr-only')}>
             {workoutSlides[workoutSlide] === 'photos'
               ? 'Fotos'
               : workoutSlides[workoutSlide] === 'exercises'
@@ -386,7 +386,7 @@ function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: bool
 
         <div
           ref={workoutSlidesRef}
-          className="no-scrollbar flex h-[250px] w-full snap-x snap-mandatory touch-pan-x overflow-x-auto overscroll-x-contain scroll-smooth"
+          className="no-scrollbar flex h-[220px] w-full snap-x snap-mandatory touch-pan-x overflow-x-auto overscroll-x-contain scroll-smooth"
           onScroll={(event) => {
             const { scrollLeft, clientWidth } = event.currentTarget;
             if (clientWidth) setWorkoutSlide(Math.min(workoutSlides.length - 1, Math.round(scrollLeft / clientWidth)));
@@ -444,27 +444,17 @@ function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: bool
                   )}
                 </div>
               ) : (
-                <div className="flex h-full items-center gap-2 p-2.5 sm:gap-3 sm:p-3">
-                  <div className="w-[36%] max-w-[145px] shrink-0 overflow-hidden rounded-xl">
-                    <BodyMap
-                      ranks={[]}
-                      side={bodySide}
-                      activeMuscle={null}
-                      onActiveMuscleChange={noop}
-                      onMuscleClick={noop}
-                      highlightedMuscles={exerciseMuscles}
-                      compact
-                    />
-                  </div>
-                  <div className="flex h-full min-w-0 flex-1 flex-col justify-center gap-2">
-                    <div className="flex items-center gap-1 rounded-lg bg-surface p-0.5">
+                <div className="flex h-full flex-col justify-between p-3.5">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold">Músculos entrenados</span>
+                    <div className="inline-flex w-fit shrink-0 items-center rounded-lg border border-line bg-surface p-0.5">
                       {(['front', 'back'] as const).map((side) => (
                         <button
                           key={side}
                           type="button"
                           onClick={() => setBodySide(side)}
                           aria-pressed={bodySide === side}
-                          className={cx('relative min-h-9 rounded-md px-2 text-[10px] font-semibold', bodySide === side ? 'bg-surface-3 text-ink' : 'text-muted')}
+                          className={cx('relative min-h-9 rounded-md px-2.5 text-center text-[10px] font-semibold', bodySide === side ? 'bg-surface-3 text-ink' : 'text-muted')}
                         >
                           {side === 'front' ? 'Frente' : 'Espalda'}
                           {hasOppositeOnlyMuscles && side !== bodySide && (
@@ -473,12 +463,28 @@ function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: bool
                         </button>
                       ))}
                     </div>
-                    <div className="no-scrollbar flex max-h-[170px] min-w-0 flex-wrap content-center gap-1.5 overflow-y-auto">
-                      {exerciseMuscles.length ? exerciseMuscles.map((muscle) => (
-                        <span key={muscle} className="rounded-full bg-surface px-2 py-1 text-[10px] leading-tight text-muted">{MUSCLE_LABEL[muscle]}</span>
-                      )) : (
-                        <span className="text-xs text-muted">Sin grupos musculares registrados.</span>
-                      )}
+                  </div>
+                  <div className="flex min-h-0 flex-1 items-center gap-3.5">
+                    <div className="flex h-full w-[112px] shrink-0 items-center justify-center rounded-xl bg-black/50 p-1.5">
+                      <BodyMap
+                        ranks={[]}
+                        side={bodySide}
+                        activeMuscle={null}
+                        onActiveMuscleChange={noop}
+                        onMuscleClick={noop}
+                        highlightedMuscles={exerciseMuscles}
+                        compact
+                      />
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-2 self-start pt-1">
+                      <span className="text-[11px] uppercase tracking-wider text-subtle">Grupos trabajados</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {exerciseMuscles.length ? exerciseMuscles.map((muscle) => (
+                          <span key={muscle} className="rounded-full bg-surface px-2 py-1 text-[10px] leading-tight text-muted">{MUSCLE_LABEL[muscle]}</span>
+                        )) : (
+                          <span className="text-xs text-muted">Sin grupos registrados.</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -486,7 +492,7 @@ function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: bool
             </div>
           ))}
         </div>
-        <div className="flex min-h-9 items-center justify-center gap-1">
+        <div className="mt-2 flex justify-center gap-1.5">
           {workoutSlides.map((slide, index) => (
             <button
               key={slide}
