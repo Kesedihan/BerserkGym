@@ -26,13 +26,32 @@ CREATE INDEX ix_push_delivery_attempts_user_time
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
-CREATE OR REPLACE FUNCTION unaccent_immutable(text)
-RETURNS text
-LANGUAGE SQL
-IMMUTABLE
-STRICT
-PARALLEL SAFE
-AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
+DO $migration$
+DECLARE
+    unaccent_schema TEXT;
+BEGIN
+    SELECT n.nspname
+      INTO unaccent_schema
+      FROM pg_extension e
+      JOIN pg_namespace n ON n.oid = e.extnamespace
+     WHERE e.extname = 'unaccent';
+
+    IF unaccent_schema IS NULL THEN
+        RAISE EXCEPTION 'PostgreSQL extension "unaccent" is not installed';
+    END IF;
+
+    EXECUTE format(
+        'CREATE OR REPLACE FUNCTION unaccent_immutable(text)
+         RETURNS text
+         LANGUAGE SQL
+         IMMUTABLE
+         STRICT
+         PARALLEL SAFE
+         AS %L',
+        format('SELECT %I.unaccent(%L::regdictionary, $1)', unaccent_schema, unaccent_schema || '.unaccent')
+    );
+END
+$migration$;
 
 CREATE INDEX ix_users_full_name_search
     ON users USING gin (lower(unaccent_immutable(full_name)) gin_trgm_ops);
