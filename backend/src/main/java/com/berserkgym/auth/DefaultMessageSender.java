@@ -1,8 +1,6 @@
 package com.berserkgym.auth;
 
 import com.berserkgym.common.ApiException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Message;
 import jakarta.mail.Session;
@@ -25,6 +23,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Envío real de mensajes:
@@ -45,7 +46,7 @@ public class DefaultMessageSender implements MessageSender {
     private final String gmailClientSecret;
     private final String gmailRefreshToken;
     private final String gmailSender;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final String twilioSid;
     private final String twilioToken;
     private final String twilioFrom;
@@ -58,7 +59,7 @@ public class DefaultMessageSender implements MessageSender {
                                 @Value("${berserk.sms.twilio-account-sid:}") String twilioSid,
                                 @Value("${berserk.sms.twilio-auth-token:}") String twilioToken,
                                 @Value("${berserk.sms.twilio-from:}") String twilioFrom,
-                                ObjectMapper objectMapper) {
+                                JsonMapper objectMapper) {
         this.gmailClientId = gmailClientId;
         this.gmailClientSecret = gmailClientSecret;
         this.gmailRefreshToken = gmailRefreshToken;
@@ -111,7 +112,7 @@ public class DefaultMessageSender implements MessageSender {
                 log.error("Gmail API rechazó el envío (HTTP {}).", response.statusCode());
                 throw emailDeliveryFailed();
             }
-        } catch (IOException | MessagingException e) {
+        } catch (IOException | MessagingException | JacksonException e) {
             log.error("No se pudo preparar o enviar el correo ({})", e.getClass().getSimpleName());
             throw emailDeliveryFailed();
         } catch (InterruptedException e) {

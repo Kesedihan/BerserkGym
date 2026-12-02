@@ -3,6 +3,7 @@ package com.berserkgym.common;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.berserkgym.auth.DefaultMessageSender;
 import com.berserkgym.exercise.ExerciseCatalogBootstrap;
 import com.berserkgym.exercise.ExerciseRepository;
 import com.berserkgym.gamification.StrengthStandards;
@@ -20,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 class JacksonAutoConfigurationTest {
 
     @Test
-    void providesJackson3MapperToCatalogAndStrengthServices() {
+    void providesJackson3MapperToComponents() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class))
                 .withUserConfiguration(ConsumersConfiguration.class)
@@ -29,11 +30,13 @@ class JacksonAutoConfigurationTest {
                     assertThat(context).hasSingleBean(ExerciseCatalogBootstrap.class);
                     assertThat(context).hasSingleBean(StrengthStandards.class);
                     assertThat(context).hasSingleBean(StoryMediaStorage.class);
+                    assertThat(context).hasSingleBean(DefaultMessageSender.class);
                 });
     }
 
     @Configuration(proxyBeanMethods = false)
-    @Import({ExerciseCatalogBootstrap.class, StrengthStandards.class, StoryMediaStorage.class})
+    @Import({ExerciseCatalogBootstrap.class, StrengthStandards.class, StoryMediaStorage.class,
+            DefaultMessageSender.class})
     static class ConsumersConfiguration {
 
         @Bean

@@ -2,8 +2,8 @@ package com.berserkgym.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class DefaultMessageSenderTest {
 
@@ -11,10 +11,10 @@ class DefaultMessageSenderTest {
     void enablesEmailOnlyWhenGmailOAuthAndSenderAreConfigured() {
         DefaultMessageSender configured = new DefaultMessageSender(
                 "client-id", "client-secret", "refresh-token", "gym@gmail.com",
-                "", "", "", new ObjectMapper());
+                "", "", "", JsonMapper.builder().build());
         DefaultMessageSender missingRefreshToken = new DefaultMessageSender(
                 "client-id", "client-secret", "", "gym@gmail.com",
-                "", "", "", new ObjectMapper());
+                "", "", "", JsonMapper.builder().build());
 
         assertThat(configured.emailEnabled()).isTrue();
         assertThat(missingRefreshToken.emailEnabled()).isFalse();
