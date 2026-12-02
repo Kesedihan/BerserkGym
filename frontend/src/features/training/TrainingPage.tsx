@@ -11,10 +11,10 @@ import { TemplatesTab } from './TemplatesTab';
 type Tab = 'mine' | 'templates' | 'exercises' | 'coach';
 
 const HEADERS: Record<Tab, { title: string; subtitle: string }> = {
-  mine: { title: 'Tu próxima victoria.', subtitle: 'Tu plan. Tu ritmo. Tu mejor versión.' },
-  templates: { title: 'Inspírate. Supérate.', subtitle: 'Planes del gimnasio y de tu comunidad.' },
-  exercises: { title: 'Domina cada repetición.', subtitle: 'Explora la técnica y el equipo de tu gimnasio.' },
-  coach: { title: 'Un plan solo para ti.', subtitle: 'Asignado por tu entrenador. Diseñado para ti.' },
+  mine: { title: 'Entrenamiento', subtitle: 'Elige una rutina o empieza libre.' },
+  templates: { title: 'Plantillas', subtitle: 'Rutinas del gimnasio y la comunidad.' },
+  exercises: { title: 'Ejercicios', subtitle: 'Consulta ejercicios y equipos disponibles.' },
+  coach: { title: 'Rutina del entrenador', subtitle: 'Tu plan asignado.' },
 };
 
 /** RF-07: Entrenar con 4 pestañas. */
@@ -28,11 +28,11 @@ export default function TrainingPage() {
     <div>
       <AppHeader action={<NotificationsButton />} />
       <PageTitle title={header.title} subtitle={header.subtitle} />
-      <Button block className="mt-5" icon={<Play className="size-4" />} onClick={() => navigate('/train/session')}>
-        Empezar entrenamiento
+      <Button variant="secondary" size="md" className="mt-3" icon={<Play className="size-4" />} onClick={() => navigate('/train/session')}>
+        Entrenamiento libre
       </Button>
       <Segmented
-        className="mt-6"
+        className="mt-4"
         size="sm"
         value={tab}
         onChange={(v) => setParams({ tab: v }, { replace: true })}

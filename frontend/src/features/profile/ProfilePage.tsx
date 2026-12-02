@@ -128,7 +128,6 @@ export default function ProfilePage() {
         <section className="mt-5">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="display text-[26px]">Historial de entrenos</h2>
-            <span className="text-xs text-muted">{fmtNumber(profile.totalWorkouts)} en total</span>
           </div>
           <WorkoutHistoryTab />
         </section>

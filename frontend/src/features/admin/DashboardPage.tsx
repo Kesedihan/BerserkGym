@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, ChevronLeft, ChevronRight, Pin, Quote, ScanLine, Trash2, TrendingUp, Users, Wallet, Wrench } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Pin, Quote, ScanLine, Trash2, TrendingUp, Users, Wallet, Wrench } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
@@ -47,28 +47,9 @@ export default function DashboardPage() {
     <div>
       <AdminHeader action={<AdminMenu />} />
       <PageTitle
-        title="El control, en tus manos."
-        subtitle={`${new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })} · Resumen del gimnasio`}
+        title="Resumen del gimnasio"
+        subtitle={new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
       />
-
-      <section className="card mt-5 border-brand/40 bg-brand-soft p-4">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand">
-          <Quote className="size-4" /> Frase motivacional
-        </div>
-        <p className="mt-2 text-lg font-semibold">
-          {motivation.isLoading
-            ? 'Cargando frase...'
-            : motivation.error
-              ? 'No se pudo cargar la frase motivacional.'
-              : motivation.data?.items[0]?.text ?? 'No hay frases activas. Agrega una desde Ajustes.'}
-        </p>
-        {motivation.error && <div className="mt-3"><ErrorBox message={apiError(motivation.error).message} /></div>}
-        {!motivation.isLoading && !motivation.error && motivation.data?.items.length === 0 && (
-          <button type="button" className="mt-2 text-sm font-semibold text-brand" onClick={() => navigate('/admin/settings')}>
-            Ir a Ajustes
-          </button>
-        )}
-      </section>
 
       <div className="mb-3 mt-7 flex items-center justify-between">
         <span className="font-semibold">{month}</span>
@@ -86,68 +67,102 @@ export default function DashboardPage() {
         />
       </div>
 
-      <AttendanceHeatmap h={data.attendance} onShift={shiftWeek} />
-
-      <div className="card mt-4 p-4">
-        <div className="flex items-center justify-between">
-          <span className="font-semibold">Altas por mes</span>
-          <span className="text-xs text-muted">Últimos 12 meses</span>
-        </div>
-        <div className="mt-3 h-36">
-          <ResponsiveContainer>
-            <BarChart data={data.registrationsByMonth} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-              <XAxis dataKey="month" tickFormatter={(m: string) => parseDate(`${m}-01`).toLocaleDateString(LOCALE, { month: 'narrow' }).toUpperCase()} tick={{ fill: '#7c7c82', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip
-                cursor={{ fill: '#ffffff08' }}
-                contentStyle={{ background: '#1b1b1d', border: '1px solid #2e2e33', borderRadius: 12, fontSize: 12 }}
-                labelFormatter={(m: string) => parseDate(`${m}-01`).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })}
-                formatter={(v: number) => [`${v} altas`, '']}
-                separator=""
-              />
-              <Bar dataKey="value" fill="#d32f2f" radius={[6, 6, 2, 2]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      <div className="card mt-4 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">Histórico de ingresos</h2>
-            <p className="mt-1 text-xs text-muted">Total de {selectedRevenueYear}: {fmtMoney(selectedYearTotal)}</p>
-          </div>
-          <Select
-            className="h-10 min-w-28 rounded-xl"
-            value={selectedRevenueYear}
-            onChange={setRevenueYear}
-            options={(revenueYears.length ? revenueYears : [selectedRevenueYear]).map((year) => ({ value: year, label: year }))}
-          />
-        </div>
-        {selectedYearRevenue.length > 0 ? (
-          <div className="mt-3 h-40">
-            <ResponsiveContainer>
-              <BarChart data={selectedYearRevenue} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-                <XAxis dataKey="month" tickFormatter={(value: string) => parseDate(`${value}-01`).toLocaleDateString(LOCALE, { month: 'short' }).replace('.', '')} tick={{ fill: '#7c7c82', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  cursor={{ fill: '#ffffff08' }}
-                  contentStyle={{ background: '#1b1b1d', border: '1px solid #2e2e33', borderRadius: 12, fontSize: 12 }}
-                  labelFormatter={(value: string) => parseDate(`${value}-01`).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })}
-                  formatter={(value: number) => [fmtMoney(value), 'Ingresos']}
-                />
-                <Bar dataKey="value" fill="#d32f2f" radius={[6, 6, 2, 2]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        ) : (
-          <p className="mt-4 text-sm text-muted">Aún no hay ingresos registrados.</p>
+      <div className="mt-4 space-y-2">
+        <Button block icon={<ScanLine className="size-5" />} onClick={() => navigate('/admin/access')}>
+          Control de acceso
+        </Button>
+        {data.expiringSoon > 0 && (
+          <Button variant="secondary" block onClick={() => navigate('/admin/users?status=EXPIRING')}>
+            Ver {data.expiringSoon} planes por vencer
+          </Button>
         )}
       </div>
 
-      <QuickNotes />
+      <details className="group mt-4">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-xl border border-line bg-surface px-4 text-sm font-semibold">
+          Estadísticas y herramientas
+          <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-3 space-y-4">
+          <section className="card border-brand/40 bg-brand-soft p-4">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand">
+              <Quote className="size-4" /> Frase motivacional
+            </div>
+            <p className="mt-2 text-lg font-semibold">
+              {motivation.isLoading
+                ? 'Cargando frase...'
+                : motivation.error
+                  ? 'No se pudo cargar la frase motivacional.'
+                  : motivation.data?.items[0]?.text ?? 'No hay frases activas. Agrega una desde Ajustes.'}
+            </p>
+            {motivation.error && <div className="mt-3"><ErrorBox message={apiError(motivation.error).message} /></div>}
+            {!motivation.isLoading && !motivation.error && motivation.data?.items.length === 0 && (
+              <button type="button" className="mt-2 text-sm font-semibold text-brand" onClick={() => navigate('/admin/settings')}>
+                Ir a Ajustes
+              </button>
+            )}
+          </section>
 
-      <Button block className="mt-6" icon={<ScanLine className="size-5" />} onClick={() => navigate('/admin/access')}>
-        Abrir control de acceso
-      </Button>
+          <AttendanceHeatmap h={data.attendance} onShift={shiftWeek} />
+
+          <div className="card p-4">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">Altas por mes</span>
+              <span className="text-xs text-muted">Últimos 12 meses</span>
+            </div>
+            <div className="mt-3 h-36">
+              <ResponsiveContainer>
+                <BarChart data={data.registrationsByMonth} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                  <XAxis dataKey="month" tickFormatter={(m: string) => parseDate(`${m}-01`).toLocaleDateString(LOCALE, { month: 'narrow' }).toUpperCase()} tick={{ fill: '#7c7c82', fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    cursor={{ fill: '#ffffff08' }}
+                    contentStyle={{ background: '#1b1b1d', border: '1px solid #2e2e33', borderRadius: 12, fontSize: 12 }}
+                    labelFormatter={(m: string) => parseDate(`${m}-01`).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })}
+                    formatter={(v: number) => [`${v} altas`, '']}
+                    separator=""
+                  />
+                  <Bar dataKey="value" fill="#d32f2f" radius={[6, 6, 2, 2]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">Histórico de ingresos</h2>
+                <p className="mt-1 text-xs text-muted">Total de {selectedRevenueYear}: {fmtMoney(selectedYearTotal)}</p>
+              </div>
+              <Select
+                className="h-10 min-w-28 rounded-xl"
+                value={selectedRevenueYear}
+                onChange={setRevenueYear}
+                options={(revenueYears.length ? revenueYears : [selectedRevenueYear]).map((year) => ({ value: year, label: year }))}
+              />
+            </div>
+            {selectedYearRevenue.length > 0 ? (
+              <div className="mt-3 h-40">
+                <ResponsiveContainer>
+                  <BarChart data={selectedYearRevenue} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                    <XAxis dataKey="month" tickFormatter={(value: string) => parseDate(`${value}-01`).toLocaleDateString(LOCALE, { month: 'short' }).replace('.', '')} tick={{ fill: '#7c7c82', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      cursor={{ fill: '#ffffff08' }}
+                      contentStyle={{ background: '#1b1b1d', border: '1px solid #2e2e33', borderRadius: 12, fontSize: 12 }}
+                      labelFormatter={(value: string) => parseDate(`${value}-01`).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })}
+                      formatter={(value: number) => [fmtMoney(value), 'Ingresos']}
+                    />
+                    <Bar dataKey="value" fill="#d32f2f" radius={[6, 6, 2, 2]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-muted">Aún no hay ingresos registrados.</p>
+            )}
+          </div>
+
+          <QuickNotes />
+        </div>
+      </details>
     </div>
   );
 }

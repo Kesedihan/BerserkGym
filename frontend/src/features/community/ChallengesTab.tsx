@@ -45,15 +45,7 @@ export function ChallengesTab() {
         ]}
       />
       </div>
-      <div className="mb-1 mt-7 flex items-end justify-between">
-        <h2 className="display text-[26px]">{view === 'HISTORY' ? 'Historial de retos' : 'Retos activos'}</h2>
-        <span className="rounded-lg bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase text-muted">
-          {visibleChallenges.length} {view === 'HISTORY' ? 'finalizados' : 'retos'}
-        </span>
-      </div>
-      <p className="mb-4 text-xs text-muted">
-        {view === 'HISTORY' ? 'Consulta los resultados y la clasificación de los retos finalizados que tienes permiso para ver.' : 'Supera tus límites y compite con tu equipo.'}
-      </p>
+      <h2 className="mb-3 mt-5 display text-[26px]">{view === 'HISTORY' ? 'Historial de retos' : 'Retos activos'}</h2>
 
       {isLoading ? (
         <Spinner />

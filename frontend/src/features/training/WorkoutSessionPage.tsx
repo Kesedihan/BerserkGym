@@ -463,20 +463,20 @@ export default function WorkoutSessionPage() {
               <p className="mt-2 text-[11px] text-subtle">Se propone tu peso corporal. Ajusta los kg si usas asistencia o carga externa.</p>
             )}
             {advice && (
-              <div className="mt-3 rounded-xl border border-brand/30 bg-brand-soft/30 p-3">
-                <div className="text-xs font-semibold text-[#ff8a80]">Sobrecarga progresiva</div>
-                <p className="mt-1 text-xs text-muted">
-                  Última vez ({new Date(advice.previousAt).toLocaleDateString('es-CO')}):{' '}
-                  {advice.previousSets.map((set) => `${fmtKg(set.weightKg, 1)} × ${set.reps}`).join(' · ')}
-                </p>
-                <p className="mt-1 text-xs text-subtle">{advice.recommendation}</p>
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">
-                    Objetivo: {fmtKg(advice.suggestedWeightKg, 1)} × {advice.suggestedReps}
-                  </span>
+              <details className="mt-3 rounded-xl border border-brand/30 bg-brand-soft/30">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-semibold text-[#ff8a80]">
+                  <span>Sugerencia de progresión</span>
+                  <span className="text-ink">Objetivo: {fmtKg(advice.suggestedWeightKg, 1)} × {advice.suggestedReps}</span>
+                </summary>
+                <div className="border-t border-brand/20 p-3">
+                  <p className="text-xs text-muted">
+                    Última vez ({new Date(advice.previousAt).toLocaleDateString('es-CO')}):{' '}
+                    {advice.previousSets.map((set) => `${fmtKg(set.weightKg, 1)} × ${set.reps}`).join(' · ')}
+                  </p>
+                  <p className="mt-1 text-xs text-subtle">{advice.recommendation}</p>
                   <button
                     type="button"
-                    className="shrink-0 rounded-lg bg-surface-3 px-3 py-2 text-xs font-semibold"
+                    className="mt-2 min-h-10 rounded-lg bg-surface-3 px-3 text-xs font-semibold"
                     onClick={() => update((d) => {
                       d.blocks[bi].sets = d.blocks[bi].sets.map((set) => ({
                         ...set, weightKg: advice.suggestedWeightKg, reps: advice.suggestedReps,
@@ -484,10 +484,10 @@ export default function WorkoutSessionPage() {
                       return d;
                     })}
                   >
-                    Usar objetivo
+                    Aplicar objetivo
                   </button>
                 </div>
-              </div>
+              </details>
             )}
             <button
               type="button"

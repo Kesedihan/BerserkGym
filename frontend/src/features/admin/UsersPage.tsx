@@ -75,39 +75,39 @@ export default function UsersPage() {
         </Button>
       )}
 
-      <Input className="mt-6" icon={<Search className="size-5" />} placeholder="Buscar nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input className="mt-4" icon={<Search className="size-5" />} placeholder="Buscar socio por nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
 
-      <div className={cx('mt-3 grid gap-1 rounded-2xl border border-line bg-surface p-1', canSeePersonal ? 'grid-cols-2' : 'grid-cols-1')}>
-        {(['MEMBERS', 'PERSONAL'] as const).map((value) => (
-          (!canSeePersonal && value === 'PERSONAL') ? null : (
-          <button
-            key={value}
-            onClick={() => setParams(value === 'PERSONAL' ? { directory: value } : {}, { replace: true })}
-            className={cx('rounded-xl py-2 text-center text-xs font-semibold transition', scope === value ? 'bg-surface-3 text-ink' : 'text-muted')}
-          >
-            {value === 'MEMBERS' ? 'Socios' : 'Personal'}
-          </button>
-          )
-        ))}
-      </div>
-      {scope === 'MEMBERS' && (
-        <div className="mt-3 grid grid-cols-4 gap-1 rounded-2xl border border-line bg-surface p-1">
-          {tabs.map((t) => (
+      <div className="mt-3 space-y-2 rounded-2xl border border-line bg-surface p-1.5">
+        <div className={cx('grid gap-1 rounded-xl bg-surface-2 p-1', canSeePersonal ? 'grid-cols-2' : 'grid-cols-1')}>
+          {(['MEMBERS', 'PERSONAL'] as const).map((value) => (
+            (!canSeePersonal && value === 'PERSONAL') ? null : (
             <button
-              key={t.value}
-              onClick={() => setParams(t.value === 'ALL' ? {} : { status: t.value }, { replace: true })}
-              className={cx('rounded-xl py-2 text-center transition', status === t.value ? 'bg-surface-3' : 'text-muted')}
+              key={value}
+              onClick={() => setParams(value === 'PERSONAL' ? { directory: value } : {}, { replace: true })}
+              className={cx('rounded-lg py-2 text-center text-xs font-semibold transition', scope === value ? 'bg-surface-3 text-ink' : 'text-muted')}
             >
-              <div className="text-xs font-semibold">{t.label}</div>
-              <div className={cx('text-xs', status === t.value ? 'text-ink' : 'text-subtle')}>{t.count ?? '—'}</div>
+              {value === 'MEMBERS' ? 'Socios' : 'Personal'}
             </button>
+            )
           ))}
         </div>
-      )}
-      {scope === 'MEMBERS' && counts && (
-        <p className="mt-3 text-xs text-muted">
-          Por Vencer: quedan {counts.thresholdDays} días o menos. Los {counts.active + counts.expiring} planes al día incluyen {counts.active} activos y {counts.expiring} por vencer.
-        </p>
+        {scope === 'MEMBERS' && (
+          <div className="grid grid-cols-4 gap-1">
+            {tabs.map((t) => (
+              <button
+                key={t.value}
+                onClick={() => setParams(t.value === 'ALL' ? {} : { status: t.value }, { replace: true })}
+                className={cx('rounded-xl py-2 text-center transition', status === t.value ? 'bg-surface-3 text-ink' : 'text-muted')}
+              >
+                <div className="text-xs font-semibold">{t.label}</div>
+                <div className="text-xs">{t.count ?? '—'}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {scope === 'MEMBERS' && status === 'EXPIRING' && counts && (
+        <p className="mt-2 text-xs text-muted">Vencen en {counts.thresholdDays} días o menos.</p>
       )}
 
       {scope === 'MEMBERS' && isAdmin && status === 'EXPIRING' && (counts?.expiring ?? 0) > 0 && (
@@ -135,11 +135,7 @@ export default function UsersPage() {
           }}
         >
           <h2 className="display text-[22px]">Mensaje personalizado por WhatsApp</h2>
-          <p className="mt-1 text-sm text-muted">
-            Prepara un enlace por socio con consentimiento. Usa <code>{'{nombre}'}</code> para incluir el apodo.
-            La app no envía el mensaje: debes revisarlo y pulsar Enviar en WhatsApp.
-            Para enviar desde 3148747080, inicia sesión con esa cuenta en WhatsApp.
-          </p>
+          <p className="mt-1 text-xs text-muted">Remitente: 311 899 3272 · abre WhatsApp con esa cuenta para enviar.</p>
           <TextArea
             className="mt-3"
             rows={4}
@@ -148,7 +144,6 @@ export default function UsersPage() {
             onChange={(e) => setCustomMessage(e.target.value)}
             placeholder="Escribe el mensaje para los socios seleccionados"
           />
-          <p className="mt-1 text-right text-xs text-subtle">{customMessage.length}/1000 · máximo {MAX_CUSTOM_MESSAGE_RECIPIENTS} destinatarios</p>
           <Button
             type="submit"
             block

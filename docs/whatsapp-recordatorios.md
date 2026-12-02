@@ -22,7 +22,7 @@ directorio admite `{nombre}`. Los envíos masivos abren las conversaciones una p
 la aplicación no puede confirmar que el mensaje se haya enviado o recibido.
 
 El enlace `wa.me` no permite fijar quién envía el mensaje ni adjuntar imágenes. Para que
-el remitente sea `3148747080`, WhatsApp debe estar iniciado con esa cuenta en el dispositivo
+el remitente sea `3118993272`, WhatsApp debe estar iniciado con esa cuenta en el dispositivo
 de Admin o Recepción. Si se desea enviar el logo como imagen, hay que adjuntarlo
 manualmente en la conversación antes de enviar.
 
