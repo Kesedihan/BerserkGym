@@ -65,7 +65,7 @@ class RoutineAssignmentTest {
         verify(routines).save(argThat(assignment -> assignment.getSourceRoutine() == source
                 && assignment.getExercises().isEmpty()));
         verify(notifications).notify(eq(athlete), eq(NotificationType.ROUTINE_ASSIGNED),
-                anyString(), anyString(), eq(true));
+                anyString(), anyString());
     }
 
     @Test

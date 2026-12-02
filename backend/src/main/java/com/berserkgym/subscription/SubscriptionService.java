@@ -5,7 +5,6 @@ import com.berserkgym.common.ApiException;
 import com.berserkgym.common.AppProperties;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.notification.NotificationType;
-import com.berserkgym.notification.PushDeliveryResult;
 import com.berserkgym.user.User;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -105,7 +104,7 @@ public class SubscriptionService {
 
         String title = "Plan renovado";
         String body = "Tu suscripción está al día hasta el " + DAY_MONTH.format(preview.newExpiry()) + ". ¡A por más!";
-        notifications.notify(user, NotificationType.PLAN_RENEWED, title, body, true);
+        notifications.notify(user, NotificationType.PLAN_RENEWED, title, body);
         return p;
     }
 
@@ -152,7 +151,7 @@ public class SubscriptionService {
         user.setMonthlyFee(preview.fee());
         String title = "Plan personalizado asignado";
         String body = "Tu plan está activo hasta el " + DAY_MONTH.format(preview.newExpiry()) + ". ¡A por más!";
-        notifications.notify(user, NotificationType.PLAN_RENEWED, title, body, true);
+        notifications.notify(user, NotificationType.PLAN_RENEWED, title, body);
         return payment;
     }
 
@@ -174,7 +173,7 @@ public class SubscriptionService {
         return previousExpiry != null && !previousExpiry.isBefore(today) ? previousExpiry : today.minusDays(1);
     }
 
-    /** RF-17: recordatorio push de pago. */
+    /** Registra en la app el recordatorio de pago para el socio. */
     @Transactional
     public boolean sendReminder(User user) {
         if (reminderDisabledReason(user) != null) return false;
@@ -209,11 +208,7 @@ public class SubscriptionService {
     }
 
     private boolean deliverReminder(User user, String title, String body) {
-        PushDeliveryResult result = notifications.notifyIfPushDelivered(
-                user, NotificationType.PAYMENT_REMINDER, title, body);
-        if (!result.delivered()) {
-            return false;
-        }
+        notifications.notify(user, NotificationType.PAYMENT_REMINDER, title, body);
         user.setLastReminderAt(clock.instant());
         return true;
     }

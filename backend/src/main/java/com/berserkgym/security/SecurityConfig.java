@@ -139,9 +139,6 @@ public class SecurityConfig {
                 || (path.equals("/api/me/password") && request.getMethod().equals("POST"))
                 || (path.equals("/api/notifications") && request.getMethod().equals("GET"))
                 || (path.equals("/api/notifications/read-all") && request.getMethod().equals("POST"))
-                || (path.matches("/api/notifications/\\d+/read") && request.getMethod().equals("POST"))
-                || (path.equals("/api/devices") && request.getMethod().equals("POST"))
-                || (path.equals("/api/devices/web") && request.getMethod().equals("DELETE"))
-                || (path.matches("/api/devices/[^/]+") && request.getMethod().equals("DELETE"));
+                || (path.matches("/api/notifications/\\d+/read") && request.getMethod().equals("POST"));
     }
 }

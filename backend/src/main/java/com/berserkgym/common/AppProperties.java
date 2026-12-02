@@ -14,8 +14,7 @@ public record AppProperties(
         List<String> corsAllowedOrigins,
         Jwt jwt,
         Subscription subscription,
-        Admin admin,
-        Push push) {
+        Admin admin) {
 
     private static final String DEVELOPMENT_JWT_SECRET =
             "NAUaY+LXAUklk1OKnRGnk0NSCtZn4/4Z9zvRmtOkTogiwSvz5pJ/3qOd4EO+n1rORQJqX6mMbKlVRs5RBKla3A==";
@@ -44,5 +43,4 @@ public record AppProperties(
 
     public record Admin(String phone, String password, String fullName, String nickname) {}
 
-    public record Push(String fcmCredentialsPath) {}
 }

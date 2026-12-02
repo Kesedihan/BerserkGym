@@ -39,25 +39,23 @@ class MembershipExpiryReminderSchedulerTest {
         when(users.findByRoleInAndEnabledTrue(List.of(Role.ADMIN, Role.RECEPTION))).thenReturn(List.of(admin, reception));
         when(users.findByPlanExpiresAtAndEnabledTrue(LocalDate.of(2026, 3, 15))).thenReturn(List.of(optedIn));
         when(dispatches.claim(any(), any(), any())).thenReturn(true);
-        when(notifications.notifyIfPushDelivered(eq(optedIn), eq(NotificationType.PAYMENT_REMINDER),
-                any(), any())).thenReturn(PushDeliveryResult.sent(List.of()));
         when(template.render(optedIn, "tu plan vence el 15 de marzo")).thenReturn("Hola Ana, vence el 15 de marzo.");
 
         MembershipExpiryReminderScheduler scheduler = new MembershipExpiryReminderScheduler(
                 users, notifications, dispatches, template, subscriptionService(notifications, clock), clock,
                 new AppProperties("America/Bogota", null, null, null,
-                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null));
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null));
 
         scheduler.sendDueReminders();
 
         verify(users).findByPlanExpiresAtAndEnabledTrue(LocalDate.of(2026, 3, 15));
         verify(users, times(0)).findByPlanExpiresAtAndEnabledTrue(LocalDate.of(2026, 3, 10));
-        verify(notifications).notifyIfPushDelivered(eq(optedIn), eq(NotificationType.PAYMENT_REMINDER),
+        verify(notifications).notify(eq(optedIn), eq(NotificationType.PAYMENT_REMINDER),
                 eq("Tu membresía vence en 5 días"), contains("vence el 15 de marzo, en 5 días"));
         verify(notifications).notify(eq(admin), eq(NotificationType.MEMBERSHIP_EXPIRY_ALERT),
-                eq("Plan vence en 5 días"), any(), eq(true), eq("https://wa.me/573001234567?text=Hola%20Ana%2C%20vence%20el%2015%20de%20marzo."));
+                eq("Plan vence en 5 días"), any(), eq("https://wa.me/573001234567?text=Hola%20Ana%2C%20vence%20el%2015%20de%20marzo."));
         verify(notifications).notify(eq(reception), eq(NotificationType.MEMBERSHIP_EXPIRY_ALERT),
-                eq("Plan vence en 5 días"), any(), eq(true), eq("https://wa.me/573001234567?text=Hola%20Ana%2C%20vence%20el%2015%20de%20marzo."));
+                eq("Plan vence en 5 días"), any(), eq("https://wa.me/573001234567?text=Hola%20Ana%2C%20vence%20el%2015%20de%20marzo."));
         verify(dispatches).claim(eq(optedIn.getId()), eq(LocalDate.of(2026, 3, 15)), eq("FIVE_DAYS"));
     }
 
@@ -78,7 +76,7 @@ class MembershipExpiryReminderSchedulerTest {
                 users, notifications, dispatches, mock(WhatsAppReminderTemplateService.class),
                 subscriptionService(notifications, clock), clock,
                 new AppProperties("America/Bogota", null, null, null,
-                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null));
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null));
 
         scheduler.sendDueReminders();
 
@@ -96,23 +94,21 @@ class MembershipExpiryReminderSchedulerTest {
         when(users.findByRoleInAndEnabledTrue(List.of(Role.ADMIN, Role.RECEPTION))).thenReturn(List.of());
         when(users.findByPlanExpiresAtAndEnabledTrue(LocalDate.of(2026, 3, 15))).thenReturn(List.of(member));
         when(dispatches.claim(any(), any(), any())).thenReturn(true);
-        when(notifications.notifyIfPushDelivered(eq(member), eq(NotificationType.PAYMENT_REMINDER),
-                any(), any())).thenReturn(PushDeliveryResult.sent(List.of()));
 
         MembershipExpiryReminderScheduler scheduler = new MembershipExpiryReminderScheduler(
                 users, notifications, dispatches, mock(WhatsAppReminderTemplateService.class),
                 subscriptionService(notifications, clock), clock,
                 new AppProperties("America/Bogota", null, null, null,
-                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null));
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null));
 
         scheduler.sendDueReminders();
 
-        verify(notifications).notifyIfPushDelivered(eq(member), eq(NotificationType.PAYMENT_REMINDER),
+        verify(notifications).notify(eq(member), eq(NotificationType.PAYMENT_REMINDER),
                 eq("Tu membresía vence en 5 días"), any());
     }
 
     @Test
-    void releasesSchedulerClaimWhenPushDeliveryIsNotReal() {
+    void releasesSchedulerClaimWhenReminderIsNoLongerApplicable() {
         Clock clock = Clock.fixed(Instant.parse("2026-03-10T12:00:00Z"), ZoneOffset.UTC);
         UserRepository users = mock(UserRepository.class);
         NotificationService notifications = mock(NotificationService.class);
@@ -121,28 +117,26 @@ class MembershipExpiryReminderSchedulerTest {
         User member = user(3L, Role.USER, false, "Ana", "+573001234567");
         LocalDate expiry = LocalDate.of(2026, 3, 15);
         member.setPlanExpiresAt(expiry);
+        member.setLastReminderAt(clock.instant());
         when(users.findByRoleInAndEnabledTrue(List.of(Role.ADMIN, Role.RECEPTION))).thenReturn(List.of(admin));
         when(users.findByPlanExpiresAtAndEnabledTrue(expiry)).thenReturn(List.of(member));
         when(dispatches.claim(member.getId(), expiry, "FIVE_DAYS")).thenReturn(true);
-        when(notifications.notifyIfPushDelivered(eq(member), eq(NotificationType.PAYMENT_REMINDER),
-                any(), any())).thenReturn(PushDeliveryResult.skippedUnconfigured());
         MembershipExpiryReminderScheduler scheduler = new MembershipExpiryReminderScheduler(
                 users, notifications, dispatches, mock(WhatsAppReminderTemplateService.class),
                 subscriptionService(notifications, clock), clock,
                 new AppProperties("America/Bogota", null, null, null,
-                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null));
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null));
 
         scheduler.sendDueReminders();
 
         verify(dispatches).release(member.getId(), expiry, "FIVE_DAYS");
-        verify(notifications, times(0)).notify(eq(admin), any(), any(), any(), eq(true));
-        verify(notifications, times(0)).notify(eq(admin), any(), any(), any(), eq(true), any());
+        verifyNoInteractions(notifications);
     }
 
     private static SubscriptionService subscriptionService(NotificationService notifications, Clock clock) {
         return new SubscriptionService(
                 new AppProperties("America/Bogota", null, null, null,
-                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null),
                 null, notifications, null, null, clock);
     }
 

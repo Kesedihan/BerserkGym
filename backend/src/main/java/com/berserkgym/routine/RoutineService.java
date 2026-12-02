@@ -244,7 +244,7 @@ public class RoutineService {
     private void notifyAssignment(Routine r, boolean firstPublication) {
         if (r.getKind() == RoutineKind.ASSIGNED && !r.isDraft() && firstPublication && r.getAssignedTo() != null) {
             notifications.notify(r.getAssignedTo(), NotificationType.ROUTINE_ASSIGNED, "Nueva rutina de tu entrenador",
-                    "«" + r.getName() + "» ya está en tu pestaña Entrenador.", true);
+                    "«" + r.getName() + "» ya está en tu pestaña Entrenador.");
         }
     }
 

@@ -715,7 +715,6 @@ export interface AdminUserDetail {
   }[];
   coach: string | null;
   trainingPlan: string | null;
-  pushEnabled: boolean;
   lastReminderAt: string | null;
   totalWorkouts: number;
   currentStreak: number;

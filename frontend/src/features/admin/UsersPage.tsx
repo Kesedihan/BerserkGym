@@ -107,7 +107,7 @@ export default function UsersPage() {
 
       {scope === 'MEMBERS' && isAdmin && status === 'EXPIRING' && (counts?.expiring ?? 0) > 0 && (
         <Button variant="secondary" size="md" block className="mt-4" loading={remindAll.isPending} icon={<BellRing className="size-4" />} onClick={() => remindAll.mutate()}>
-          {remindAll.isSuccess ? `Recordatorio enviado a ${remindAll.data.sent} usuarios` : 'Enviar recordatorio push a todos'}
+          {remindAll.isSuccess ? `Aviso registrado para ${remindAll.data.sent} usuarios` : 'Enviar recordatorio en la app a todos'}
         </Button>
       )}
 

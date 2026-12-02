@@ -7,7 +7,6 @@ import com.berserkgym.access.AccessLogRepository;
 import com.berserkgym.common.ApiException;
 import com.berserkgym.common.PageResponse;
 import com.berserkgym.gamification.StreakService;
-import com.berserkgym.notification.NotificationService;
 import com.berserkgym.routine.TrainingPlan;
 import com.berserkgym.routine.TrainingPlanRepository;
 import com.berserkgym.subscription.*;
@@ -29,14 +28,13 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** RF-17 / HU-11 / CU-04: directorio de socios, renovación y recordatorios in-app/push/WhatsApp consentido. */
+/** RF-17 / HU-11 / CU-04: directorio de socios, renovación y recordatorios in-app/WhatsApp consentido. */
 @Service
 public class AdminUserService {
 
@@ -50,13 +48,12 @@ public class AdminUserService {
     private final TrainingPlanRepository plans;
     private final WorkoutSessionRepository sessions;
     private final StreakService streaks;
-    private final NotificationService notifications;
     private final RefreshTokenRepository refreshTokens;
     private final Clock clock;
 
     public AdminUserService(UserRepository users, SubscriptionService subscriptions, PaymentRepository payments,
                             AccessLogRepository accessLogs, TrainingPlanRepository plans, WorkoutSessionRepository sessions,
-                            StreakService streaks, NotificationService notifications,
+                            StreakService streaks,
                             RefreshTokenRepository refreshTokens, Clock clock) {
         this.users = users;
         this.subscriptions = subscriptions;
@@ -65,7 +62,6 @@ public class AdminUserService {
         this.plans = plans;
         this.sessions = sessions;
         this.streaks = streaks;
-        this.notifications = notifications;
         this.refreshTokens = refreshTokens;
         this.clock = clock;
     }
@@ -88,7 +84,7 @@ public class AdminUserService {
 
     public record AdminUserDetail(UserSummary user, String phone, String email, Instant memberSince, boolean enabled,
                                   Double weightKg, Integer heightCm, SubscriptionView subscription, PaymentDto lastPayment,
-                                  Instant lastAccessAt, List<AccessVisit> accessHistory, String coach, String trainingPlan, boolean pushEnabled,
+                                  Instant lastAccessAt, List<AccessVisit> accessHistory, String coach, String trainingPlan,
                                   Instant lastReminderAt, long totalWorkouts, int currentStreak, String reminderPreview,
                                   boolean canSendReminder, String reminderDisabledReason) {}
 
@@ -155,7 +151,7 @@ public class AdminUserService {
                 u.getWeightKg(), u.getHeightCm(), sub,
                 PaymentDto.of(payments.findFirstByUserIdOrderByPaidAtDesc(id).orElse(null)),
                 lastAccessAt, accessHistory, plan == null ? null : plan.getCoach().getFullName(), plan == null ? null : plan.getName(),
-                notifications.hasPushEnabled(id), u.getLastReminderAt(), sessions.countByUserId(id),
+                u.getLastReminderAt(), sessions.countByUserId(id),
                 streaks.view(id).current(), reminderPreview(u, sub),
                 reminderDisabledReason == null, reminderDisabledReason);
     }
@@ -186,8 +182,7 @@ public class AdminUserService {
             throw ApiException.badRequest("REMINDER_NOT_DUE", disabledReason);
         }
         if (!subscriptions.sendReminder(user)) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PUSH_NOT_DELIVERED",
-                    "No se pudo entregar el recordatorio push. Verifica la configuración y las suscripciones del socio.");
+            throw ApiException.badRequest("REMINDER_NOT_DUE", "El recordatorio ya no está disponible.");
         }
     }
 

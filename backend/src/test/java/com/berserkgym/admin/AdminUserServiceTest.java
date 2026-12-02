@@ -12,7 +12,6 @@ import com.berserkgym.access.AccessLog;
 import com.berserkgym.access.AccessLogRepository;
 import com.berserkgym.auth.RefreshTokenRepository;
 import com.berserkgym.gamification.StreakService;
-import com.berserkgym.notification.NotificationService;
 import com.berserkgym.routine.TrainingPlanRepository;
 import com.berserkgym.subscription.PaymentRepository;
 import com.berserkgym.subscription.SubscriptionService;
@@ -88,7 +87,7 @@ class AdminUserServiceTest {
                 .thenReturn(Page.empty(Pageable.unpaged()));
         AdminUserService service = new AdminUserService(users, subscriptions, mock(PaymentRepository.class),
                 mock(AccessLogRepository.class), mock(TrainingPlanRepository.class), mock(WorkoutSessionRepository.class),
-                mock(StreakService.class), mock(NotificationService.class), mock(RefreshTokenRepository.class),
+                mock(StreakService.class), mock(RefreshTokenRepository.class),
                 Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC));
 
         var result = service.list(AdminUserService.StatusFilter.ALL, "José Pérez", 0, 20,
@@ -122,7 +121,7 @@ class AdminUserServiceTest {
         when(streaks.view(7L)).thenReturn(new StreakService.StreakView(0, 0, null, false, 1, false, null, false));
         AdminUserService service = new AdminUserService(users, subscriptions, mock(PaymentRepository.class),
                 accessLogs, mock(TrainingPlanRepository.class), mock(WorkoutSessionRepository.class), streaks,
-                mock(NotificationService.class), mock(RefreshTokenRepository.class),
+                mock(RefreshTokenRepository.class),
                 Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC));
 
         var detail = service.detail(7L);
@@ -145,7 +144,7 @@ class AdminUserServiceTest {
     private static AdminUserService service(UserRepository users) {
         return new AdminUserService(users, mock(SubscriptionService.class), mock(PaymentRepository.class),
                 mock(AccessLogRepository.class), mock(TrainingPlanRepository.class), mock(WorkoutSessionRepository.class),
-                mock(StreakService.class), mock(NotificationService.class), mock(RefreshTokenRepository.class),
+                mock(StreakService.class), mock(RefreshTokenRepository.class),
                 Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC));
     }
 }

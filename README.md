@@ -90,8 +90,7 @@ npm test
 ## Instalar como PWA
 
 La web se puede instalar desde un navegador compatible cuando se sirve por HTTPS (localhost también es válido
-para desarrollo). En iPhone/iPad se debe abrir desde Safari y agregar a inicio; esto habilita las notificaciones
-push web en versiones compatibles de iOS. Para probar la instalación y las actualizaciones localmente, ejecuta `npm run build` y
+para desarrollo). En iPhone/iPad se debe abrir desde Safari y agregar a inicio. Para probar la instalación y las actualizaciones localmente, ejecuta `npm run build` y
 `npm run preview`; Vite no registra un service worker en modo `dev`. En navegadores que exponen
 `beforeinstallprompt`, BerserkGym muestra el botón de instalación y solo abre el aviso después de que el usuario
 lo pulsa. Si no está disponible, ofrece instrucciones: en iOS, abre la web en Safari y toca **Compartir** →
@@ -128,7 +127,7 @@ npm run cap:android
 
 - **iOS** requiere macOS con Xcode: `npx cap add ios && npm run cap:ios`.
 - **Recarga en vivo en el móvil**: `CAP_SERVER_URL=http://<IP>:5173 npx cap sync` y `npm run dev`.
-- **Push móvil**: usa Firebase (ver "Pendiente de configurar"). El servidor ya no envía Web Push; la instalación PWA y su funcionamiento offline se mantienen.
+- **Notificaciones**: los avisos se guardan en el centro de notificaciones dentro de la app; no se solicitan permisos del sistema ni se envían notificaciones push.
 
 ## Despliegue en Render
 
@@ -142,10 +141,8 @@ de Render.
    Si lo configuras manualmente: runtime **Docker**, raíz vacía, Docker context `.`, Dockerfile
    `backend/Dockerfile` y health check `/actuator/health`.
 3. Te pedirá `DB_HOST`, `DB_USER`, `DB_PASSWORD` (Session pooler de Supabase, ver arriba), `ADMIN_PHONE` /
-   `ADMIN_PASSWORD` (solo se usan si la base no tiene ningún administrador), `FCM_CREDENTIALS_PATH` y las
-   credenciales OAuth de Gmail (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER`).
-   Sube el JSON de Firebase como **Secret File** en Render y asigna su ruta a `FCM_CREDENTIALS_PATH`;
-   el perfil `prod` no iniciará sin credenciales válidas. `JWT_SECRET` se genera solo.
+   `ADMIN_PASSWORD` (solo se usan si la base no tiene ningún administrador) y las credenciales OAuth de Gmail
+   (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER`). `JWT_SECRET` se genera solo.
 4. El frontend usa `/api` en el mismo origen, por lo que no necesita `VITE_API_URL` en Render. Para desarrollo
    local, `frontend/.env` sigue apuntando a `http://localhost:8080`.
 
@@ -186,7 +183,6 @@ Se leen del entorno o de `backend/.env` (plantilla en `backend/.env.example`).
 | `ADMIN_PHONE` / `ADMIN_PASSWORD` / `ADMIN_NAME` / `ADMIN_NICKNAME` | ver `application.yml` | Primer administrador (solo si no existe ninguno) |
 | `CORS_ORIGINS` | localhost + Capacitor | Orígenes permitidos |
 | `FRONTEND_URL` | `http://localhost:5173` | Enlaces en correos de recuperación |
-| `FCM_CREDENTIALS_PATH` | vacío | Ruta al JSON de cuenta de servicio Firebase; requerido y validado al iniciar con el perfil `prod` |
 | `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REFRESH_TOKEN` / `GMAIL_SENDER` | vacío | OAuth de Gmail API para enviar recuperación de contraseñas |
 
 Web (`frontend/.env`): `VITE_API_URL`, `VITE_CURRENCY` (`COP`), `VITE_LOCALE` (`es-CO`).
@@ -237,7 +233,6 @@ modo esté activo.
 
 | Qué | Estado actual | Qué falta |
 |---|---|---|
-| Notificaciones push (RF-17) | FCM se envía a dispositivos Android/iOS; vencimiento y renovación son obligatorios, las demás categorías se pueden configurar por usuario. El perfil `prod` no inicia sin credenciales válidas. | Firebase y `FCM_CREDENTIALS_PATH`; las suscripciones Web heredadas se eliminan y no reciben envíos |
 | Recuperación de contraseña por correo (RF-02) | Gmail API implementada; requiere OAuth y Gmail API habilitada | Variables `GMAIL_*` (ver `backend/.env.example`); Google puede exigir verificación OAuth del scope sensible |
 | Fotos del diseño | Las tarjetas usan degradados de marca | Exportar imágenes de Figma a `frontend/public/images/` (`welcome.jpg`) o rellenar `imageUrl` de rutinas, ejercicios y retos |
 | Pagos online | Las renovaciones se registran en recepción (CU-04) | No forma parte del alcance actual |

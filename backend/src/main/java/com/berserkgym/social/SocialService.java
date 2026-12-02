@@ -177,7 +177,7 @@ public class SocialService {
         friendships.save(f);
         User meUser = users.findById(me).orElseThrow();
         notifications.notify(target, NotificationType.FRIEND_REQUEST, "Nueva solicitud de amistad",
-                meUser.getNickname() + " quiere entrenar contigo.", true);
+                meUser.getNickname() + " quiere entrenar contigo.");
         return new AthleteResult(UserSummary.of(target), Relation.PENDING_OUTGOING, f.getId());
     }
 
@@ -190,7 +190,7 @@ public class SocialService {
         f.setStatus(Friendship.Status.ACCEPTED);
         f.setRespondedAt(clock.instant());
         notifications.notify(f.getRequester(), NotificationType.FRIEND_ACCEPTED, "Solicitud aceptada",
-                f.getAddressee().getNickname() + " ahora es tu amigo. ¡A competir!", true);
+                f.getAddressee().getNickname() + " ahora es tu amigo. ¡A competir!");
         return new AthleteResult(UserSummary.of(f.getRequester()), Relation.FRIEND, f.getId());
     }
 
@@ -273,7 +273,7 @@ public class SocialService {
             if (!s.getUser().getId().equals(me)) {
                 String who = users.findById(me).map(User::getNickname).orElse("Alguien");
                 notifications.notify(s.getUser(), NotificationType.WORKOUT_LIKE, "¡Le dieron fuerza a tu entreno!",
-                        who + " le dio like a «" + s.getTitle() + "».", false);
+                        who + " le dio like a «" + s.getTitle() + "».");
             }
         }
         likes.flush();
@@ -298,7 +298,7 @@ public class SocialService {
         comments.save(c);
         if (!s.getUser().getId().equals(me)) {
             notifications.notify(s.getUser(), NotificationType.WORKOUT_COMMENT, "Nuevo comentario",
-                    author.getNickname() + ": " + c.getBody(), false);
+                    author.getNickname() + ": " + c.getBody());
         }
         return CommentDto.of(c);
     }

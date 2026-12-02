@@ -170,7 +170,7 @@ public class EquipmentService {
                 notifications.notify(target, NotificationType.EQUIPMENT_STATUS,
                         available ? e.getCode() + " vuelve a estar disponible" : e.getCode() + " en mantenimiento",
                         available ? "Ya puedes usarla de nuevo en «" + r.getName() + "»."
-                                : "Afecta a «" + r.getName() + "». Revisa la alternativa indicada en Ejercicios.", false);
+                                : "Afecta a «" + r.getName() + "». Revisa la alternativa indicada en Ejercicios.");
             }
         }
     }

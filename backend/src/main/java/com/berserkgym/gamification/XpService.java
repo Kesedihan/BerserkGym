@@ -34,7 +34,7 @@ public class XpService {
         int after = RankRules.globalLevel(user.getXp());
         if (after > before) {
             notifications.notify(user, NotificationType.LEVEL_UP, "¡Subiste de nivel!",
-                    "Ahora eres " + RankRules.title(after) + " · Nivel " + "%02d".formatted(after), false);
+                    "Ahora eres " + RankRules.title(after) + " · Nivel " + "%02d".formatted(after));
         }
         return after;
     }

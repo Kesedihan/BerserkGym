@@ -68,8 +68,6 @@ berserk:
     password: ${ADMIN_PASSWORD:Admin12345}
     full-name: ${ADMIN_NAME:Administrador BerserkGym}
     nickname: ${ADMIN_NICKNAME:AdminBerserkGym}
-  push:
-    fcm-credentials-path: ${FCM_CREDENTIALS_PATH:}
   # Recuperación de contraseña por Gmail API. Configura las credenciales OAuth para habilitarla.
   mail:
     gmail-client-id: ${GMAIL_CLIENT_ID:}

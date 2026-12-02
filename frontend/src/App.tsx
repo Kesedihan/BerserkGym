@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ADMIN_NAV, ADMIN_TOOLS, ATHLETE_NAV, RECEPTION_NAV, RECEPTION_TOOLS, Shell, TRAINER_NAV } from './components/layout/Shell';
-import { Button, ErrorBox, Sheet, Spinner } from './components/ui';
+import { ErrorBox, Spinner } from './components/ui';
 import { ProfileSetupGate } from './components/ProfileSetupGate';
 import { useAuth } from './lib/auth-store';
 import {
@@ -11,8 +11,7 @@ import {
   persistQuerySnapshot,
   queryCacheNamespace,
 } from './lib/offline-storage';
-import { getPushPermissionStatus, isNative, platform, registerPush, requestPushPermission, type PushPermissionStatus } from './lib/native';
-import { unregisterWebPush } from './lib/web-push';
+import { isNative } from './lib/native';
 import { PwaManager } from './components/PwaManager';
 import { OfflineSyncStatus } from './components/OfflineSyncStatus';
 import type { Role } from './types/api';
@@ -92,123 +91,6 @@ function StaffLanding() {
   return role === 'TRAINER' ? <Navigate to="/admin/users" replace /> : role === 'ADMIN' ? <AdminModulesPage /> : <DashboardPage />;
 }
 
-function PushRouterEffects() {
-  const userId = useAuth((s) => s.user?.id);
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [permissionState, setPermissionState] = useState<PushPermissionStatus>('unavailable');
-  const [permissionOpen, setPermissionOpen] = useState(false);
-  const [requestingPermission, setRequestingPermission] = useState(false);
-  const [permissionError, setPermissionError] = useState<string | null>(null);
-
-  const handlePushAction = useCallback((url: string) => {
-    const destination = new URL(url, window.location.origin);
-    if (destination.origin === window.location.origin) {
-      navigate(`${destination.pathname}${destination.search}${destination.hash}`);
-    } else {
-      window.location.assign(destination.href);
-    }
-  }, [navigate]);
-
-  useEffect(() => {
-    if (!userId) {
-      setPermissionOpen(false);
-      setPermissionState('unavailable');
-      return;
-    }
-
-    void unregisterWebPush();
-    if (!isNative()) return;
-
-    let active = true;
-    void getPushPermissionStatus()
-      .then(async (status) => {
-        if (!active) return;
-        setPermissionState(status);
-        if (status === 'granted') {
-          try {
-            await registerPush(handlePushAction);
-          } catch (error) {
-            console.error('No se pudo registrar el dispositivo para notificaciones.', error);
-            if (active) {
-              setPermissionError('No pudimos activar las notificaciones en este dispositivo. Inténtalo de nuevo.');
-              setPermissionOpen(true);
-            }
-          }
-        } else if (status !== 'unavailable') {
-          setPermissionOpen(true);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error('No se pudo consultar el permiso de notificaciones.', error);
-        if (active) {
-          setPermissionError('No pudimos comprobar el permiso de notificaciones.');
-          setPermissionOpen(true);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [handlePushAction, userId]);
-
-  const activatePush = async () => {
-    setRequestingPermission(true);
-    setPermissionError(null);
-    try {
-      const status = await requestPushPermission(handlePushAction);
-      setPermissionState(status);
-      if (status === 'granted') setPermissionOpen(false);
-      else if (status === 'denied') setPermissionOpen(true);
-    } catch (error) {
-      console.error('No se pudo solicitar el permiso de notificaciones.', error);
-      setPermissionError('No pudimos activar las notificaciones. Inténtalo de nuevo.');
-    } finally {
-      setRequestingPermission(false);
-    }
-  };
-
-  useEffect(() => {
-    const refreshNotifications = () => {
-      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      void queryClient.invalidateQueries({ queryKey: ['home'] });
-    };
-    window.addEventListener('native-push-received', refreshNotifications);
-    return () => window.removeEventListener('native-push-received', refreshNotifications);
-  }, [queryClient]);
-
-  return (
-    <Sheet
-      open={permissionOpen && !!userId && isNative()}
-      onClose={() => setPermissionOpen(false)}
-      title={permissionState === 'denied' ? 'Notificaciones desactivadas' : 'Activa tus notificaciones'}
-      subtitle="Recibe recordatorios de tu plan y avisos importantes sobre tu actividad."
-    >
-      {permissionState === 'denied' ? (
-        <div className="space-y-3">
-          <p className="text-sm text-muted">
-            El permiso está desactivado para BerserkGym. Para habilitarlo después, ve a {platform() === 'IOS'
-              ? 'Ajustes > Notificaciones > BerserkGym'
-              : 'Ajustes > Aplicaciones > BerserkGym > Notificaciones'} y activa las notificaciones.
-          </p>
-          <Button block onClick={() => setPermissionOpen(false)}>Entendido</Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <p className="text-sm text-muted">
-            Te avisaremos sobre recordatorios de renovación y actividad importante de tu gimnasio. Puedes cambiar este permiso más adelante en los ajustes del dispositivo.
-          </p>
-          <ErrorBox message={permissionError} />
-          <Button block loading={requestingPermission} onClick={() => void activatePush()}>
-            {permissionState === 'granted' ? 'Reintentar activación' : 'Activar notificaciones'}
-          </Button>
-          <Button block variant="ghost" onClick={() => setPermissionOpen(false)}>Ahora no</Button>
-        </div>
-      )}
-    </Sheet>
-  );
-}
-
 function QueryCacheBootstrap({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const userId = useAuth((state) => state.user?.id ?? null);
@@ -275,7 +157,6 @@ export function App() {
   return (
     <BrowserRouter>
       <QueryCacheBootstrap>
-        <PushRouterEffects />
         <OfflineSyncStatus />
         <Suspense fallback={<Spinner className="min-h-dvh" />}>
           <Routes>

@@ -90,7 +90,7 @@ public class RankService {
         if (!ups.isEmpty()) {
             String what = ups.stream().map(u -> u.muscle().name() + " " + u.to()).collect(Collectors.joining(", "));
             notifications.notify(user, NotificationType.RANK_UP, "¡Nivel de volumen superado!",
-                    "Nuevo nivel de volumen muscular: " + what, false);
+                    "Nuevo nivel de volumen muscular: " + what);
         }
         return ups;
     }

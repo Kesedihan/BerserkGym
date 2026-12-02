@@ -13,9 +13,5 @@ public enum NotificationType {
     FRIEND_ACCEPTED,
     WORKOUT_LIKE,
     WORKOUT_COMMENT,
-    GENERAL;
-
-    public boolean requiredForPush() {
-        return this == MEMBERSHIP_EXPIRY_ALERT || this == PLAN_RENEWED;
-    }
+    GENERAL
 }

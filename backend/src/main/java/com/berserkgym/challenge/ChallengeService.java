@@ -286,7 +286,7 @@ public class ChallengeService {
         p.setCompletedAt(clock.instant());
         xp.add(p.getUser(), c.getXpReward());
         notifications.notify(p.getUser(), NotificationType.CHALLENGE_COMPLETED, "¡Reto conquistado!",
-                "«" + c.getName() + "» completado. +" + c.getXpReward() + " XP", true);
+                "«" + c.getName() + "» completado. +" + c.getXpReward() + " XP");
     }
 
     // ------------------------------------------------------------------ helpers

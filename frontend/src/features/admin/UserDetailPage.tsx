@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Bell, BellOff, CalendarCheck, CheckCircle2, Clock, Dumbbell, Lock, Send, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CalendarCheck, CheckCircle2, Clock, Dumbbell, Lock, Send, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminUser, useMembershipPricing } from '@/api/hooks';
@@ -28,7 +28,7 @@ function expiryForTerm(base: Date, term: MembershipTerm) {
   return expiry;
 }
 
-/** Ficha de usuario: plan, renovación (CU-04), recordatorio push y actividad. */
+/** Ficha de usuario: plan, renovación (CU-04), recordatorios in-app y actividad. */
 export default function UserDetailPage() {
   const id = Number(useParams().id);
   const { data: u, isLoading, error } = useAdminUser(id);
@@ -345,14 +345,11 @@ export default function UserDetailPage() {
       <ErrorBox message={pricingError ? apiError(pricingError).message : null} />
 
       <div className="card mt-6 p-5">
-        <h2 className="display text-[24px]">Recordatorio push</h2>
+        <h2 className="display text-[24px]">Aviso en la app</h2>
         <p className="mt-2 text-sm text-muted">«{u.reminderPreview}»</p>
-        <div className={cx('mt-3 flex items-center gap-2 text-xs', u.pushEnabled ? 'text-[#ff6f61]' : 'text-subtle')}>
-          {u.pushEnabled ? <Bell className="size-4" /> : <BellOff className="size-4" />}
-          {u.pushEnabled ? 'Notificaciones push habilitadas' : 'Sin dispositivo registrado: recibirá el aviso dentro de la app'}
-        </div>
+        <p className="mt-3 text-xs text-subtle">El socio verá el recordatorio en el centro de notificaciones de BerserkGym.</p>
         <Button variant="secondary" block className="mt-4" loading={remind.isPending} disabled={!u.canSendReminder} onClick={() => remind.mutate()} icon={<Send className="size-4" />}>
-          {remind.isSuccess ? 'Recordatorio enviado' : 'Enviar recordatorio push'}
+          {remind.isSuccess ? 'Aviso registrado' : 'Enviar recordatorio'}
         </Button>
         {u.reminderDisabledReason && <p className="mt-2 text-xs text-subtle">{u.reminderDisabledReason}</p>}
         <ErrorBox message={remind.error ? apiError(remind.error).message : null} />

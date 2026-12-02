@@ -31,7 +31,7 @@ class SubscriptionRenewalTest {
         when(pricing.findById(1L)).thenReturn(Optional.of(rates));
         SubscriptionService service = new SubscriptionService(
                 new AppProperties("UTC", null, null, null,
-                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null),
                 payments, mock(NotificationService.class), pricing, mock(MotivationalMessageService.class), clock);
         User user = new User();
         user.setPlanExpiresAt(LocalDate.of(2026, 3, 15));
@@ -73,7 +73,7 @@ class SubscriptionRenewalTest {
         when(pricing.findById(1L)).thenReturn(Optional.of(rates));
         SubscriptionService service = new SubscriptionService(
                 new AppProperties("UTC", null, null, null,
-                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null),
                 payments, mock(NotificationService.class), pricing, mock(MotivationalMessageService.class),
                 clock);
 
@@ -104,7 +104,7 @@ class SubscriptionRenewalTest {
         });
         SubscriptionService service = new SubscriptionService(
                 new AppProperties("UTC", null, null, null,
-                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null, null),
+                        new AppProperties.Subscription(5, new BigDecimal("50000"), "Mensual"), null),
                 payments, mock(NotificationService.class), mock(MembershipPricingRepository.class),
                 mock(MotivationalMessageService.class), clock);
         User user = new User();

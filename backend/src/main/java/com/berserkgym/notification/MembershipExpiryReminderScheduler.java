@@ -74,7 +74,7 @@ public class MembershipExpiryReminderScheduler {
                     + date + ", en 5 días. Renueva en recepción para seguir entrenando.";
             if (!subscriptions.sendReminder(member, memberTitle, memberBody)) {
                 dispatches.release(member.getId(), expiresAt, "FIVE_DAYS");
-                log.warn("No se marcó como enviado el recordatorio de vencimiento para el socio {} porque no hubo entrega push real.",
+                log.warn("No se registró el recordatorio de vencimiento para el socio {} porque ya no aplica.",
                         member.getId());
                 continue;
             }
@@ -91,7 +91,7 @@ public class MembershipExpiryReminderScheduler {
 
             for (User recipient : staff) {
                 notifications.notify(recipient, NotificationType.MEMBERSHIP_EXPIRY_ALERT,
-                        "Plan vence en 5 días", body, true, actionUrl);
+                        "Plan vence en 5 días", body, actionUrl);
             }
         }
     }
