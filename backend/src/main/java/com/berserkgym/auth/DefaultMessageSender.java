@@ -5,7 +5,9 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.Message;
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -92,14 +94,14 @@ public class DefaultMessageSender implements MessageSender {
     }
 
     @Override
-    public void sendEmail(String to, String subject, String text) {
+    public void sendEmail(String to, String subject, String text, String html) {
         if (!emailEnabled() || to == null || to.isBlank()) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "EMAIL_NOT_CONFIGURED",
                     "La recuperación por correo no está configurada. Contacta al administrador.");
         }
         try {
             String accessToken = refreshGoogleAccessToken();
-            String rawMessage = encodeMimeMessage(to, subject, text);
+            String rawMessage = encodeMimeMessage(to, subject, text, html);
             String body = objectMapper.writeValueAsString(Map.of("raw", rawMessage));
             HttpRequest request = HttpRequest.newBuilder(GMAIL_SEND_URI)
                     .timeout(Duration.ofSeconds(15))
@@ -168,13 +170,20 @@ public class DefaultMessageSender implements MessageSender {
         }
     }
 
-    private String encodeMimeMessage(String to, String subject, String text)
+    private String encodeMimeMessage(String to, String subject, String text, String html)
             throws MessagingException, IOException {
         MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
         message.setFrom(new InternetAddress(gmailSender));
         message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(to, false));
         message.setSubject(subject, StandardCharsets.UTF_8.name());
-        message.setText(text, StandardCharsets.UTF_8.name());
+        MimeMultipart alternative = new MimeMultipart("alternative");
+        MimeBodyPart textPart = new MimeBodyPart();
+        textPart.setText(text, StandardCharsets.UTF_8.name());
+        alternative.addBodyPart(textPart);
+        MimeBodyPart htmlPart = new MimeBodyPart();
+        htmlPart.setContent(html, "text/html; charset=UTF-8");
+        alternative.addBodyPart(htmlPart);
+        message.setContent(alternative);
         message.saveChanges();
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         message.writeTo(output);

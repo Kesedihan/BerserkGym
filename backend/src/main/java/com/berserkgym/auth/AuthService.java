@@ -188,7 +188,9 @@ public class AuthService {
             String link = props.frontendUrl() + "/reset-password?id="
                     + URLEncoder.encode(u.getEmail(), StandardCharsets.UTF_8) + "&code=" + code;
             String emailText = "Tu código es " + code + " (válido 15 min). O abre: " + link;
-            messages.sendEmail(u.getEmail(), subject, emailText);
+            String logoUrl = props.frontendUrl().replaceAll("/+$", "") + "/logoBerserk.jpeg";
+            String emailHtml = PasswordRecoveryEmailTemplate.render(code, link, logoUrl);
+            messages.sendEmail(u.getEmail(), subject, emailText, emailHtml);
         });
     }
 

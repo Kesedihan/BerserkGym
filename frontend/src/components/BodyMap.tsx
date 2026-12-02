@@ -38,7 +38,7 @@ const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]
   front: {
     ARMS: ['biceps', 'forearm'],
     LEGS: ['quadriceps', 'adductors', 'calves'],
-    ABDUCTORS: ['gluteal'],
+    ABDUCTORS: ['quadriceps'],
     SHOULDERS: ['deltoids'],
     CHEST: ['chest'],
     BICEPS: ['biceps'],
@@ -121,12 +121,14 @@ export function BodyMap({
         filter: brightness(1.3) drop-shadow(0 0 8px rgba(234, 179, 8, 0.7));
       }`
     : '';
-  const minHeight = compact ? (compactTall ? 'min-h-[220px]' : 'min-h-[180px]') : 'min-h-[410px]';
+  const mapSize = compact
+    ? compactTall ? 'h-[180px] w-auto min-h-0 min-w-0' : 'h-[175px] w-auto min-h-0 min-w-0'
+    : 'h-full w-full min-h-[410px]';
 
   return (
     <div
       data-body-map
-      className={`flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-[#121212] p-2 ${minHeight}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#121212] p-2 ${mapSize}`}
       role="group"
       aria-label={`Mapa anatómico ${side === 'front' ? 'frontal' : 'posterior'}`}
       onMouseOver={(event) => {

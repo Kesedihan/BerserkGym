@@ -5,7 +5,7 @@ public interface MessageSender {
 
     void sendSms(String phone, String text);
 
-    void sendEmail(String to, String subject, String text);
+    void sendEmail(String to, String subject, String text, String html);
 
     /** {@code true} si hay un proveedor SMS real configurado. */
     boolean smsEnabled();

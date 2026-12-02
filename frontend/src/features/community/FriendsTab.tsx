@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
-import { useDeferredValue, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
+import { useDeferredValue, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAthleteSearch, useFeed, useFriendRankComparison, useFriends } from '@/api/hooks';
 import { BodyMap, muscleVisibleOnSide } from '@/components/BodyMap';
@@ -245,12 +245,14 @@ function RankComparisonPanel({ comparison, friendName }: { comparison: RankCompa
 
 function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: boolean; returnTo: string }) {
   const qc = useQueryClient();
+  const workoutSlidesRef = useRef<HTMLDivElement>(null);
   const [comment, setComment] = useState('');
   const [comments, setComments] = useState<CommentDto[] | null>(null);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [bodySide, setBodySide] = useState<'front' | 'back'>('front');
-  const [showAllExercises, setShowAllExercises] = useState(false);
+  const [workoutSlide, setWorkoutSlide] = useState(0);
+  const [photoIndex, setPhotoIndex] = useState(0);
   const meId = useAuth((s) => s.user?.id);
   const like = useMutation({
     mutationFn: () => api.post<{ liked: boolean; likes: number }>(`/feed/${item.id}/like`).then((r) => r.data),
@@ -298,11 +300,21 @@ function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: bool
   const exerciseMuscles = [...new Set(exercises.map((exercise) => exercise.muscleGroup)
     .filter((muscle): muscle is MuscleGroup => !!muscle && muscle !== 'CARDIO'))];
   const totalSets = exercises.reduce((sum, exercise) => sum + exercise.sets, 0);
-  const visibleExercises = showAllExercises ? exercises : exercises.slice(0, 4);
+  const workoutSlides = [
+    ...(item.photoUrls.length ? ['photos' as const] : []),
+    'exercises' as const,
+    'muscles' as const,
+  ];
   const hasOppositeOnlyMuscles = exerciseMuscles.some((muscle) =>
     muscleVisibleOnSide(muscle, bodySide === 'front' ? 'back' : 'front')
     && !muscleVisibleOnSide(muscle, bodySide),
   );
+  const goToWorkoutSlide = (index: number) => {
+    const slider = workoutSlidesRef.current;
+    if (!slider) return;
+    slider.scrollTo({ left: slider.clientWidth * index, behavior: 'smooth' });
+    setWorkoutSlide(index);
+  };
 
   return (
     <article className="card overflow-hidden p-3.5 animate-fade-up sm:p-4">
@@ -338,90 +350,157 @@ function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: bool
         </div>
       </div>
 
-      {!!item.photoUrls.length && (
-        <div className="no-scrollbar mt-3 flex snap-x gap-2 overflow-x-auto rounded-xl bg-[#121212] p-1.5" aria-label="Fotos del entrenamiento">
-          {item.photoUrls.map((url, index) => (
-            <img
-              key={url}
-              src={url}
-              alt={`Foto ${index + 1} del entrenamiento ${item.title}`}
-              loading="lazy"
-              className="aspect-[4/3] max-h-[340px] w-[82%] shrink-0 snap-center rounded-lg object-cover sm:w-[min(82%,440px)]"
-            />
-          ))}
-        </div>
-      )}
-
-      {!!exercises.length && (
-        <section className="mt-3">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <h4 className="text-xs font-semibold text-muted">Ejercicios realizados</h4>
-            {item.routine && <span className="truncate text-[10px] text-subtle">{item.routine.name}</span>}
-          </div>
-          <ul className="divide-y divide-divider rounded-xl border border-line px-3">
-            {visibleExercises.map((exercise, index) => (
-              <li key={`${exercise.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
-                <span className="min-w-0 truncate font-medium">{exercise.name}</span>
-                <span className="text-right text-[11px] tabular-nums text-muted sm:text-xs">
-                  {exercise.sets} × {exercise.reps} · {exercise.weightKg ? `máx. ${fmtKg(exercise.weightKg)}` : 'sin peso'}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {exercises.length > 4 && (
+      <section className="mt-3 overflow-hidden rounded-xl border border-line bg-surface-2" aria-label="Detalles del entrenamiento">
+        <div className="flex min-h-10 items-center justify-between gap-2 px-3">
+          <span className="truncate text-xs font-semibold text-muted">
+            {workoutSlides[workoutSlide] === 'photos'
+              ? 'Fotos'
+              : workoutSlides[workoutSlide] === 'exercises'
+                ? `Ejercicios realizados${item.routine ? ` · ${item.routine.name}` : ''}`
+                : 'Músculos entrenados'}
+          </span>
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              onClick={() => setShowAllExercises((value) => !value)}
-              aria-expanded={showAllExercises}
-              className="mt-1 min-h-11 px-2 text-xs font-semibold text-brand hover:text-ink"
+              onClick={() => goToWorkoutSlide(Math.max(0, workoutSlide - 1))}
+              disabled={workoutSlide === 0}
+              className="hidden size-8 place-items-center rounded-lg text-muted hover:bg-surface disabled:opacity-40 sm:grid"
+              aria-label="Detalle anterior"
             >
-              {showAllExercises ? 'Mostrar menos' : `Ver los ${exercises.length} ejercicios`}
+              <ChevronLeft className="size-4" />
             </button>
-          )}
-        </section>
-      )}
+            <span className="min-w-8 text-center text-[10px] tabular-nums text-subtle">
+              {workoutSlide + 1}/{workoutSlides.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => goToWorkoutSlide(Math.min(workoutSlides.length - 1, workoutSlide + 1))}
+              disabled={workoutSlide === workoutSlides.length - 1}
+              className="hidden size-8 place-items-center rounded-lg text-muted hover:bg-surface disabled:opacity-40 sm:grid"
+              aria-label="Siguiente detalle"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+        </div>
 
-      {!!exerciseMuscles.length && (
-        <section className="mt-3 rounded-xl border border-line bg-surface-2 p-2.5">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-muted">Músculos entrenados</span>
-            <div className="flex items-center gap-1 rounded-lg bg-surface p-0.5">
-              {(['front', 'back'] as const).map((side) => (
-                <button
-                  key={side}
-                  type="button"
-                  onClick={() => setBodySide(side)}
-                  aria-pressed={bodySide === side}
-                  className={cx('relative min-h-9 rounded-md px-2.5 text-[10px] font-semibold', bodySide === side ? 'bg-surface-3 text-ink' : 'text-muted')}
-                >
-                  {side === 'front' ? 'Frente' : 'Espalda'}
-                  {hasOppositeOnlyMuscles && side !== bodySide && (
-                    <span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-brand" aria-label="Hay músculos en esta vista" />
+        <div
+          ref={workoutSlidesRef}
+          className="no-scrollbar flex h-[250px] w-full snap-x snap-mandatory touch-pan-x overflow-x-auto overscroll-x-contain scroll-smooth"
+          onScroll={(event) => {
+            const { scrollLeft, clientWidth } = event.currentTarget;
+            if (clientWidth) setWorkoutSlide(Math.min(workoutSlides.length - 1, Math.round(scrollLeft / clientWidth)));
+          }}
+        >
+          {workoutSlides.map((slide) => (
+            <div key={slide} className="h-full w-full shrink-0 snap-center">
+              {slide === 'photos' ? (
+                <div className="relative h-full w-full bg-[#111]">
+                  <img
+                    src={item.photoUrls[photoIndex]}
+                    alt={`Foto ${photoIndex + 1} del entrenamiento ${item.title}`}
+                    loading="lazy"
+                    className="h-full w-full object-contain"
+                  />
+                  {item.photoUrls.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setPhotoIndex((index) => (index - 1 + item.photoUrls.length) % item.photoUrls.length)}
+                        className="absolute left-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white"
+                        aria-label="Foto anterior"
+                      >
+                        <ChevronLeft className="size-4" />
+                      </button>
+                      <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-1 text-[10px] tabular-nums text-white">
+                        {photoIndex + 1}/{item.photoUrls.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPhotoIndex((index) => (index + 1) % item.photoUrls.length)}
+                        className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white"
+                        aria-label="Siguiente foto"
+                      >
+                        <ChevronRight className="size-4" />
+                      </button>
+                    </>
                   )}
-                </button>
-              ))}
+                </div>
+              ) : slide === 'exercises' ? (
+                <div className="h-full overflow-y-auto p-3">
+                  {exercises.length ? (
+                    <ul className="divide-y divide-divider rounded-xl border border-line px-3">
+                      {exercises.map((exercise, index) => (
+                        <li key={`${exercise.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
+                          <span className="min-w-0 truncate font-medium">{exercise.name}</span>
+                          <span className="text-right text-[11px] tabular-nums text-muted sm:text-xs">
+                            {exercise.sets} × {exercise.reps} · {exercise.weightKg ? `máx. ${fmtKg(exercise.weightKg)}` : 'sin peso'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="grid h-full place-items-center text-sm text-muted">No hay ejercicios registrados.</p>
+                  )}
+                </div>
+              ) : (
+                <div className="flex h-full items-center gap-2 p-2.5 sm:gap-3 sm:p-3">
+                  <div className="w-[36%] max-w-[145px] shrink-0 overflow-hidden rounded-xl">
+                    <BodyMap
+                      ranks={[]}
+                      side={bodySide}
+                      activeMuscle={null}
+                      onActiveMuscleChange={noop}
+                      onMuscleClick={noop}
+                      highlightedMuscles={exerciseMuscles}
+                      compact
+                    />
+                  </div>
+                  <div className="flex h-full min-w-0 flex-1 flex-col justify-center gap-2">
+                    <div className="flex items-center gap-1 rounded-lg bg-surface p-0.5">
+                      {(['front', 'back'] as const).map((side) => (
+                        <button
+                          key={side}
+                          type="button"
+                          onClick={() => setBodySide(side)}
+                          aria-pressed={bodySide === side}
+                          className={cx('relative min-h-9 rounded-md px-2 text-[10px] font-semibold', bodySide === side ? 'bg-surface-3 text-ink' : 'text-muted')}
+                        >
+                          {side === 'front' ? 'Frente' : 'Espalda'}
+                          {hasOppositeOnlyMuscles && side !== bodySide && (
+                            <span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-brand" aria-label="Hay músculos en esta vista" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="no-scrollbar flex max-h-[170px] min-w-0 flex-wrap content-center gap-1.5 overflow-y-auto">
+                      {exerciseMuscles.length ? exerciseMuscles.map((muscle) => (
+                        <span key={muscle} className="rounded-full bg-surface px-2 py-1 text-[10px] leading-tight text-muted">{MUSCLE_LABEL[muscle]}</span>
+                      )) : (
+                        <span className="text-xs text-muted">Sin grupos musculares registrados.</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-          <div className="flex max-h-[190px] items-center gap-2">
-            <div className="w-[36%] max-w-[145px] shrink-0">
-              <BodyMap
-                ranks={[]}
-                side={bodySide}
-                activeMuscle={null}
-                onActiveMuscleChange={noop}
-                onMuscleClick={noop}
-                highlightedMuscles={exerciseMuscles}
-                compact
-              />
-            </div>
-            <div className="flex min-w-0 flex-wrap gap-1.5">
-              {exerciseMuscles.map((muscle) => (
-                <span key={muscle} className="rounded-full bg-surface px-2 py-1 text-[10px] leading-tight text-muted">{MUSCLE_LABEL[muscle]}</span>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+          ))}
+        </div>
+        <div className="flex min-h-9 items-center justify-center gap-1">
+          {workoutSlides.map((slide, index) => (
+            <button
+              key={slide}
+              type="button"
+              onClick={() => goToWorkoutSlide(index)}
+              className="grid size-8 place-items-center"
+              aria-label={`Ir a ${slide === 'photos' ? 'fotos' : slide === 'exercises' ? 'ejercicios' : 'músculos entrenados'}`}
+              aria-current={index === workoutSlide ? 'step' : undefined}
+            >
+              <span className={cx('h-1.5 rounded-full transition-all', index === workoutSlide ? 'w-4 bg-brand' : 'w-1.5 bg-surface-3')} />
+            </button>
+          ))}
+        </div>
+      </section>
 
       <div className="mt-3 flex items-center gap-2 border-t border-divider pt-2 text-sm">
         <button type="button" onClick={() => like.mutate()} className={cx('flex min-h-11 items-center gap-1.5 rounded-lg px-2', item.likedByMe ? 'text-[#ff6f61]' : 'text-muted')}>

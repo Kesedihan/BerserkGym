@@ -52,10 +52,14 @@ class AuthPasswordRecoveryTest {
         auth.forgotPassword("nia@example.com");
 
         org.mockito.ArgumentCaptor<String> message = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<String> html = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(messages).sendEmail(org.mockito.ArgumentMatchers.eq("nia@example.com"),
-                org.mockito.ArgumentMatchers.eq("Recupera tu cuenta de BerserkGym"), message.capture());
+                org.mockito.ArgumentMatchers.eq("Recupera tu cuenta de BerserkGym"), message.capture(), html.capture());
         assertThat(message.getValue()).contains("https://berserkgym.example/reset-password?id=nia%40example.com&code=");
         assertThat(message.getValue()).contains("(válido 15 min)");
+        assertThat(html.getValue())
+                .contains("BerserkGym", "logoBerserk.jpeg", "Crear nueva contraseña")
+                .contains("https://berserkgym.example/reset-password?id=nia%40example.com&amp;code=");
     }
 
     @Test
@@ -67,7 +71,8 @@ class AuthPasswordRecoveryTest {
         verify(users, never()).findByPhone(org.mockito.ArgumentMatchers.anyString());
         verifyNoInteractions(resetTokens);
         verify(messages, never()).sendEmail(org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
