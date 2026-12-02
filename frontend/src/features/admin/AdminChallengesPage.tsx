@@ -92,7 +92,7 @@ export default function AdminChallengesPage() {
               ) : (
                 <div className="space-y-3">
                   {historicalChallenges.map((challenge) => (
-                    <Link key={challenge.id} to={`/community/challenges/${challenge.id}`} state={{ returnTo: '/admin/challenges' }} className="card block p-4">
+                    <Link key={challenge.id} to={`/admin/challenges/${challenge.id}`} state={{ returnTo: '/admin/challenges' }} className="card block p-4">
                       <div className="flex items-start gap-3">
                         <BadgeCheck className={`mt-1 size-5 shrink-0 ${challenge.official ? 'text-gold' : 'text-muted'}`} />
                         <div className="min-w-0 flex-1">

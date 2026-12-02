@@ -32,7 +32,7 @@ public final class ChallengeDtos {
                                long participants, double progressValue, double progressPct, boolean joined,
                                Double myProgress, boolean myCompleted, Long myRank, boolean completed, String status) {}
 
-    public record ParticipantDto(int rank, UserSummary user, double progress, boolean completed) {}
+    public record ParticipantDto(int rank, UserSummary user, double progress, boolean completed, int placementXp) {}
 
     public record ChallengeDetail(ChallengeDto challenge, List<ParticipantDto> ranking) {}
 }

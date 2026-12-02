@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { ArrowUpDown, BellRing, Check, ChevronDown, ChevronRight, Search, Send } from 'lucide-react';
+import { ArrowUpDown, BellRing, Check, ChevronDown, ChevronRight, Plus, Search, Send } from 'lucide-react';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminUsers, useUserCounts } from '@/api/hooks';
@@ -69,6 +69,11 @@ export default function UsersPage() {
     <div>
       <AdminHeader action={<AdminMenu />} />
       <PageTitle title="Socios y personal." subtitle={`${counts?.all ?? '—'} atletas registrados · Control del gimnasio`} />
+      {isAdmin && (
+        <Button block className="mt-4" icon={<Plus className="size-4" />} onClick={() => navigate('/admin/users/new')}>
+          Registrar atleta
+        </Button>
+      )}
 
       <Input className="mt-6" icon={<Search className="size-5" />} placeholder="Buscar nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
 

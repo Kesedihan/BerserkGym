@@ -20,7 +20,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,10 @@ public class ChallengeService {
 
     private static final int DEFAULT_COMMUNITY_XP = 100;
     private static final int DEFAULT_OFFICIAL_XP = 200;
+    private static final int FIRST_PLACE_XP = 100;
+    private static final int SECOND_PLACE_XP = 75;
+    private static final int THIRD_PLACE_XP = 50;
+    private static final int COMPLETION_XP = 25;
 
     private final ChallengeRepository challenges;
     private final ChallengeParticipantRepository participants;
@@ -61,11 +66,14 @@ public class ChallengeService {
 
     // ------------------------------------------------------------------ consulta
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ChallengeDto> list(AuthUser me, Scope scope, Status status) {
         LocalDate today = LocalDate.now(clock);
         Set<Long> friends = scope == Scope.PARTICIPATED ? Set.of() : new HashSet<>(friendships.friendIds(me.id()));
         List<Challenge> base = status == Status.FINISHED ? challenges.findFinished(today) : challenges.findNotFinished(today);
+        if (status == Status.FINISHED) {
+            base.forEach(challenge -> grantPlacementRewards(challenge.getId(), today));
+        }
         List<Challenge> visible;
         Map<Long, ChallengeParticipant> mine;
         if (scope == Scope.PARTICIPATED) {
@@ -111,23 +119,39 @@ public class ChallengeService {
         }).toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ChallengeDetail detail(AuthUser me, Long id) {
         Challenge c = find(id);
+        LocalDate today = LocalDate.now(clock);
+        if (c.getEndDate().isBefore(today)) {
+            grantPlacementRewards(id, today);
+        }
         var mine = participants.findByChallengeIdAndUserId(id, me.id());
         if (mine.isEmpty() && !canSee(me, c, new HashSet<>(friendships.friendIds(me.id())))) {
             throw ApiException.forbidden("Este reto es solo para amigos del creador");
         }
         var stats = participants.statsFor(List.of(id)).stream().findFirst().orElse(null);
         var mineParticipant = mine.orElse(null);
-        List<ChallengeParticipant> top = participants.ranking(id, PageRequest.of(0, 20));
+        List<ChallengeParticipant> top = participants.ranking(id, Pageable.unpaged());
         List<ParticipantDto> ranking = new ArrayList<>();
         for (int i = 0; i < top.size(); i++) {
             ChallengeParticipant p = top.get(i);
-            ranking.add(new ParticipantDto(i + 1, UserSummary.of(p.getUser()), p.getProgress(), p.isCompleted()));
+            int position = i + 1;
+            int placementXp = c.getEndDate().isBefore(today) && !c.getGoalType().isCollective()
+                    ? placementXp(position, p.isCompleted()) : 0;
+            ranking.add(new ParticipantDto(position, UserSummary.of(p.getUser()), p.getProgress(),
+                    p.isCompleted(), placementXp));
         }
         Double personalBest = personalBest(me.id(), c);
-        return new ChallengeDetail(toDto(c, stats, mineParticipant, LocalDate.now(clock), personalBest), ranking);
+        return new ChallengeDetail(toDto(c, stats, mineParticipant, today, personalBest), ranking);
+    }
+
+    @Scheduled(cron = "0 5 0 * * *", zone = "${berserk.timezone:America/Bogota}")
+    @Transactional
+    public void grantExpiredChallengePlacementRewards() {
+        LocalDate today = LocalDate.now(clock);
+        challenges.findFinishedWithoutPlacementRewards(today)
+                .forEach(challenge -> grantPlacementRewards(challenge.getId(), today));
     }
 
     // ------------------------------------------------------------------ comandos
@@ -281,6 +305,36 @@ public class ChallengeService {
         return Optional.empty();
     }
 
+    private void grantPlacementRewards(Long challengeId, LocalDate today) {
+        Challenge challenge = challenges.findByIdForPlacementReward(challengeId).orElseThrow();
+        if (!challenge.getEndDate().isBefore(today) || challenge.isPlacementRewardsGranted()) {
+            return;
+        }
+        if (!challenge.getGoalType().isCollective()) {
+            List<ChallengeParticipant> ranking = participants.ranking(challengeId, Pageable.unpaged());
+            for (int i = 0; i < ranking.size(); i++) {
+                ChallengeParticipant participant = ranking.get(i);
+                int reward = placementXp(i + 1, participant.isCompleted());
+                if (reward > 0) {
+                    xp.add(participant.getUser(), reward);
+                    notifications.notify(participant.getUser(), NotificationType.CHALLENGE_COMPLETED,
+                            "¡Resultado del reto!",
+                            "Puesto " + (i + 1) + " en «" + challenge.getName() + "». +" + reward + " XP");
+                }
+            }
+        }
+        challenge.setPlacementRewardsGranted(true);
+    }
+
+    private int placementXp(int rank, boolean completed) {
+        return switch (rank) {
+            case 1 -> FIRST_PLACE_XP;
+            case 2 -> SECOND_PLACE_XP;
+            case 3 -> THIRD_PLACE_XP;
+            default -> completed ? COMPLETION_XP : 0;
+        };
+    }
+
     private void reward(Challenge c, ChallengeParticipant p) {
         p.setCompleted(true);
         p.setCompletedAt(clock.instant());
@@ -303,7 +357,7 @@ public class ChallengeService {
     private ChallengeDto toDto(Challenge c, Object[] stats, ChallengeParticipant mine, LocalDate today,
                                Double personalBest) {
         Long myRank = mine == null ? null
-                : participants.countByChallengeIdAndProgressGreaterThan(c.getId(), mine.getProgress()) + 1;
+                : participants.countBefore(c.getId(), mine.getProgress(), mine.getJoinedAt(), mine.getId()) + 1;
         return toDto(c, stats, mine, today, personalBest, myRank);
     }
 

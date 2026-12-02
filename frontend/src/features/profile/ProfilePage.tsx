@@ -3,12 +3,11 @@ import { ChevronLeft, ChevronRight, Dumbbell, LogOut, Plus, QrCode, SlidersHoriz
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe, useProfile, usePublicProfile, useRanks, useStrength, useStreak, useTrainedExercises, useWeight } from '@/api/hooks';
-import { BodyMap } from '@/components/BodyMap';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ImageUploadField } from '@/components/ImageUpload';
 import { RankBadge } from '@/components/RankBadge';
 import { TrendChart } from '@/components/TrendChart';
-import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Segmented, Select, Sheet, SkeletonBlock } from '@/components/ui';
+import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Select, Sheet, SkeletonBlock } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { fmtMonthYear, fmtNumber, pad2, parseDate } from '@/lib/format';
@@ -18,21 +17,16 @@ import { ProfileConnectionsSheet, ProfileStories } from './ProfileSocial';
 import { ExerciseRanksCard } from './ExerciseRanksCard';
 import { WorkoutHistoryTab } from './WorkoutHistoryTab';
 import { MUSCLE_LABEL } from '@/lib/labels';
-import type { MuscleGroup } from '@/types/api';
-
-const noop = () => {};
 
 /** RF-13 / HU-06: estadísticas personales y evolución. */
 export default function ProfilePage() {
   const { data: profile, isLoading, error } = useProfile();
   const publicProfile = usePublicProfile(profile?.user.id);
   const ranks = useRanks();
-  const { data: me } = useMe();
   const { data: trainedExercises } = useTrainedExercises();
   const [months, setMonths] = useState(3);
   const [settings, setSettings] = useState(false);
   const [view, setView] = useState<'workouts' | 'stats'>('workouts');
-  const [mapSide, setMapSide] = useState<'front' | 'back'>('front');
   const [connections, setConnections] = useState<'FRIENDS' | 'FOLLOWERS' | 'FOLLOWING' | null>(null);
   const navigate = useNavigate();
   const logout = useLogout();
@@ -114,42 +108,16 @@ export default function ProfilePage() {
       </Button>
 
       <section className="card mt-4 p-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Músculos entrenados</h2>
-          <Segmented
-            size="sm"
-            className="w-36"
-            value={mapSide}
-            onChange={setMapSide}
-            options={[
-              { value: 'front', label: 'Frente' },
-              { value: 'back', label: 'Espalda' },
-            ]}
-          />
-        </div>
+        <h2 className="mb-3 font-semibold">Músculos entrenados</h2>
         {trainedExercises ? (
-          <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <div className="mx-auto w-full max-w-[230px]">
-              <BodyMap
-                ranks={ranks.data?.muscles ?? []}
-                side={mapSide}
-                sex={me?.strengthReferenceSex ?? 'M'}
-                activeMuscle={null}
-                onActiveMuscleChange={noop}
-                onMuscleClick={noop}
-                highlightedMuscles={trainedMuscles.filter((muscle): muscle is MuscleGroup => muscle !== 'CARDIO')}
-                compact
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {trainedMuscles.length ? trainedMuscles.map((muscle) => (
-                <span key={muscle} className="flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface-2 px-1.5 py-2 text-center text-[11px] font-medium leading-tight text-muted">
-                  {MUSCLE_LABEL[muscle]}
-                </span>
-              )) : (
-                <p className="col-span-3 py-4 text-center text-xs text-muted">Completa un entrenamiento para ver tus músculos.</p>
-              )}
-            </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {trainedMuscles.length ? trainedMuscles.map((muscle) => (
+              <span key={muscle} className="flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface-2 px-1.5 py-2 text-center text-[11px] font-medium leading-tight text-muted">
+                {MUSCLE_LABEL[muscle]}
+              </span>
+            )) : (
+              <p className="col-span-3 py-4 text-center text-xs text-muted">Completa un entrenamiento para ver tus músculos.</p>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-3 gap-2">

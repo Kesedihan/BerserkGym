@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, Check, Plus, Timer, Users, Zap } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useChallenges } from '@/api/hooks';
 import { useAuth } from '@/lib/auth-store';
@@ -15,16 +15,13 @@ export function ChallengesTab() {
   const canCreateOfficial = user?.role === 'ADMIN' || user?.role === 'TRAINER';
   const location = useLocation();
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
-  const [scope, setScope] = useState<'OFFICIAL' | 'COMMUNITY'>('OFFICIAL');
+  const [scope, setScope] = useState<'ALL' | 'OFFICIAL' | 'COMMUNITY'>('ALL');
   const [view, setView] = useState<'ACTIVE' | 'HISTORY'>('ACTIVE');
   const { data, isLoading, error } = useChallenges(
-    view === 'HISTORY' ? 'PARTICIPATED' : scope,
+    scope,
     view === 'HISTORY' ? 'FINISHED' : 'ACTIVE',
   );
-  const visibleChallenges = useMemo(
-    () => (data ?? []).filter((challenge) => view !== 'HISTORY' || challenge.official === (scope === 'OFFICIAL')),
-    [data, scope, view],
-  );
+  const visibleChallenges = data ?? [];
   const [creating, setCreating] = useState(false);
 
   return (
@@ -42,19 +39,20 @@ export function ChallengesTab() {
         value={scope}
         onChange={setScope}
         options={[
-          { value: 'OFFICIAL', label: <>Oficiales <span className="text-[10px] text-subtle">(Admin)</span></> },
-          { value: 'COMMUNITY', label: <>Comunidad <span className="text-[10px] text-subtle">(Usuarios)</span></> },
+          { value: 'ALL', label: 'Todos' },
+          { value: 'OFFICIAL', label: 'Oficiales' },
+          { value: 'COMMUNITY', label: 'Comunitarios' },
         ]}
       />
       </div>
       <div className="mb-1 mt-7 flex items-end justify-between">
-        <h2 className="display text-[26px]">{view === 'HISTORY' ? 'Mi historial de retos' : 'Retos activos'}</h2>
+        <h2 className="display text-[26px]">{view === 'HISTORY' ? 'Historial de retos' : 'Retos activos'}</h2>
         <span className="rounded-lg bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase text-muted">
           {visibleChallenges.length} {view === 'HISTORY' ? 'finalizados' : 'retos'}
         </span>
       </div>
       <p className="mb-4 text-xs text-muted">
-        {view === 'HISTORY' ? 'Consulta tu resultado en los retos que ya terminaron.' : 'Supera tus límites y compite con tu equipo.'}
+        {view === 'HISTORY' ? 'Consulta los resultados y la clasificación de los retos finalizados que tienes permiso para ver.' : 'Supera tus límites y compite con tu equipo.'}
       </p>
 
       {isLoading ? (
@@ -64,10 +62,10 @@ export function ChallengesTab() {
       ) : !visibleChallenges.length ? (
         <EmptyState
           title={view === 'HISTORY'
-            ? `Sin retos ${scope === 'OFFICIAL' ? 'oficiales' : 'comunitarios'} finalizados`
+            ? scope === 'ALL' ? 'Sin retos finalizados' : `Sin retos ${scope === 'OFFICIAL' ? 'oficiales' : 'comunitarios'} finalizados`
             : scope === 'OFFICIAL' ? 'Sin retos oficiales ahora' : 'Nadie ha lanzado un reto aún'}
           text={view === 'HISTORY'
-            ? 'Cuando termine un reto en el que participaste, encontrarás aquí tu resultado.'
+            ? 'Los retos finalizados aparecerán aquí según su visibilidad.'
             : scope === 'COMMUNITY' ? 'Sé el primero: crea un reto y despierta a tu comunidad.' : 'Tu gimnasio publicará aquí sus próximos retos.'}
           action={view === 'HISTORY'
             ? <Button variant="secondary" onClick={() => setView('ACTIVE')}>Ver retos activos</Button>
@@ -163,6 +161,13 @@ export function ChallengeCard({ c, returnTo }: { c: ChallengeDto; returnTo: stri
             <span className="flex items-center gap-1.5 rounded-lg bg-brand-soft px-3 py-1.5 text-sm font-semibold">
               <Check className="size-4" /> {c.status === 'FINISHED' ? finalResult : c.myCompleted ? 'Conquistado' : 'Participando'}
             </span>
+          ) : c.status === 'FINISHED' ? (
+            <button
+              onClick={() => navigate(`/community/challenges/${c.id}`, { state: { returnTo } })}
+              className="rounded-lg border border-line px-4 py-1.5 text-sm font-semibold text-muted"
+            >
+              Ver clasificación
+            </button>
           ) : (
             <button
               onClick={() => join.mutate()}

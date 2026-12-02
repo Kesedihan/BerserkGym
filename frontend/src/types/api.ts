@@ -584,7 +584,7 @@ export interface ChallengeDto {
 
 export interface ChallengeDetail {
   challenge: ChallengeDto;
-  ranking: { rank: number; user: UserSummary; progress: number; completed: boolean }[];
+  ranking: { rank: number; user: UserSummary; progress: number; completed: boolean; placementXp: number }[];
 }
 
 export type LeaderboardType = 'STRENGTH' | 'VOLUME' | 'STREAK' | 'CONSISTENCY';

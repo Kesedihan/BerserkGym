@@ -184,6 +184,7 @@ export function App() {
           <Route path="admin" element={<RequireRoles roles={['ADMIN', 'TRAINER', 'RECEPTION']}><StaffShell /></RequireRoles>}>
             <Route index element={<StaffLanding />} />
             <Route path="users" element={<UsersPage />} />
+              <Route path="users/new" element={<RequireRoles roles={['ADMIN']}><RegisterPage adminMode /></RequireRoles>} />
             <Route path="users/:id" element={<UserDetailPage />} />
             <Route path="users/:id/renewed" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><RenewalSuccessPage /></RequireRoles>} />
             <Route path="overview" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><DashboardPage /></RequireRoles>} />
@@ -197,6 +198,7 @@ export function App() {
             <Route path="settings" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><AdminSettingsPage /></RequireRoles>} />
             <Route path="medals" element={<AdminMedalsPage />} />
             <Route path="challenges" element={<RequireRoles roles={['ADMIN']}><AdminChallengesPage /></RequireRoles>} />
+            <Route path="challenges/:id" element={<RequireRoles roles={['ADMIN']}><ChallengeDetailPage /></RequireRoles>} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

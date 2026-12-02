@@ -68,6 +68,15 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest req) {
+        return issueTokens(createRegisteredUser(req), true);
+    }
+
+    @Transactional
+    public UserSummary registerForAdmin(RegisterRequest req) {
+        return UserSummary.of(createRegisteredUser(req));
+    }
+
+    private User createRegisteredUser(RegisterRequest req) {
         String phone = normalizePhone(req.phone());
         String email = req.email() == null || req.email().isBlank() ? null : req.email().trim().toLowerCase();
         String nickname = req.nickname().trim();
@@ -102,7 +111,7 @@ public class AuthService {
         u.setMemberCode(memberCode(u.getId()));
 
         weightLogs.save(new BodyWeightLog(u, req.weightKg(), LocalDate.now(clock)));
-        return issueTokens(u, true);
+        return u;
     }
 
     public static String memberCode(Long id) {

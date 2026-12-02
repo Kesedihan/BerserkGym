@@ -5,7 +5,7 @@ import { Avatar, Button, cx, ErrorBox, Field, Input, PageTitle, Stepper } from '
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { isValidColombianNationalPhone, toNationalColombianPhoneInput } from '@/lib/colombian-phone';
-import type { AuthResponse } from '@/types/api';
+import type { AuthResponse, UserSummary } from '@/types/api';
 import { AuthLayout } from './AuthLayout';
 
 const STEPS = ['Tu identidad', 'Tu cuenta', 'Tu punto de partida'];
@@ -19,7 +19,7 @@ function initials(name: string) {
 }
 
 /** RF-01 / HU-01: registro en 3 pasos. */
-export default function RegisterPage() {
+export default function RegisterPage({ adminMode = false }: { adminMode?: boolean }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<{
     fullName: string; nickname: string; phone: string; email: string; password: string;
@@ -84,9 +84,14 @@ export default function RegisterPage() {
     setError(null);
     setLoading(true);
     try {
-      const { data } = await api.post<AuthResponse>('/auth/register', { ...form, email: form.email.trim() || null });
-      setSession(data);
-      navigate('/', { replace: true });
+      if (adminMode) {
+        const { data } = await api.post<UserSummary>('/admin/users', { ...form, email: form.email.trim() });
+        navigate(`/admin/users/${data.id}`, { replace: true });
+      } else {
+        const { data } = await api.post<AuthResponse>('/auth/register', { ...form, email: form.email.trim() || null });
+        setSession(data);
+        navigate('/', { replace: true });
+      }
     } catch (err) {
       const e2 = apiError(err);
       setError(e2.code === 'PHONE_TAKEN' ? null : e2.message);
@@ -100,7 +105,10 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthLayout label="Crea tu cuenta" onBack={step > 0 ? () => setStep(step - 1) : undefined}>
+    <AuthLayout
+      label={adminMode ? 'Registrar atleta' : 'Crea tu cuenta'}
+      onBack={step > 0 ? () => setStep(step - 1) : adminMode ? () => navigate('/admin/users') : undefined}
+    >
       <form onSubmit={submit} className="flex flex-1 flex-col">
         <div className="flex items-center justify-between text-xs">
           <span className="text-muted">{STEPS[step]}</span>
@@ -114,7 +122,10 @@ export default function RegisterPage() {
 
         {step === 0 && (
           <div key="s0" className="mt-8 space-y-5">
-            <PageTitle title="Elige tu identidad." subtitle="Toda gran historia empieza con un nombre. Esta es la tuya." />
+            <PageTitle
+              title={adminMode ? 'Registra un atleta.' : 'Elige tu identidad.'}
+              subtitle={adminMode ? 'Ingresa los datos personales y el apodo que usará en BerserkGym.' : 'Toda gran historia empieza con un nombre. Esta es la tuya.'}
+            />
             <Field label="Nombre" error={fieldErrors.fullName}>
               <Input icon={<User className="size-5" />} value={form.fullName} onChange={(e) => set('fullName', e.target.value)} placeholder="Alejandro Torres" autoComplete="name" />
             </Field>
@@ -224,7 +235,10 @@ export default function RegisterPage() {
 
         {step === 2 && (
           <div key="s2" className="mt-8 space-y-4">
-            <PageTitle title="Tu punto de partida." subtitle="Cada cuerpo tiene su historia. Empecemos por conocer el tuyo." />
+            <PageTitle
+              title={adminMode ? 'Completa sus datos.' : 'Tu punto de partida.'}
+              subtitle={adminMode ? 'Confirma sus datos corporales y de referencia para configurar su perfil.' : 'Cada cuerpo tiene su historia. Empecemos por conocer el tuyo.'}
+            />
             <Field label="Fecha de nacimiento" hint="La usamos para comparar tus rangos por edad." error={fieldErrors.birthDate}>
               <Input type="date" max={maxBirthDate} value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} autoComplete="bday" />
             </Field>
@@ -293,9 +307,11 @@ export default function RegisterPage() {
         <div className="mt-auto space-y-4 pt-10">
           <ErrorBox message={error} />
           <Button type="submit" block loading={loading} disabled={!canNext} icon={<ArrowRight className="size-4" />}>
-            {step < 2 ? 'Continuar' : 'Crear mi cuenta'}
+            {step < 2 ? 'Continuar' : adminMode ? 'Registrar atleta' : 'Crear mi cuenta'}
           </Button>
-          {step === 0 ? (
+          {adminMode ? (
+            <p className="text-center text-xs text-subtle">Comparte la contraseña con el atleta de forma segura para que pueda iniciar sesión.</p>
+          ) : step === 0 ? (
             <p className="text-center text-sm text-muted">
               ¿Ya tienes cuenta?{' '}
               <Link to="/login" className="font-semibold text-[#ff6f61]">

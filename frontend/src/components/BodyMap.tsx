@@ -16,7 +16,6 @@ const RANK_COLORS = [
   '#FAFAFA', '#FAFAFA', '#FAFAFA',
 ];
 const COLORS = [BASE_COLOR, ...RANK_COLORS];
-const WORKOUT_COLOR = '#60A5FA';
 const VOLUME_COLORS = ['#155E75', '#0E7490', '#0891B2', '#0284C7', '#2563EB', '#4F46E5', '#7C3AED', '#A21CAF', '#DB2777', '#E11D48'];
 const RANK_NAMES = ['Hierro', 'Bronce', 'Plata', 'Oro', 'Rubí', 'Esmeralda', 'Diamante', 'Campeón', 'Simétrico'];
 const SUBLEVELS = ['I', 'II', 'III'];
@@ -39,7 +38,7 @@ const BODY_PARTS: Slug[] = [
 const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]>>> = {
   front: {
     ARMS: ['biceps', 'forearm'],
-    LEGS: ['quadriceps', 'hamstring', 'adductors', 'calves'],
+    LEGS: ['quadriceps', 'adductors', 'calves'],
     ABDUCTORS: ['gluteal'],
     SHOULDERS: ['deltoids'],
     CHEST: ['chest'],
@@ -53,23 +52,27 @@ const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]
   },
   back: {
     ARMS: ['triceps', 'forearm'],
-    LEGS: ['hamstring', 'quadriceps', 'adductors', 'calves'],
+    LEGS: ['hamstring', 'gluteal', 'calves'],
     ABDUCTORS: ['gluteal'],
     SHOULDERS: ['deltoids'],
     BACK: ['trapezius', 'upper-back', 'lower-back'],
+    CORE: ['lower-back'],
     TRICEPS: ['triceps'],
     FOREARMS: ['forearm'],
     GLUTES: ['gluteal'],
     HAMSTRINGS: ['hamstring'],
-    ADDUCTORS: ['adductors'],
     CALVES: ['calves'],
     NECK: ['neck'],
   },
 };
 
+export function muscleVisibleOnSide(muscle: MuscleGroup, side: BodySide) {
+  return !!MUSCLE_SLUGS[side][muscle]?.length;
+}
+
 function percentileIntensity(rank?: MuscleRank) {
   if (rank && rank.percentile === null && rank.comparisonSource === 'NONE') {
-    return 30 + Math.min(VOLUME_COLORS.length - 1, Math.max(0, rank.level - 1));
+    return COLORS.length + 1 + Math.min(VOLUME_COLORS.length - 1, Math.max(0, rank.level - 1));
   }
   if (!rank?.rankName) return 1;
   const rankIndex = RANK_NAMES.indexOf(rank.rankName);
@@ -87,8 +90,9 @@ export function BodyMap({
   activeMuscle,
   onActiveMuscleChange,
   onMuscleClick,
-  highlightedMuscles = [],
   compact = false,
+  compactTall = false,
+  highlightedMuscles = [],
 }: {
   ranks: MuscleRank[];
   side: BodySide;
@@ -96,8 +100,9 @@ export function BodyMap({
   activeMuscle: MuscleGroup | null;
   onActiveMuscleChange: (muscle: MuscleGroup | null) => void;
   onMuscleClick: (muscle: MuscleGroup) => void;
-  highlightedMuscles?: MuscleGroup[];
   compact?: boolean;
+  compactTall?: boolean;
+  highlightedMuscles?: MuscleGroup[];
 }) {
   const byMuscle = Object.fromEntries(ranks.map((rank) => [rank.muscle, rank])) as Record<MuscleGroup, MuscleRank | undefined>;
   const slugToMuscles = Object.entries(MUSCLE_SLUGS[side]).reduce<Partial<Record<Slug, MuscleGroup[]>>>((map, [muscle, slugs]) => {
@@ -110,9 +115,8 @@ export function BodyMap({
   const data = BODY_PARTS.map((slug) => {
     const muscles = slugToMuscles[slug] ?? [];
     const muscle = muscles.find((candidate) => byMuscle[candidate]);
-    const intensity = muscles.some((candidate) => highlightedMuscles.includes(candidate))
-      ? COLORS.length + 1
-      : percentileIntensity(muscle ? byMuscle[muscle] : undefined);
+    const isWorkoutMuscle = muscles.some((candidate) => highlightedMuscles.includes(candidate));
+    const intensity = isWorkoutMuscle ? COLORS.length + 1 + 4 : percentileIntensity(muscle ? byMuscle[muscle] : undefined);
     return { slug, leftSideIntensity: intensity, rightSideIntensity: intensity };
   });
   const activeSlugs = activeMuscle ? MUSCLE_SLUGS[side][activeMuscle] ?? [] : [];
@@ -121,11 +125,12 @@ export function BodyMap({
         filter: brightness(1.3) drop-shadow(0 0 8px rgba(234, 179, 8, 0.7));
       }`
     : '';
+  const minHeight = compact ? (compactTall ? 'min-h-[220px]' : 'min-h-[180px]') : 'min-h-[410px]';
 
   return (
     <div
       data-body-map
-      className={`flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-[#121212] p-2 ${compact ? 'min-h-[280px]' : 'min-h-[410px]'}`}
+      className={`flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-[#121212] p-2 ${minHeight}`}
       role="group"
       aria-label={`Mapa anatómico ${side === 'front' ? 'frontal' : 'posterior'}`}
       onMouseOver={(event) => {
@@ -150,10 +155,10 @@ export function BodyMap({
       `}</style>
       <Body
         data={data}
-        colors={[...COLORS, WORKOUT_COLOR, ...VOLUME_COLORS]}
+        colors={[...COLORS, ...VOLUME_COLORS]}
         side={side}
         gender={sex === 'F' ? 'female' : 'male'}
-        scale={compact ? 0.9 : 1.12}
+        scale={compact ? 0.68 : 1.12}
         border="#3F3F46"
         onBodyPartClick={(part) => {
           if (!part.slug) return;

@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Timer, Trash2, Users } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useChallenge } from '@/api/hooks';
-import { BackBar } from '@/components/layout/AppHeader';
+import { BackBar, getReturnTo } from '@/components/layout/AppHeader';
 import { Avatar, Badge, Button, cx, ErrorBox, ProgressBar, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
@@ -14,7 +14,9 @@ export default function ChallengeDetailPage() {
   const { data, isLoading, error } = useChallenge(id);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const me = useAuth((s) => s.user);
+  const returnTo = getReturnTo(location.state, me?.role === 'ADMIN' ? '/admin/challenges' : '/community?tab=challenges');
   const toggle = useMutation({
     mutationFn: (join: boolean) => (join ? api.post(`/challenges/${id}/join`) : api.delete(`/challenges/${id}/join`)),
     onSuccess: () => {
@@ -28,7 +30,7 @@ export default function ChallengeDetailPage() {
     onSuccess: () => {
       qc.removeQueries({ queryKey: ['challenge', id] });
       qc.invalidateQueries({ queryKey: ['challenges'] });
-      navigate('/community', { replace: true });
+      navigate(returnTo, { replace: true });
     },
   });
 
@@ -39,7 +41,7 @@ export default function ChallengeDetailPage() {
 
   return (
     <div className="pb-8">
-      <BackBar label={c.official ? 'Reto oficial' : 'Reto comunitario'} fallbackTo="/community" />
+      <BackBar label={c.official ? 'Reto oficial' : 'Reto comunitario'} fallbackTo={returnTo} />
       <Badge tone={c.official ? 'gold' : 'neutral'}>{GOAL_LABEL[c.goalType].title}</Badge>
       <h1 className="display mt-3 text-[44px]">{c.name}</h1>
       {c.description && <p className="mt-2 text-muted">{c.description}</p>}
@@ -114,6 +116,11 @@ export default function ChallengeDetailPage() {
       </div>
 
       <h2 className="display mb-3 mt-8 text-[26px]">Clasificación</h2>
+      {!c.collective && (
+        <p className="mb-3 text-xs text-muted">
+          XP extra al finalizar: 1.º +100 · 2.º +75 · 3.º +50 · resto que complete +25.
+        </p>
+      )}
       <div className="space-y-2">
         {data.ranking.map((p) => (
           <div key={p.user.id} className="card flex items-center gap-4 px-4 py-3">
@@ -124,6 +131,9 @@ export default function ChallengeDetailPage() {
             <span className="font-bold">
               {fmtNumber(p.progress)} {c.unit}
             </span>
+            {c.status === 'FINISHED' && p.placementXp > 0 && (
+              <span className="rounded-md bg-gold/10 px-2 py-1 text-xs font-semibold text-gold">+{p.placementXp} XP</span>
+            )}
           </div>
         ))}
         {!data.ranking.length && <p className="text-sm text-muted">Aún no hay participantes. ¡Sé el primero!</p>}

@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.berserkgym.challenge.Challenge.ChallengeVisibility;
 import com.berserkgym.challenge.ChallengeDtos.ChallengeDto;
+import com.berserkgym.challenge.ChallengeDtos.ParticipantDto;
 import com.berserkgym.challenge.ChallengeDtos.CreateChallengeRequest;
 import com.berserkgym.exercise.Exercise;
 import com.berserkgym.exercise.ExerciseRepository;
@@ -214,7 +215,7 @@ class ChallengeServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().myRank()).isEqualTo(3L);
         verify(participants).positionsForUser(eq(7L), eq(List.of(12L)));
-        verify(participants, never()).countByChallengeIdAndProgressGreaterThan(anyLong(), anyDouble());
+        verify(participants, never()).countBefore(anyLong(), anyDouble(), any(), any());
     }
 
     @Test
@@ -237,6 +238,8 @@ class ChallengeServiceTest {
         ChallengeParticipant participation = new ChallengeParticipant(participated, user, clock.instant());
         participation.setProgress(800.0);
         when(challenges.findFinished(today)).thenReturn(List.of(participated, createdButNotJoined));
+        when(challenges.findByIdForPlacementReward(12L)).thenReturn(Optional.of(participated));
+        when(challenges.findByIdForPlacementReward(13L)).thenReturn(Optional.of(createdButNotJoined));
         when(participants.findMine(7L, List.of(12L, 13L))).thenReturn(List.of(participation));
         when(participants.statsFor(List.of(12L))).thenReturn(List.of());
         when(participants.positionsForUser(7L, List.of(12L)))
@@ -274,6 +277,7 @@ class ChallengeServiceTest {
         challenge.setVisibility(ChallengeVisibility.FRIENDS);
         ChallengeParticipant mine = new ChallengeParticipant(challenge, user, clock.instant());
         when(challenges.findById(12L)).thenReturn(Optional.of(challenge));
+        when(challenges.findByIdForPlacementReward(12L)).thenReturn(Optional.of(challenge));
         when(participants.findByChallengeIdAndUserId(12L, 7L)).thenReturn(Optional.of(mine));
         when(participants.statsFor(List.of(12L))).thenReturn(List.of());
         when(participants.ranking(eq(12L), any())).thenReturn(List.of());
@@ -313,6 +317,7 @@ class ChallengeServiceTest {
         ChallengeParticipant mine = new ChallengeParticipant(challenge, user, clock.instant());
         mine.setProgress(140.0);
         when(challenges.findFinished(today)).thenReturn(List.of(challenge));
+        when(challenges.findByIdForPlacementReward(12L)).thenReturn(Optional.of(challenge));
         when(participants.findMine(7L, List.of(12L))).thenReturn(List.of(mine));
         when(participants.statsFor(List.of(12L))).thenReturn(List.of());
         when(participants.positionsForUser(7L, List.of(12L)))
@@ -330,6 +335,54 @@ class ChallengeServiceTest {
         assertThat(history.progressValue()).isEqualTo(140.0);
         assertThat(history.myProgress()).isEqualTo(140.0);
         assertThat(history.myRank()).isEqualTo(2L);
+    }
+
+    @Test
+    void awardsFinalPlacementXpOnlyOnceAndReturnsCompleteStandings() {
+        ChallengeRepository challenges = mock(ChallengeRepository.class);
+        ChallengeParticipantRepository participants = mock(ChallengeParticipantRepository.class);
+        FriendshipRepository friendships = mock(FriendshipRepository.class);
+        XpService xp = mock(XpService.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-11-23T12:00:00Z"), ZoneOffset.UTC);
+        LocalDate today = LocalDate.now(clock);
+        User creator = new User();
+        creator.setId(8L);
+        creator.setFullName("Creador");
+        creator.setNickname("creador");
+        Challenge challenge = challenge(12L, creator, today.minusDays(8), today.minusDays(1));
+        challenge.setGoalType(GoalType.DAYS_TRAINED);
+        List<ChallengeParticipant> finalRanking = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            User athlete = new User();
+            athlete.setId((long) i + 1);
+            athlete.setFullName("Atleta " + (i + 1));
+            athlete.setNickname("atleta" + (i + 1));
+            ChallengeParticipant participant = new ChallengeParticipant(challenge, athlete, clock.instant());
+            participant.setProgress(100 - i * 10);
+            participant.setCompleted(i != 4);
+            finalRanking.add(participant);
+        }
+        when(challenges.findById(12L)).thenReturn(Optional.of(challenge));
+        when(challenges.findByIdForPlacementReward(12L)).thenReturn(Optional.of(challenge));
+        when(friendships.friendIds(1L)).thenReturn(List.of());
+        when(participants.findByChallengeIdAndUserId(12L, 1L)).thenReturn(Optional.empty());
+        when(participants.statsFor(List.of(12L))).thenReturn(List.of());
+        when(participants.ranking(eq(12L), any())).thenReturn(finalRanking);
+        ChallengeService service = new ChallengeService(
+                challenges, participants, mock(ExerciseRepository.class), mock(UserRepository.class),
+                friendships, xp, mock(NotificationService.class),
+                mock(WorkoutSetRepository.class), clock);
+
+        var result = service.detail(new AuthUser(1L, Role.USER), 12L);
+        service.detail(new AuthUser(1L, Role.USER), 12L);
+
+        assertThat(result.ranking()).extracting(ParticipantDto::rank).containsExactly(1, 2, 3, 4, 5);
+        assertThat(result.ranking()).extracting(ParticipantDto::placementXp).containsExactly(100, 75, 50, 25, 0);
+        verify(xp).add(finalRanking.get(0).getUser(), 100);
+        verify(xp).add(finalRanking.get(1).getUser(), 75);
+        verify(xp).add(finalRanking.get(2).getUser(), 50);
+        verify(xp).add(finalRanking.get(3).getUser(), 25);
+        verify(xp, never()).add(finalRanking.get(4).getUser(), 0);
     }
 
     @Test

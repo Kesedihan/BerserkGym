@@ -25,10 +25,18 @@ public interface ChallengeParticipantRepository extends JpaRepository<ChallengeP
     @Query("select coalesce(sum(p.progress), 0) from ChallengeParticipant p where p.challenge.id = :challengeId")
     double sumProgress(@Param("challengeId") Long challengeId);
 
-    @Query("select p from ChallengeParticipant p join fetch p.user where p.challenge.id = :challengeId order by p.progress desc, p.joinedAt asc")
+    @Query("select p from ChallengeParticipant p join fetch p.user where p.challenge.id = :challengeId order by p.progress desc, p.joinedAt asc, p.id asc")
     List<ChallengeParticipant> ranking(@Param("challengeId") Long challengeId, Pageable pageable);
 
-    long countByChallengeIdAndProgressGreaterThan(Long challengeId, double progress);
+    @Query("""
+            select count(p) from ChallengeParticipant p
+            where p.challenge.id = :challengeId and (
+              p.progress > :progress or
+              (p.progress = :progress and (p.joinedAt < :joinedAt or (p.joinedAt = :joinedAt and p.id < :participantId)))
+            )
+            """)
+    long countBefore(@Param("challengeId") Long challengeId, @Param("progress") double progress,
+                     @Param("joinedAt") java.time.Instant joinedAt, @Param("participantId") Long participantId);
 
     long countByUserIdAndCompletedTrue(Long userId);
 
@@ -42,7 +50,11 @@ public interface ChallengeParticipantRepository extends JpaRepository<ChallengeP
     @Query("""
             select mine.challenge.id, count(ahead)
             from ChallengeParticipant mine left join ChallengeParticipant ahead
-              on ahead.challenge.id = mine.challenge.id and ahead.progress > mine.progress
+              on ahead.challenge.id = mine.challenge.id and (
+                ahead.progress > mine.progress or
+                (ahead.progress = mine.progress and
+                  (ahead.joinedAt < mine.joinedAt or (ahead.joinedAt = mine.joinedAt and ahead.id < mine.id)))
+              )
             where mine.user.id = :userId and mine.challenge.id in :ids
             group by mine.challenge.id
             """)

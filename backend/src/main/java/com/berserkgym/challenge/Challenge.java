@@ -67,6 +67,9 @@ public class Challenge {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "placement_rewards_granted", nullable = false)
+    private boolean placementRewardsGranted;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

@@ -2,16 +2,19 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, CalendarCheck, CheckCircle2, Clock, Dumbbell, Lock, Send, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useAdminUser, useMembershipPricing } from '@/api/hooks';
+import { useAdminUser, useMembershipPricing, usePublicAttendance, usePublicProfile, usePublicRanks } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
 import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Sheet, SkeletonBlock, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
-import { fmtDate, fmtDateLong, fmtMoney, fmtTime } from '@/lib/format';
+import { fmtDate, fmtDateLong, fmtMoney, fmtNumber, fmtTime } from '@/lib/format';
 import { MEMBERSHIP_TERM_LABEL, PAYMENT_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
 import { useAuth } from '@/lib/auth-store';
 import type { AdminUserDetail, MembershipTerm, PaymentMethod, RenewalResult, Role } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
 import { STATUS_TONE } from './UsersPage';
+import { WeightCard, StrengthCard } from '../profile/ProfilePage';
+import { ExerciseRanksCard } from '../profile/ExerciseRanksCard';
+import { WorkoutHistoryTab } from '../profile/WorkoutHistoryTab';
 
 function expiryForTerm(base: Date, term: MembershipTerm) {
   const expiry = new Date(base);
@@ -33,6 +36,13 @@ export default function UserDetailPage() {
   const id = Number(useParams().id);
   const { data: u, isLoading, error } = useAdminUser(id);
   const isAdmin = useAuth((s) => s.user?.role === 'ADMIN');
+  const isTrainer = useAuth((s) => s.user?.role === 'TRAINER');
+  const progressProfileId = (isAdmin || isTrainer) && u?.user.athleteAccess && Number.isSafeInteger(id) && id > 0
+    ? id
+    : undefined;
+  const progressProfile = usePublicProfile(progressProfileId);
+  const progressRanks = usePublicRanks(progressProfileId);
+  const attendance = usePublicAttendance(progressProfileId, 6);
   const isReception = useAuth((s) => s.user?.role === 'RECEPTION');
   const { data: pricing, error: pricingError } = useMembershipPricing(isAdmin || isReception);
   const [method, setMethod] = useState<PaymentMethod>('CARD');
@@ -392,6 +402,52 @@ export default function UserDetailPage() {
           <p className="mt-2 text-sm text-muted">Aún no hay visitas registradas.</p>
         )}
       </section>
+      {(isAdmin || isTrainer) && u.user.athleteAccess && (
+        <section className="mt-8 space-y-4">
+          <div>
+            <h2 className="display text-[26px]">Progreso del atleta</h2>
+            <p className="mt-1 text-xs text-muted">Peso, fuerza por ejercicio, entrenamientos y días de asistencia.</p>
+          </div>
+          {progressProfile.error && <ErrorBox message={apiError(progressProfile.error).message} />}
+          {progressProfile.data && (
+            <div className="card flex items-center justify-between p-4">
+              <span className="text-sm text-muted">Peso actual registrado</span>
+              <span className="display text-3xl">
+                {progressProfile.data.weightKg != null ? `${fmtNumber(progressProfile.data.weightKg, 1)} kg` : '—'}
+              </span>
+            </div>
+          )}
+          <WeightCard months={6} profileId={u.user.id} />
+          <ExerciseRanksCard
+            lifts={progressRanks.data?.strengthLifts}
+            isLoading={progressRanks.isLoading}
+            error={progressRanks.error}
+          />
+          <StrengthCard months={6} profileId={u.user.id} />
+          <div className="card p-4">
+            <h3 className="font-semibold">Días que fue al gimnasio</h3>
+            <p className="mt-1 text-xs text-muted">Asistencias y días de entrenamiento en los últimos 6 meses.</p>
+            {attendance.isLoading && <p className="mt-3 text-sm text-muted">Cargando asistencias…</p>}
+            {attendance.error && <div className="mt-3"><ErrorBox message={apiError(attendance.error).message} /></div>}
+            {attendance.data?.length ? (
+              <>
+                <p className="mt-3 text-sm font-semibold">{attendance.data.length} días registrados</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {attendance.data.slice().reverse().map((day) => (
+                    <span key={day} className="rounded-full bg-surface-2 px-3 py-1.5 text-xs text-muted">{fmtDate(day)}</span>
+                  ))}
+                </div>
+              </>
+            ) : !attendance.isLoading && !attendance.error ? (
+              <p className="mt-3 text-sm text-muted">No hay visitas registradas en este periodo.</p>
+            ) : null}
+          </div>
+          <div>
+            <h3 className="mb-3 font-semibold">Entrenamientos realizados</h3>
+            <WorkoutHistoryTab key={u.user.id} profileId={u.user.id} sex={progressProfile.data?.strengthReferenceSex} />
+          </div>
+        </section>
+      )}
       {(u.user.role === 'ADMIN' || u.user.role === 'TRAINER') && (
         <Button variant="secondary" block className="mt-4" onClick={() => navigate(`/admin/routines/new?athlete=${u.user.id}`)} icon={<Dumbbell className="size-4" />}>
           Crear y asignar rutina

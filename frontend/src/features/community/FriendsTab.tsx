@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
-import { useDeferredValue, useRef, useState } from 'react';
+import { Check, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
+import { useDeferredValue, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAthleteSearch, useFeed, useFriendRankComparison, useFriends } from '@/api/hooks';
-import { BodyMap } from '@/components/BodyMap';
+import { BodyMap, muscleVisibleOnSide } from '@/components/BodyMap';
 import { Avatar, Button, cx, EmptyState, ErrorBox, Input, Segmented, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
@@ -245,13 +245,12 @@ function RankComparisonPanel({ comparison, friendName }: { comparison: RankCompa
 
 function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: boolean; returnTo: string }) {
   const qc = useQueryClient();
-  const workoutSlidesRef = useRef<HTMLDivElement>(null);
   const [comment, setComment] = useState('');
   const [comments, setComments] = useState<CommentDto[] | null>(null);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
-  const [workoutSlide, setWorkoutSlide] = useState(0);
   const [bodySide, setBodySide] = useState<'front' | 'back'>('front');
+  const [showAllExercises, setShowAllExercises] = useState(false);
   const meId = useAuth((s) => s.user?.id);
   const like = useMutation({
     mutationFn: () => api.post<{ liked: boolean; likes: number }>(`/feed/${item.id}/like`).then((r) => r.data),
@@ -297,149 +296,138 @@ function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: bool
   const shownComments = comments ?? item.latestComments;
   const exercises = item.exercises ?? item.routine?.exercises ?? [];
   const exerciseMuscles = [...new Set(exercises.map((exercise) => exercise.muscleGroup)
-    .filter((muscle): muscle is MuscleGroup => !!muscle))];
-  const workoutSlides = [
-    ...(item.photoUrls.length ? ['photos'] : []),
-    ...(exercises.length ? ['exercises', 'muscles'] : []),
-  ];
-  const goToWorkoutSlide = (index: number) => {
-    const slides = workoutSlidesRef.current;
-    if (!slides) return;
-    slides.scrollTo({ left: slides.clientWidth * index, behavior: 'smooth' });
-    setWorkoutSlide(index);
-  };
+    .filter((muscle): muscle is MuscleGroup => !!muscle && muscle !== 'CARDIO'))];
+  const totalSets = exercises.reduce((sum, exercise) => sum + exercise.sets, 0);
+  const visibleExercises = showAllExercises ? exercises : exercises.slice(0, 4);
+  const hasOppositeOnlyMuscles = exerciseMuscles.some((muscle) =>
+    muscleVisibleOnSide(muscle, bodySide === 'front' ? 'back' : 'front')
+    && !muscleVisibleOnSide(muscle, bodySide),
+  );
 
   return (
-    <article className="card p-4 animate-fade-up">
+    <article className="card overflow-hidden p-3.5 animate-fade-up sm:p-4">
       <header className="flex items-center gap-3">
         <Link to={`/users/${item.author.id}`} state={{ returnTo }} aria-label={`Ver perfil de ${item.author.nickname}`}>
           <Avatar initials={item.author.initials} url={item.author.avatarUrl} />
         </Link>
         <div className="min-w-0 flex-1">
-          <Link to={`/users/${item.author.id}`} state={{ returnTo }} className="block truncate font-semibold">{item.mine ? 'Tú' : item.author.nickname}</Link>
-          <div className="text-xs text-muted">{timeAgo(item.finishedAt)} · BerserkGym</div>
-          <span className="mt-1 inline-flex rounded-full border border-gold/20 bg-gold-soft/20 px-2 py-0.5 text-[10px] font-semibold text-gold">
-            {item.authorLevel}
-          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <Link to={`/users/${item.author.id}`} state={{ returnTo }} className="max-w-full truncate font-semibold">{item.mine ? 'Tú' : item.author.nickname}</Link>
+            <span className="inline-flex shrink-0 rounded-full border border-gold/20 bg-gold-soft/20 px-2 py-0.5 text-[10px] font-semibold text-gold">
+              {item.authorLevel}
+            </span>
+          </div>
+          <div className="mt-0.5 text-xs text-muted">{timeAgo(item.finishedAt)}</div>
         </div>
       </header>
-      <h3 className={cx('display mt-4', expanded ? 'text-[30px]' : 'text-xl')}>{item.title}</h3>
-      {item.note && <p className="mt-1 text-sm text-muted">{item.note}</p>}
-      {workoutSlides.length > 0 && (
-        <section className="mt-3 overflow-hidden rounded-xl border border-line bg-surface-2" aria-label="Detalles del entrenamiento">
-          <div className="flex min-h-11 items-center justify-between gap-2 px-3">
-            <span className="text-xs font-semibold text-muted">
-              {workoutSlides[workoutSlide] === 'photos' ? 'Fotos' : workoutSlides[workoutSlide] === 'exercises' ? 'Ejercicios realizados' : 'Músculos entrenados'}
-              {workoutSlides[workoutSlide] === 'exercises' && item.routine ? ` · ${item.routine.name}` : ''}
-            </span>
-            {workoutSlides.length > 1 && (
-              <div className="flex items-center gap-1">
-                <button type="button" onClick={() => goToWorkoutSlide(Math.max(0, workoutSlide - 1))} disabled={workoutSlide === 0} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface disabled:opacity-40" aria-label="Detalle anterior">
-                  <ChevronLeft className="size-4" />
-                </button>
-                <span className="min-w-8 text-center text-[10px] text-subtle">{workoutSlide + 1}/{workoutSlides.length}</span>
-                <button type="button" onClick={() => goToWorkoutSlide(Math.min(workoutSlides.length - 1, workoutSlide + 1))} disabled={workoutSlide === workoutSlides.length - 1} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface disabled:opacity-40" aria-label="Detalle siguiente">
-                  <ChevronRight className="size-4" />
-                </button>
-              </div>
-            )}
+      <h3 className={cx('display mt-3', expanded ? 'text-[27px]' : 'text-xl')}>{item.title}</h3>
+      {item.note && <p className="mt-1 text-sm leading-relaxed text-muted">{item.note}</p>}
+
+      <div className="mt-3 grid grid-cols-3 divide-x divide-divider rounded-xl bg-surface-2 py-2.5">
+        <div className="min-w-0 px-2.5">
+          <div className="truncate text-base font-bold tabular-nums sm:text-lg">{item.durationMin} min</div>
+          <div className="text-[10px] leading-tight text-muted sm:text-xs">Duración</div>
+        </div>
+        <div className="min-w-0 px-2.5">
+          <div className="truncate text-base font-bold tabular-nums sm:text-lg">{fmtKg(item.totalVolumeKg)}</div>
+          <div className="text-[10px] leading-tight text-muted sm:text-xs">Volumen total</div>
+        </div>
+        <div className="min-w-0 px-2.5">
+          <div className="truncate text-base font-bold tabular-nums sm:text-lg">{item.exerciseCount} / {totalSets}</div>
+          <div className="text-[10px] leading-tight text-muted sm:text-xs">Ejercicios / series</div>
+        </div>
+      </div>
+
+      {!!item.photoUrls.length && (
+        <div className="no-scrollbar mt-3 flex snap-x gap-2 overflow-x-auto rounded-xl bg-[#121212] p-1.5" aria-label="Fotos del entrenamiento">
+          {item.photoUrls.map((url, index) => (
+            <img
+              key={url}
+              src={url}
+              alt={`Foto ${index + 1} del entrenamiento ${item.title}`}
+              loading="lazy"
+              className="aspect-[4/3] max-h-[340px] w-[82%] shrink-0 snap-center rounded-lg object-cover sm:w-[min(82%,440px)]"
+            />
+          ))}
+        </div>
+      )}
+
+      {!!exercises.length && (
+        <section className="mt-3">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold text-muted">Ejercicios realizados</h4>
+            {item.routine && <span className="truncate text-[10px] text-subtle">{item.routine.name}</span>}
           </div>
-          <div
-            ref={workoutSlidesRef}
-            className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
-            onScroll={(event) => {
-              const { scrollLeft, clientWidth } = event.currentTarget;
-              if (clientWidth) setWorkoutSlide(Math.min(workoutSlides.length - 1, Math.round(scrollLeft / clientWidth)));
-            }}
-          >
-            {workoutSlides.map((slide) => (
-              <div key={slide} className="w-full shrink-0 snap-center p-3">
-                {slide === 'photos' ? (
-                  <div className={cx('grid gap-2', item.photoUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
-                    {item.photoUrls.map((url, index) => (
-                      <img key={url} src={url} alt={`Foto ${index + 1} del entrenamiento ${item.title}`} loading="lazy" className="max-h-72 min-h-40 w-full rounded-lg object-cover" />
-                    ))}
-                  </div>
-                ) : slide === 'exercises' ? (
-                  <ul className="divide-y divide-divider text-sm">
-                    {exercises.map((exercise, index) => (
-                      <li key={`${exercise.name}-${index}`} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
-                        <span className="min-w-0 flex-1 break-words font-medium">{exercise.name}</span>
-                        <span className="shrink-0 text-xs text-muted">
-                          {exercise.sets} series · {exercise.reps} reps{exercise.weightKg ? ` · máx. ${fmtKg(exercise.weightKg)}` : ''}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="text-xs text-muted">{exerciseMuscles.length ? `${exerciseMuscles.length} grupos` : 'Sin grupos musculares registrados'}</span>
-                      <div className="flex items-center gap-1 rounded-lg bg-surface px-1">
-                        <button type="button" onClick={() => setBodySide('front')} aria-pressed={bodySide === 'front'} className={cx('min-h-9 rounded-md px-2 text-[10px] font-semibold', bodySide === 'front' ? 'bg-surface-3 text-ink' : 'text-muted')}>Frente</button>
-                        <button type="button" onClick={() => setBodySide('back')} aria-pressed={bodySide === 'back'} className={cx('min-h-9 rounded-md px-2 text-[10px] font-semibold', bodySide === 'back' ? 'bg-surface-3 text-ink' : 'text-muted')}>Espalda</button>
-                      </div>
-                    </div>
-                    <div className="mx-auto max-w-[220px]">
-                      <BodyMap
-                        ranks={[]}
-                        side={bodySide}
-                        activeMuscle={null}
-                        onActiveMuscleChange={noop}
-                        onMuscleClick={noop}
-                        highlightedMuscles={exerciseMuscles.filter((muscle) => muscle !== 'CARDIO')}
-                        compact
-                      />
-                    </div>
-                    {exerciseMuscles.length > 0 && (
-                      <div className="mt-2 grid grid-cols-3 gap-1.5">
-                        {exerciseMuscles.map((muscle) => (
-                          <span key={muscle} className="rounded-lg bg-surface px-1.5 py-1.5 text-center text-[10px] leading-tight text-muted">{MUSCLE_LABEL[muscle]}</span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+          <ul className="divide-y divide-divider rounded-xl border border-line px-3">
+            {visibleExercises.map((exercise, index) => (
+              <li key={`${exercise.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
+                <span className="min-w-0 truncate font-medium">{exercise.name}</span>
+                <span className="text-right text-[11px] tabular-nums text-muted sm:text-xs">
+                  {exercise.sets} × {exercise.reps} · {exercise.weightKg ? `máx. ${fmtKg(exercise.weightKg)}` : 'sin peso'}
+                </span>
+              </li>
             ))}
-          </div>
-          {workoutSlides.length > 1 && (
-            <div className="flex justify-center gap-1.5 pb-2" aria-hidden="true">
-              {workoutSlides.map((slide, index) => (
-                <span key={slide} className={cx('size-1.5 rounded-full transition-colors', index === workoutSlide ? 'bg-brand' : 'bg-surface-3')} />
-              ))}
-            </div>
+          </ul>
+          {exercises.length > 4 && (
+            <button
+              type="button"
+              onClick={() => setShowAllExercises((value) => !value)}
+              aria-expanded={showAllExercises}
+              className="mt-1 min-h-11 px-2 text-xs font-semibold text-brand hover:text-ink"
+            >
+              {showAllExercises ? 'Mostrar menos' : `Ver los ${exercises.length} ejercicios`}
+            </button>
           )}
         </section>
       )}
 
-      {expanded ? (
-        <div className="mt-4 grid grid-cols-3 gap-2 border-b border-divider pb-4">
-          <div>
-            <div className="text-xl font-bold">{item.durationMin} min</div>
-            <div className="text-xs text-muted">Duración</div>
+      {!!exerciseMuscles.length && (
+        <section className="mt-3 rounded-xl border border-line bg-surface-2 p-2.5">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-muted">Músculos entrenados</span>
+            <div className="flex items-center gap-1 rounded-lg bg-surface p-0.5">
+              {(['front', 'back'] as const).map((side) => (
+                <button
+                  key={side}
+                  type="button"
+                  onClick={() => setBodySide(side)}
+                  aria-pressed={bodySide === side}
+                  className={cx('relative min-h-9 rounded-md px-2.5 text-[10px] font-semibold', bodySide === side ? 'bg-surface-3 text-ink' : 'text-muted')}
+                >
+                  {side === 'front' ? 'Frente' : 'Espalda'}
+                  {hasOppositeOnlyMuscles && side !== bodySide && (
+                    <span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-brand" aria-label="Hay músculos en esta vista" />
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
-          <div>
-            <div className="text-xl font-bold">{fmtKg(item.totalVolumeKg)}</div>
-            <div className="text-xs text-muted">Volumen</div>
+          <div className="flex max-h-[190px] items-center gap-2">
+            <div className="w-[36%] max-w-[145px] shrink-0">
+              <BodyMap
+                ranks={[]}
+                side={bodySide}
+                activeMuscle={null}
+                onActiveMuscleChange={noop}
+                onMuscleClick={noop}
+                highlightedMuscles={exerciseMuscles}
+                compact
+              />
+            </div>
+            <div className="flex min-w-0 flex-wrap gap-1.5">
+              {exerciseMuscles.map((muscle) => (
+                <span key={muscle} className="rounded-full bg-surface px-2 py-1 text-[10px] leading-tight text-muted">{MUSCLE_LABEL[muscle]}</span>
+              ))}
+            </div>
           </div>
-          <div className="text-right">
-            <div className={cx('text-xl font-bold', item.prWeightKg ? 'text-gold' : 'text-subtle')}>{item.prWeightKg ? fmtKg(item.prWeightKg) : '—'}</div>
-            <div className="text-xs text-muted">{item.prWeightKg ? `Récord · ${item.prExerciseName}` : 'Sin récord'}</div>
-          </div>
-        </div>
-      ) : (
-        <p className="mt-2 text-sm">
-          {item.durationMin} min · {item.exerciseCount} ejercicios · {fmtKg(item.totalVolumeKg)} levantados
-          {item.prWeightKg ? <span className="text-gold"> · PR {fmtKg(item.prWeightKg)}</span> : null}
-        </p>
+        </section>
       )}
 
-      <div className="mt-3 flex items-center gap-5 text-sm">
-        <button type="button" onClick={() => like.mutate()} className={cx('flex min-h-11 items-center gap-1.5', item.likedByMe ? 'text-[#ff6f61]' : 'text-muted')}>
+      <div className="mt-3 flex items-center gap-2 border-t border-divider pt-2 text-sm">
+        <button type="button" onClick={() => like.mutate()} className={cx('flex min-h-11 items-center gap-1.5 rounded-lg px-2', item.likedByMe ? 'text-[#ff6f61]' : 'text-muted')}>
           <Heart className={cx('size-5', item.likedByMe && 'fill-current')} /> {item.likes}
         </button>
-        <button type="button" onClick={loadComments} disabled={commentsLoading} aria-expanded={!!comments} aria-busy={commentsLoading} className="flex min-h-11 items-center gap-1.5 text-muted disabled:opacity-50">
+        <button type="button" onClick={loadComments} disabled={commentsLoading} aria-expanded={!!comments} aria-busy={commentsLoading} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-muted disabled:opacity-50">
           <MessageCircle className="size-5" /> {commentsLoading ? 'Cargando...' : `${item.commentsCount} comentarios`}
         </button>
       </div>
