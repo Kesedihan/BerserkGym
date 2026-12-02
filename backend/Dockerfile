@@ -1,5 +1,5 @@
 # ---- Frontend build ----
-FROM node:20-alpine AS frontend-build
+FROM node:22-alpine AS frontend-build
 WORKDIR /workspace/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -24,6 +24,6 @@ WORKDIR /app
 RUN useradd --system --uid 1001 berserk
 COPY --from=backend-build /app/app.jar app.jar
 USER berserk
-EXPOSE 8080
+EXPOSE 10000
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+UseSerialGC"
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
