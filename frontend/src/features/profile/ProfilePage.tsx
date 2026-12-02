@@ -16,14 +16,12 @@ import type { Me } from '@/types/api';
 import { ProfileConnectionsSheet, ProfileStories } from './ProfileSocial';
 import { ExerciseRanksCard } from './ExerciseRanksCard';
 import { WorkoutHistoryTab } from './WorkoutHistoryTab';
-import { MUSCLE_LABEL } from '@/lib/labels';
 
 /** RF-13 / HU-06: estadísticas personales y evolución. */
 export default function ProfilePage() {
   const { data: profile, isLoading, error } = useProfile();
   const publicProfile = usePublicProfile(profile?.user.id);
   const ranks = useRanks();
-  const { data: trainedExercises } = useTrainedExercises();
   const [months, setMonths] = useState(3);
   const [settings, setSettings] = useState(false);
   const [view, setView] = useState<'workouts' | 'stats'>('workouts');
@@ -36,8 +34,6 @@ export default function ProfilePage() {
 
   const lvl = profile.level;
   const percentileRank = ranks.data?.overallRank;
-  const trainedMuscles = [...new Set((trainedExercises ?? []).map((exercise) => exercise.muscleGroup))]
-    .sort((a, b) => MUSCLE_LABEL[a].localeCompare(MUSCLE_LABEL[b], 'es'));
   return (
     <div>
       <AppHeader
@@ -106,25 +102,6 @@ export default function ProfilePage() {
       <Button variant="secondary" size="md" block className="mt-3" icon={<QrCode className="size-4" />} onClick={() => navigate('/pass')}>
         Pase de ingreso
       </Button>
-
-      <section className="card mt-4 p-4">
-        <h2 className="mb-3 font-semibold">Músculos entrenados</h2>
-        {trainedExercises ? (
-          <div className="grid grid-cols-3 gap-1.5">
-            {trainedMuscles.length ? trainedMuscles.map((muscle) => (
-              <span key={muscle} className="flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface-2 px-1.5 py-2 text-center text-[11px] font-medium leading-tight text-muted">
-                {MUSCLE_LABEL[muscle]}
-              </span>
-            )) : (
-              <p className="col-span-3 py-4 text-center text-xs text-muted">Completa un entrenamiento para ver tus músculos.</p>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-2">
-            {Array.from({ length: 6 }, (_, index) => <SkeletonBlock key={index} className="h-10" />)}
-          </div>
-        )}
-      </section>
 
       <div className="mt-5 grid grid-cols-2 rounded-2xl border border-line bg-surface p-1">
         <button

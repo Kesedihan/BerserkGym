@@ -1,7 +1,7 @@
 import { Calendar, ChevronDown, Crown, Dumbbell, Flame, Lock, Mountain, Scale, Shield, Star, Swords, Users, Weight, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useMe, useMuscleExercises, useRanks } from '@/api/hooks';
-import { BodyMap, MUSCLE_RANK_LEGEND, MUSCLE_VOLUME_LEGEND } from '@/components/BodyMap';
+import { BodyMap, MUSCLE_RANK_LEGEND } from '@/components/BodyMap';
 import { LevelCard } from '@/components/gamification';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsButton } from '@/components/NotificationsButton';
@@ -137,7 +137,7 @@ export default function RanksPage() {
           <div className="flex items-center gap-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Rangos musculares</span>
             <InfoPopover label="Información sobre rangos y colores">
-              <p>Los colores cálidos muestran rangos comparativos; cada rango tiene subniveles I, II y III. Si no hay cohorte, la escala azul-violeta representa tu nivel de volumen.</p>
+              <p>Los colores muestran rangos comparativos; cada rango tiene subniveles I, II y III. Si no hay cohorte comparativa, la silueta se mantiene neutra; el nivel de volumen aparece en el detalle del músculo.</p>
               <div className="mt-3 grid grid-cols-2 gap-1">
                 {MUSCLE_RANK_LEGEND.map((rank) => (
                   <span key={rank.label} className="flex items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1">
@@ -146,16 +146,6 @@ export default function RanksPage() {
                   </span>
                 ))}
               </div>
-              {data.muscles.some((muscle) => muscle.percentile === null && muscle.comparisonSource === 'NONE') && (
-                <div className="mt-2 grid grid-cols-2 gap-1">
-                  {MUSCLE_VOLUME_LEGEND.map((level) => (
-                    <span key={level.label} className="flex items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1">
-                      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: level.color }} />
-                      {level.label}
-                    </span>
-                  ))}
-                </div>
-              )}
             </InfoPopover>
           </div>
           <div className="flex flex-wrap items-center gap-2">

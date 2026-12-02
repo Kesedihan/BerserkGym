@@ -109,7 +109,8 @@ public class DefaultMessageSender implements MessageSender {
                     .build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                log.error("Gmail API rechazó el envío (HTTP {}).", response.statusCode());
+                log.error("Gmail API rechazó el envío (HTTP {}). Detalle: {}",
+                        response.statusCode(), googleErrorDetails(response.body()));
                 throw emailDeliveryFailed();
             }
         } catch (IOException | MessagingException | JacksonException e) {
@@ -134,7 +135,8 @@ public class DefaultMessageSender implements MessageSender {
                 .build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            log.error("Google OAuth rechazó la renovación del token (HTTP {}).", response.statusCode());
+            log.error("Google OAuth rechazó la renovación del token (HTTP {}). Detalle: {}",
+                    response.statusCode(), googleErrorDetails(response.body()));
             throw emailDeliveryFailed();
         }
         JsonNode tokenResponse = objectMapper.readTree(response.body());
@@ -144,6 +146,26 @@ public class DefaultMessageSender implements MessageSender {
             throw emailDeliveryFailed();
         }
         return accessToken.asText();
+    }
+
+    String googleErrorDetails(String responseBody) {
+        try {
+            JsonNode error = objectMapper.readTree(responseBody).path("error");
+            if (error.isMissingNode() || error.isNull()) return "Google no incluyó detalles";
+
+            String status = error.path("status").asText("");
+            String reason = error.path("errors").path(0).path("reason").asText("");
+            String message = error.path("message").asText("");
+            String details = String.join(" · ", java.util.stream.Stream.of(status, reason, message)
+                    .filter(value -> !value.isBlank())
+                    .toList());
+            String safeDetails = details.replaceAll("[\\r\\n\\t]", " ");
+            return safeDetails.isBlank()
+                    ? "Google no incluyó detalles"
+                    : safeDetails.substring(0, Math.min(safeDetails.length(), 400));
+        } catch (JacksonException e) {
+            return "Google devolvió una respuesta de error no JSON";
+        }
     }
 
     private String encodeMimeMessage(String to, String subject, String text)

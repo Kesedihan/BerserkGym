@@ -27,7 +27,6 @@ export const MUSCLE_RANK_LEGEND = RANK_NAMES.flatMap((name, rankIndex) =>
         color: RANK_COLORS[rankIndex * 3 + sublevelIndex],
       })),
 );
-export const MUSCLE_VOLUME_LEGEND = VOLUME_COLORS.map((color, index) => ({ label: `Nivel ${index + 1}`, color }));
 const BODY_PARTS: Slug[] = [
   'abs', 'adductors', 'ankles', 'biceps', 'calves', 'chest', 'deltoids', 'feet',
   'forearm', 'gluteal', 'hamstring', 'hands', 'hair', 'head', 'knees',
@@ -71,9 +70,6 @@ export function muscleVisibleOnSide(muscle: MuscleGroup, side: BodySide) {
 }
 
 function percentileIntensity(rank?: MuscleRank) {
-  if (rank && rank.percentile === null && rank.comparisonSource === 'NONE') {
-    return COLORS.length + 1 + Math.min(VOLUME_COLORS.length - 1, Math.max(0, rank.level - 1));
-  }
   if (!rank?.rankName) return 1;
   const rankIndex = RANK_NAMES.indexOf(rank.rankName);
   if (rankIndex < 0) return 1;
