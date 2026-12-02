@@ -1,11 +1,18 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ADMIN_NAV, ADMIN_TOOLS, ATHLETE_NAV, RECEPTION_NAV, RECEPTION_TOOLS, Shell, TRAINER_NAV } from './components/layout/Shell';
-import { Spinner } from './components/ui';
+import { Button, ErrorBox, Sheet, Spinner } from './components/ui';
 import { ProfileSetupGate } from './components/ProfileSetupGate';
 import { useAuth } from './lib/auth-store';
-import { isNative, registerPush } from './lib/native';
+import {
+  deleteUserReadCache,
+  getPersistedQuerySnapshots,
+  persistQuerySnapshot,
+  queryCacheNamespace,
+} from './lib/offline-storage';
+import { getPushPermissionStatus, isNative, platform, registerPush, requestPushPermission, type PushPermissionStatus } from './lib/native';
+import { unregisterWebPush } from './lib/web-push';
 import { PwaManager } from './components/PwaManager';
 import { OfflineSyncStatus } from './components/OfflineSyncStatus';
 import type { Role } from './types/api';
@@ -50,7 +57,7 @@ function homeForUser(user: { role: Role }) {
 function RequireRoles({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { accessToken, user } = useAuth();
   const location = useLocation();
-  if (!accessToken || !user) return <Navigate to="/welcome" replace state={{ from: location.pathname }} />;
+  if (!accessToken || !user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   const allowed = roles.some((role) => role === user.role || (role === 'USER' && user.athleteAccess));
   if (!allowed) return <Navigate to={homeForUser(user)} replace />;
   return <>{children}</>;
@@ -89,19 +96,77 @@ function PushRouterEffects() {
   const userId = useAuth((s) => s.user?.id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [permissionState, setPermissionState] = useState<PushPermissionStatus>('unavailable');
+  const [permissionOpen, setPermissionOpen] = useState(false);
+  const [requestingPermission, setRequestingPermission] = useState(false);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
+
+  const handlePushAction = useCallback((url: string) => {
+    const destination = new URL(url, window.location.origin);
+    if (destination.origin === window.location.origin) {
+      navigate(`${destination.pathname}${destination.search}${destination.hash}`);
+    } else {
+      window.location.assign(destination.href);
+    }
+  }, [navigate]);
 
   useEffect(() => {
-    if (userId) {
-      void registerPush((url) => {
-        const destination = new URL(url, window.location.origin);
-        if (destination.origin === window.location.origin) {
-          navigate(`${destination.pathname}${destination.search}${destination.hash}`);
-        } else {
-          window.location.assign(destination.href);
+    if (!userId) {
+      setPermissionOpen(false);
+      setPermissionState('unavailable');
+      return;
+    }
+
+    void unregisterWebPush();
+    if (!isNative()) return;
+
+    let active = true;
+    void getPushPermissionStatus()
+      .then(async (status) => {
+        if (!active) return;
+        setPermissionState(status);
+        if (status === 'granted') {
+          try {
+            await registerPush(handlePushAction);
+          } catch (error) {
+            console.error('No se pudo registrar el dispositivo para notificaciones.', error);
+            if (active) {
+              setPermissionError('No pudimos activar las notificaciones en este dispositivo. Inténtalo de nuevo.');
+              setPermissionOpen(true);
+            }
+          }
+        } else if (status !== 'unavailable') {
+          setPermissionOpen(true);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('No se pudo consultar el permiso de notificaciones.', error);
+        if (active) {
+          setPermissionError('No pudimos comprobar el permiso de notificaciones.');
+          setPermissionOpen(true);
         }
       });
+
+    return () => {
+      active = false;
+    };
+  }, [handlePushAction, userId]);
+
+  const activatePush = async () => {
+    setRequestingPermission(true);
+    setPermissionError(null);
+    try {
+      const status = await requestPushPermission(handlePushAction);
+      setPermissionState(status);
+      if (status === 'granted') setPermissionOpen(false);
+      else if (status === 'denied') setPermissionOpen(true);
+    } catch (error) {
+      console.error('No se pudo solicitar el permiso de notificaciones.', error);
+      setPermissionError('No pudimos activar las notificaciones. Inténtalo de nuevo.');
+    } finally {
+      setRequestingPermission(false);
     }
-  }, [navigate, userId]);
+  };
 
   useEffect(() => {
     const refreshNotifications = () => {
@@ -112,16 +177,108 @@ function PushRouterEffects() {
     return () => window.removeEventListener('native-push-received', refreshNotifications);
   }, [queryClient]);
 
-  return null;
+  return (
+    <Sheet
+      open={permissionOpen && !!userId && isNative()}
+      onClose={() => setPermissionOpen(false)}
+      title={permissionState === 'denied' ? 'Notificaciones desactivadas' : 'Activa tus notificaciones'}
+      subtitle="Recibe recordatorios de tu plan y avisos importantes sobre tu actividad."
+    >
+      {permissionState === 'denied' ? (
+        <div className="space-y-3">
+          <p className="text-sm text-muted">
+            El permiso está desactivado para BerserkGym. Para habilitarlo después, ve a {platform() === 'IOS'
+              ? 'Ajustes > Notificaciones > BerserkGym'
+              : 'Ajustes > Aplicaciones > BerserkGym > Notificaciones'} y activa las notificaciones.
+          </p>
+          <Button block onClick={() => setPermissionOpen(false)}>Entendido</Button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted">
+            Te avisaremos sobre recordatorios de renovación y actividad importante de tu gimnasio. Puedes cambiar este permiso más adelante en los ajustes del dispositivo.
+          </p>
+          <ErrorBox message={permissionError} />
+          <Button block loading={requestingPermission} onClick={() => void activatePush()}>
+            {permissionState === 'granted' ? 'Reintentar activación' : 'Activar notificaciones'}
+          </Button>
+          <Button block variant="ghost" onClick={() => setPermissionOpen(false)}>Ahora no</Button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function QueryCacheBootstrap({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const userId = useAuth((state) => state.user?.id ?? null);
+  const previousUserId = useRef<number | null>(null);
+  const [ready, setReady] = useState(false);
+  const [cacheError, setCacheError] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    let active = true;
+    const previous = previousUserId.current;
+    previousUserId.current = userId;
+    if (previous !== null && previous !== userId) {
+      queryClient.removeQueries({
+        predicate: (query) => queryCacheNamespace(query.queryKey, previous) !== 'public',
+      });
+      void deleteUserReadCache(previous).catch((error: unknown) => {
+        console.error('No se pudo borrar la caché de lectura local de la cuenta anterior.', error);
+      });
+    }
+
+    setReady(false);
+    setCacheError(null);
+    const namespaces = userId === null ? ['public'] : ['public', `user:${userId}`];
+    void Promise.all(namespaces.map((namespace) => getPersistedQuerySnapshots(namespace)))
+      .then((groups) => {
+        if (!active) return;
+        groups.flat().forEach((snapshot) => {
+          queryClient.setQueryData(snapshot.queryKey, snapshot.data, { updatedAt: snapshot.updatedAt });
+        });
+        setReady(true);
+      })
+      .catch((error: unknown) => {
+        console.error('No se pudo hidratar la caché offline de BerserkGym.', error);
+        if (active) {
+          setCacheError('No se pudo leer la caché local. La app continuará cargando los datos desde la red.');
+          setReady(true);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [queryClient, userId]);
+
+  useEffect(() => queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return;
+    const query = event.query;
+    const namespace = queryCacheNamespace(query.queryKey, userId);
+    if (!namespace || query.state.data === undefined) return;
+    void persistQuerySnapshot(namespace, query.queryKey, query.state.data, query.state.dataUpdatedAt)
+      .catch((error: unknown) => console.error('No se pudo guardar una consulta en la caché offline.', error));
+  }), [queryClient, userId]);
+
+  if (!ready) return <Spinner className="min-h-dvh" />;
+  return (
+    <>
+      {cacheError && <div className="fixed inset-x-3 top-3 z-[60] mx-auto max-w-lg"><ErrorBox message={cacheError} /></div>}
+      {children}
+    </>
+  );
 }
 
 export function App() {
   return (
     <BrowserRouter>
-      <PushRouterEffects />
-      <OfflineSyncStatus />
-      <Suspense fallback={<Spinner className="min-h-dvh" />}>
-        <Routes>
+      <QueryCacheBootstrap>
+        <PushRouterEffects />
+        <OfflineSyncStatus />
+        <Suspense fallback={<Spinner className="min-h-dvh" />}>
+          <Routes>
           <Route path="/welcome" element={<GuestOnly><WelcomePage /></GuestOnly>} />
           <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
           <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
@@ -162,9 +319,10 @@ export function App() {
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
-      {!isNative() && <PwaManager />}
+          </Routes>
+        </Suspense>
+        {!isNative() && <PwaManager />}
+      </QueryCacheBootstrap>
     </BrowserRouter>
   );
 }

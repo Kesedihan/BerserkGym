@@ -1,5 +1,15 @@
 package com.berserkgym.auth;
 
+import com.berserkgym.common.ApiException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Message;
+import jakarta.mail.Session;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -8,71 +18,60 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Map;
 import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
  * Envío real de mensajes:
  * <ul>
- *   <li><b>Email</b> por SMTP si se define {@code MAIL_HOST} (Gmail, SendGrid, Brevo, Mailgun...).</li>
+ *   <li><b>Email</b> por Gmail API si se definen las credenciales OAuth de Gmail.</li>
  *   <li><b>SMS</b> por la API REST de Twilio si se definen sus tres variables.</li>
  * </ul>
- * Lo que no esté configurado se escribe en el log (útil en desarrollo).
+ * La recuperación por correo falla explícitamente si Gmail API no está disponible.
  */
 @Component
 public class DefaultMessageSender implements MessageSender {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultMessageSender.class);
+    private static final URI GOOGLE_TOKEN_URI = URI.create("https://oauth2.googleapis.com/token");
+    private static final URI GMAIL_SEND_URI = URI.create("https://gmail.googleapis.com/gmail/v1/users/me/messages/send");
 
-    private final JavaMailSenderImpl mail;
-    private final String mailFrom;
+    private final String gmailClientId;
+    private final String gmailClientSecret;
+    private final String gmailRefreshToken;
+    private final String gmailSender;
+    private final ObjectMapper objectMapper;
     private final String twilioSid;
     private final String twilioToken;
     private final String twilioFrom;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    public DefaultMessageSender(@Value("${berserk.mail.host:}") String host,
-                                @Value("${berserk.mail.port:587}") int port,
-                                @Value("${berserk.mail.username:}") String username,
-                                @Value("${berserk.mail.password:}") String password,
-                                @Value("${berserk.mail.from:}") String from,
+    public DefaultMessageSender(@Value("${berserk.mail.gmail-client-id:}") String gmailClientId,
+                                @Value("${berserk.mail.gmail-client-secret:}") String gmailClientSecret,
+                                @Value("${berserk.mail.gmail-refresh-token:}") String gmailRefreshToken,
+                                @Value("${berserk.mail.gmail-sender:}") String gmailSender,
                                 @Value("${berserk.sms.twilio-account-sid:}") String twilioSid,
                                 @Value("${berserk.sms.twilio-auth-token:}") String twilioToken,
-                                @Value("${berserk.sms.twilio-from:}") String twilioFrom) {
-        if (host.isBlank()) {
-            this.mail = null;
-            log.warn("Email no configurado (MAIL_HOST vacío): los correos solo se escribirán en el log.");
-        } else {
-            JavaMailSenderImpl m = new JavaMailSenderImpl();
-            m.setHost(host);
-            m.setPort(port);
-            m.setDefaultEncoding("UTF-8");
-            if (!username.isBlank()) {
-                m.setUsername(username);
-                m.setPassword(password);
-            }
-            Properties p = m.getJavaMailProperties();
-            p.put("mail.smtp.auth", String.valueOf(!username.isBlank()));
-            if (port == 465) {
-                p.put("mail.smtp.ssl.enable", "true");
-            } else {
-                p.put("mail.smtp.starttls.enable", "true");
-            }
-            p.put("mail.smtp.connectiontimeout", "10000");
-            p.put("mail.smtp.timeout", "10000");
-            p.put("mail.smtp.writetimeout", "10000");
-            this.mail = m;
-            log.info("Email configurado vía SMTP {}:{}", host, port);
-        }
-        this.mailFrom = from.isBlank() ? username : from;
+                                @Value("${berserk.sms.twilio-from:}") String twilioFrom,
+                                ObjectMapper objectMapper) {
+        this.gmailClientId = gmailClientId;
+        this.gmailClientSecret = gmailClientSecret;
+        this.gmailRefreshToken = gmailRefreshToken;
+        this.gmailSender = gmailSender;
+        this.objectMapper = objectMapper;
         this.twilioSid = twilioSid;
         this.twilioToken = twilioToken;
         this.twilioFrom = twilioFrom;
+        if (emailEnabled()) {
+            log.info("Email configurado vía Gmail API");
+        } else {
+            log.warn("Email no configurado (GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN y GMAIL_SENDER).");
+        }
         if (smsEnabled()) {
             log.info("SMS configurado vía Twilio");
         } else {
@@ -87,25 +86,81 @@ public class DefaultMessageSender implements MessageSender {
 
     @Override
     public boolean emailEnabled() {
-        return mail != null;
+        return !gmailClientId.isBlank() && !gmailClientSecret.isBlank()
+                && !gmailRefreshToken.isBlank() && !gmailSender.isBlank();
     }
 
     @Override
     public void sendEmail(String to, String subject, String text) {
-        if (mail == null || to == null) {
-            log.info("[Email simulado] mensaje no entregado (SMTP no configurado).");
-            return;
+        if (!emailEnabled() || to == null || to.isBlank()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "EMAIL_NOT_CONFIGURED",
+                    "La recuperación por correo no está configurada. Contacta al administrador.");
         }
         try {
-            SimpleMailMessage msg = new SimpleMailMessage();
-            msg.setFrom(mailFrom);
-            msg.setTo(to);
-            msg.setSubject(subject);
-            msg.setText(text);
-            mail.send(msg);
-        } catch (Exception e) {
-            log.error("No se pudo enviar correo ({}).", e.getClass().getSimpleName());
+            String accessToken = refreshGoogleAccessToken();
+            String rawMessage = encodeMimeMessage(to, subject, text);
+            String body = objectMapper.writeValueAsString(Map.of("raw", rawMessage));
+            HttpRequest request = HttpRequest.newBuilder(GMAIL_SEND_URI)
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Authorization", "Bearer " + accessToken)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                log.error("Gmail API rechazó el envío (HTTP {}).", response.statusCode());
+                throw emailDeliveryFailed();
+            }
+        } catch (IOException | MessagingException e) {
+            log.error("No se pudo preparar o enviar el correo ({})", e.getClass().getSimpleName());
+            throw emailDeliveryFailed();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("Se interrumpió el envío de correo.");
+            throw emailDeliveryFailed();
         }
+    }
+
+    private String refreshGoogleAccessToken() throws IOException, InterruptedException {
+        String form = "client_id=" + enc(gmailClientId)
+                + "&client_secret=" + enc(gmailClientSecret)
+                + "&refresh_token=" + enc(gmailRefreshToken)
+                + "&grant_type=refresh_token";
+        HttpRequest request = HttpRequest.newBuilder(GOOGLE_TOKEN_URI)
+                .timeout(Duration.ofSeconds(15))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form))
+                .build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            log.error("Google OAuth rechazó la renovación del token (HTTP {}).", response.statusCode());
+            throw emailDeliveryFailed();
+        }
+        JsonNode tokenResponse = objectMapper.readTree(response.body());
+        JsonNode accessToken = tokenResponse == null ? null : tokenResponse.get("access_token");
+        if (accessToken == null || accessToken.asText().isBlank()) {
+            log.error("Google OAuth no devolvió un token de acceso.");
+            throw emailDeliveryFailed();
+        }
+        return accessToken.asText();
+    }
+
+    private String encodeMimeMessage(String to, String subject, String text)
+            throws MessagingException, IOException {
+        MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
+        message.setFrom(new InternetAddress(gmailSender));
+        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(to, false));
+        message.setSubject(subject, StandardCharsets.UTF_8.name());
+        message.setText(text, StandardCharsets.UTF_8.name());
+        message.saveChanges();
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        message.writeTo(output);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(output.toByteArray());
+    }
+
+    private static ApiException emailDeliveryFailed() {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "EMAIL_DELIVERY_FAILED",
+                "No pudimos enviar el correo. Verifica la configuración de Gmail e intenta de nuevo.");
     }
 
     @Override

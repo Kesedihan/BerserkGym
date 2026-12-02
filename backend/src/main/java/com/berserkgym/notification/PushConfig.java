@@ -2,6 +2,7 @@ package com.berserkgym.notification;
 
 import com.berserkgym.common.AppProperties;
 import com.google.auth.oauth2.GoogleCredentials;
+import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.messaging.BatchResponse;
@@ -16,10 +17,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 
 /**
- * Elige el emisor de push: Firebase Cloud Messaging si se definió {@code FCM_CREDENTIALS_PATH}
- * (JSON de la cuenta de servicio de Firebase); si no, un emisor que solo registra en el log.
+ * Usa Firebase Cloud Messaging. En desarrollo sin credenciales registra el estado como no configurado;
+ * producción requiere una cuenta de servicio válida.
  */
 @Configuration
 public class PushConfig {
@@ -27,9 +30,12 @@ public class PushConfig {
     private static final Logger log = LoggerFactory.getLogger(PushConfig.class);
 
     @Bean
-    public PushSender pushSender(AppProperties props) throws IOException {
+    public PushSender pushSender(AppProperties props, Environment environment) throws IOException {
         String path = props.push() == null ? null : props.push().fcmCredentialsPath();
         if (path == null || path.isBlank()) {
+            if (environment.acceptsProfiles(Profiles.of("prod"))) {
+                throw new IllegalStateException("FCM_CREDENTIALS_PATH es obligatorio en el perfil prod");
+            }
             log.warn("FCM no configurado (FCM_CREDENTIALS_PATH vacío): las notificaciones push solo se registrarán en el log.");
             return (tokens, title, body, data) -> {
                 log.info("[Push simulado] {} dispositivo(s) · {} · {}", tokens.size(), title, body);
@@ -38,8 +44,17 @@ public class PushConfig {
         }
         FirebaseApp app;
         try (var in = new FileInputStream(path)) {
-            app = FirebaseApp.initializeApp(FirebaseOptions.builder()
-                    .setCredentials(GoogleCredentials.fromStream(in)).build(), "berserkgym");
+            GoogleCredentials credentials = GoogleCredentials.fromStream(in);
+            if (!(credentials instanceof ServiceAccountCredentials serviceAccount)
+                    || serviceAccount.getProjectId() == null || serviceAccount.getProjectId().isBlank()) {
+                throw new IllegalStateException("FCM_CREDENTIALS_PATH debe apuntar a una cuenta de servicio Firebase válida");
+            }
+            app = FirebaseApp.initializeApp(FirebaseOptions.builder().setCredentials(credentials).build(), "berserkgym");
+        } catch (IOException error) {
+            if (environment.acceptsProfiles(Profiles.of("prod"))) {
+                throw new IllegalStateException("No se pudieron cargar las credenciales FCM requeridas en prod", error);
+            }
+            throw error;
         }
         FirebaseMessaging messaging = FirebaseMessaging.getInstance(app);
         log.info("FCM configurado: las notificaciones push se enviarán a dispositivos reales.");

@@ -11,6 +11,7 @@ import com.berserkgym.notification.NotificationService;
 import com.berserkgym.routine.TrainingPlan;
 import com.berserkgym.routine.TrainingPlanRepository;
 import com.berserkgym.subscription.*;
+import com.berserkgym.subscription.SubscriptionService.RenewalPreview;
 import com.berserkgym.subscription.SubscriptionService.SubscriptionView;
 import com.berserkgym.user.Role;
 import com.berserkgym.user.User;
@@ -87,9 +88,11 @@ public class AdminUserService {
 
     public record AdminUserDetail(UserSummary user, String phone, String email, Instant memberSince, boolean enabled,
                                   Double weightKg, Integer heightCm, SubscriptionView subscription, PaymentDto lastPayment,
-                                  Instant lastAccessAt, String coach, String trainingPlan, boolean pushEnabled,
+                                  Instant lastAccessAt, List<AccessVisit> accessHistory, String coach, String trainingPlan, boolean pushEnabled,
                                   Instant lastReminderAt, long totalWorkouts, int currentStreak, String reminderPreview,
                                   boolean canSendReminder, String reminderDisabledReason) {}
+
+    public record AccessVisit(Long id, Instant visitedAt, AccessLog.Method method, String checkpoint) {}
 
     public record RenewRequest(@NotNull MembershipTerm term, PaymentMethod method) {}
 
@@ -99,6 +102,19 @@ public class AdminUserService {
                                    PaymentMethod method) {}
 
     public record RenewalResult(UserSummary user, SubscriptionView subscription, PaymentDto payment) {}
+
+    @Transactional(readOnly = true)
+    public RenewalPreview previewRenewal(Long userId, RenewRequest req) {
+        User user = findAthlete(userId);
+        MembershipTerm term = req == null ? MembershipTerm.MONTH : req.term();
+        return subscriptions.previewRenewal(user, term);
+    }
+
+    @Transactional(readOnly = true)
+    public RenewalPreview previewCustomPlan(Long userId, CustomPlanRequest req) {
+        User user = findAthlete(userId);
+        return subscriptions.previewCustom(user, req.name(), req.price(), req.durationDays());
+    }
 
     public record AdminUserUpdate(@Size(max = 80) String planName, @DecimalMin("0") BigDecimal monthlyFee, Boolean enabled) {}
 
@@ -131,11 +147,14 @@ public class AdminUserService {
         TrainingPlan plan = plans.findFirstByAthleteIdAndActiveTrueOrderByStartDateDesc(id).orElse(null);
         SubscriptionView sub = subscriptions.view(u);
         String reminderDisabledReason = subscriptions.reminderDisabledReason(u);
+        List<AccessVisit> accessHistory = accessLogs.findTop10ByUserIdAndGrantedTrueOrderByScannedAtDesc(id).stream()
+                .map(access -> new AccessVisit(access.getId(), access.getScannedAt(), access.getMethod(), access.getCheckpoint()))
+                .toList();
+        Instant lastAccessAt = accessHistory.isEmpty() ? null : accessHistory.get(0).visitedAt();
         return new AdminUserDetail(UserSummary.of(u), u.getPhone(), u.getEmail(), u.getCreatedAt(), u.isEnabled(),
                 u.getWeightKg(), u.getHeightCm(), sub,
                 PaymentDto.of(payments.findFirstByUserIdOrderByPaidAtDesc(id).orElse(null)),
-                accessLogs.findFirstByUserIdAndGrantedTrueOrderByScannedAtDesc(id).map(AccessLog::getScannedAt).orElse(null),
-                plan == null ? null : plan.getCoach().getFullName(), plan == null ? null : plan.getName(),
+                lastAccessAt, accessHistory, plan == null ? null : plan.getCoach().getFullName(), plan == null ? null : plan.getName(),
                 notifications.hasPushEnabled(id), u.getLastReminderAt(), sessions.countByUserId(id),
                 streaks.view(id).current(), reminderPreview(u, sub),
                 reminderDisabledReason == null, reminderDisabledReason);
@@ -281,14 +300,14 @@ public class AdminUserService {
                 String normalizedQuery = normalizeSearch(q);
                 String like = "%" + normalizedQuery + "%";
                 String phoneLike = "%" + q.replaceAll("[\\s()-]", "") + "%";
-                var fullName = cb.function("unaccent", String.class, root.get("fullName"));
-                var nickname = cb.function("unaccent", String.class, root.get("nickname"));
-                var memberCode = cb.function("unaccent", String.class, root.get("memberCode"));
+                var fullName = cb.lower(cb.function("unaccent_immutable", String.class, root.get("fullName")));
+                var nickname = cb.lower(cb.function("unaccent_immutable", String.class, root.get("nickname")));
+                var memberCode = cb.lower(cb.function("unaccent_immutable", String.class, root.get("memberCode")));
                 List<Predicate> or = new ArrayList<>(List.of(
-                        cb.like(cb.lower(fullName), like),
-                        cb.like(cb.lower(nickname), like),
+                        cb.like(fullName, like),
+                        cb.like(nickname, like),
                         cb.like(root.get("phone"), phoneLike),
-                        cb.like(cb.lower(memberCode), like)));
+                        cb.like(memberCode, like)));
                 ps.add(cb.or(or.toArray(Predicate[]::new)));
             }
             return cb.and(ps.toArray(Predicate[]::new));

@@ -90,6 +90,8 @@ export function PwaManager() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const applyingUpdate = useRef(false);
+  const reloadedForUpdate = useRef(false);
   const initialValues = useRef(new WeakMap<FormControl, FormControlSnapshot>());
   const dirtyByScope = useRef(new Map<HTMLElement, Set<HTMLElement>>());
   const lastMutationScope = useRef<HTMLElement | null>(null);
@@ -228,6 +230,17 @@ export function PwaManager() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const reloadAfterControllerChange = () => {
+      if (!applyingUpdate.current || reloadedForUpdate.current) return;
+      reloadedForUpdate.current = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', reloadAfterControllerChange);
+    return () => navigator.serviceWorker.removeEventListener('controllerchange', reloadAfterControllerChange);
+  }, []);
+
   const install = async () => {
     if (!installPrompt) {
       setShowInstructions(true);
@@ -257,11 +270,14 @@ export function PwaManager() {
     if (!canApplyPwaUpdate(activeMutations, hasUnsavedChanges)) return;
     setUpdating(true);
     setUpdateError(null);
+    applyingUpdate.current = true;
+    reloadedForUpdate.current = false;
     try {
-      await updateServiceWorker(true);
+      await updateServiceWorker(false);
     } catch (error) {
       console.error('No se pudo aplicar la actualización de BerserkGym.', error);
       setUpdateError('No fue posible actualizar. Inténtalo de nuevo cuando termines de guardar.');
+      applyingUpdate.current = false;
       setUpdating(false);
     }
   };
@@ -277,7 +293,7 @@ export function PwaManager() {
             <p className="text-sm font-semibold">{isIos() ? 'Instala BerserkGym en tu iPhone o iPad' : 'Instala BerserkGym'}</p>
             <p className="text-xs text-muted">
               {isIos()
-                ? 'Toca Compartir y selecciona “Agregar a inicio” para abrir BerserkGym desde tu pantalla de inicio.'
+                ? 'En Safari, toca Compartir y elige “Añadir a pantalla de inicio” para instalar BerserkGym.'
                 : 'Ábrela como una app, con acceso directo y sin la barra del navegador.'}
             </p>
             {isIos() && (
@@ -285,7 +301,7 @@ export function PwaManager() {
                 <li className="inline-flex items-center gap-1 rounded-lg bg-surface-2 px-2 py-1">
                   <span>1.</span><Share className="size-3.5" /> Compartir
                 </li>
-                <li className="rounded-lg bg-surface-2 px-2 py-1">2. “Agregar a inicio”</li>
+                <li className="rounded-lg bg-surface-2 px-2 py-1">2. “Añadir a pantalla de inicio”</li>
               </ol>
             )}
             {showInstructions && (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Camera, Folder, FolderPlus, Lock, Plus, Trash2, UserRound } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   useCreateStoryCollection,
   useDeleteStory,
@@ -34,6 +34,7 @@ export function ProfileConnectionsSheet({
   const [loadedConnections, setLoadedConnections] = useState<UserSummary[]>([]);
   const connections = usePublicConnections(open ? profileId : undefined, type, page);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (open) {
@@ -86,7 +87,7 @@ export function ProfileConnectionsSheet({
       )}
       <div className="divide-y divide-divider">
         {loadedConnections.map((user) => (
-          <ConnectionRow key={user.id} user={user} onClick={() => { onClose(); navigate(`/users/${user.id}`); }} />
+          <ConnectionRow key={user.id} user={user} onClick={() => { onClose(); navigate(`/users/${user.id}`, { state: { returnTo: `${location.pathname}${location.search}${location.hash}` } }); }} />
         ))}
       </div>
       {connections.data?.length === 20 && (
@@ -121,7 +122,7 @@ export function ProfileStories({
   canView: boolean;
 }) {
   const storiesFeature = useStoriesEnabled();
-  const isStoriesEnabled = storiesFeature.data === true;
+  const isStoriesEnabled = storiesFeature.data === true && !storiesFeature.isFetching;
   const stories = useStories(isStoriesEnabled && canView ? profileId : undefined);
   const collections = useStoryCollections(isStoriesEnabled && canView ? profileId : undefined);
   const upload = useUploadStory(profileId);
@@ -207,7 +208,7 @@ export function ProfileStories({
     remove.mutate(selected.id, { onSuccess: () => setViewerId(null) });
   };
 
-  if (storiesFeature.isLoading) return null;
+  if (storiesFeature.isLoading || storiesFeature.isFetching) return null;
   if (storiesFeature.error) return <ErrorBox message={apiError(storiesFeature.error).message} />;
   if (!isStoriesEnabled) return null;
 

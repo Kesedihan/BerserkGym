@@ -1,12 +1,12 @@
 import { Calendar, ChevronDown, Crown, Dumbbell, Flame, Lock, Mountain, Scale, Shield, Star, Swords, Users, Weight, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useMe, useMuscleExercises, useRanks } from '@/api/hooks';
-import { BodyMap } from '@/components/BodyMap';
+import { BodyMap, MUSCLE_RANK_LEGEND, MUSCLE_VOLUME_LEGEND } from '@/components/BodyMap';
 import { LevelCard } from '@/components/gamification';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { RankBadge, rankBadgeColor } from '@/components/RankBadge';
-import { cx, ErrorBox, PageTitle, ProgressBar, Segmented, Sheet, SkeletonBlock, Spinner } from '@/components/ui';
+import { cx, ErrorBox, InfoPopover, PageTitle, ProgressBar, Segmented, Sheet, SkeletonBlock, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtKg, fmtNumber, pad2 } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
@@ -36,24 +36,34 @@ const USER_LEVEL_TIERS = [
 ];
 const percentile = (value: number) => `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(value)}%`;
 
+function getNextMuscleRank(rank: MuscleRank) {
+  if (!rank.rankName) return rank.nextLevelAt === null ? 'Nivel máximo de volumen' : `Nivel de volumen ${rank.level + 1}`;
+  if (rank.rankName === 'Simétrico') return 'Rango máximo';
+  const rankIndex = RANK_TIERS.findIndex((tier) => tier.name === rank.rankName);
+  if (rank.rankSublevel === 'I') return `${rank.rankName} II`;
+  if (rank.rankSublevel === 'II') return `${rank.rankName} III`;
+  return RANK_TIERS[rankIndex + 1]?.name ? `${RANK_TIERS[rankIndex + 1].name} I` : 'Rango máximo';
+}
+
 function PercentileRankCard({ rank, rankedMuscles, totalMuscles }: { rank: OverallRank; rankedMuscles: number; totalMuscles: number }) {
   if (rank.status !== 'AVAILABLE') {
     return (
       <div className="card mt-4 p-4">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Promedio de rangos musculares</div>
-        <div className="mt-2 font-semibold">
-          {rank.status === 'MISSING_REFERENCE_PROFILE'
-            ? 'Completa tu perfil para calcular tu rango'
-            : rank.status === 'NO_RANK_DATA' ? 'Registra entrenamientos para calcular tu rango' : 'Sin muestra local suficiente'}
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Rango global</div>
+          <InfoPopover label="Información sobre el rango global">
+            {rank.status === 'MISSING_REFERENCE_PROFILE'
+              ? 'Completa tu peso y categoría de referencia para comparar tus resultados.'
+              : rank.status === 'NO_RANK_DATA'
+                ? 'Registra entrenamientos para calcular tu rango.'
+                : 'Se necesitan al menos dos atletas con características similares para calcular un percentil.'}
+          </InfoPopover>
         </div>
-        {rank.category && <p className="mt-1 text-xs font-medium text-gold">Categoría: {rank.category}</p>}
-        <p className="mt-1 text-xs text-subtle">
+        <div className="mt-1 font-semibold">
           {rank.status === 'MISSING_REFERENCE_PROFILE'
-            ? 'Necesitamos tu sexo de referencia y peso corporal para comparar rangos.'
-            : rank.status === 'NO_RANK_DATA'
-              ? 'Todavía no hay marcas para comparar. Press de banca, sentadilla y peso muerto se contrastan con resultados reales de OpenPowerlifting.'
-              : 'Para comparar un músculo se necesitan al menos dos atletas con sexo y peso corporal similares. Los levantamientos con estándares reales usan resultados de OpenPowerlifting.'}
-        </p>
+            ? 'Completa tu referencia de fuerza'
+            : rank.status === 'NO_RANK_DATA' ? 'Registra tus primeros entrenamientos' : 'Aún no hay comparables'}
+        </div>
       </div>
     );
   }
@@ -61,23 +71,28 @@ function PercentileRankCard({ rank, rankedMuscles, totalMuscles }: { rank: Overa
     <div className="card mt-4 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Promedio de rangos musculares</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Rango global</div>
           <div className="display mt-1 text-3xl text-gold">{rank.name}{rank.sublevel ? ` ${rank.sublevel}` : ''}</div>
-          <div className="mt-1 text-xs text-muted">
-            Promedio percentil {rank.percentile != null ? percentile(rank.percentile) : ''}
-          </div>
+          <div className="mt-1 text-xs text-muted">Percentil {rank.percentile != null ? percentile(rank.percentile) : '—'}</div>
         </div>
         <RankBadge rank={rank.name} size={64} />
         <div className="text-right">
           <div className="font-semibold">{rank.topPercent != null ? `Top ${fmtNumber(rank.topPercent, 1)}%` : 'Sin percentil'}</div>
-          <div className="mt-0.5 text-xs text-muted">{rankedMuscles} de {totalMuscles} músculos con percentil</div>
+          <div className="mt-0.5 text-xs text-muted">{rankedMuscles}/{totalMuscles} músculos</div>
         </div>
       </div>
-      <ProgressBar className="mt-3" value={rank.progressPct} tone="gold" />
-      <p className="mt-2 text-xs text-subtle">
-        {rank.category ? `Categoría: ${rank.category}. ` : `Comparación por sexo y peso (${rank.weightBand}). `}
-        Promedio de los músculos con registros comparables. La fuerza reciente aporta más peso, con un piso del 85% de tu mejor marca histórica.
-      </p>
+      <div className="mt-3 flex justify-between text-[11px] text-muted">
+        <span>Avance al siguiente rango</span>
+        <span>{fmtNumber(rank.progressPct, 0)}%</span>
+      </div>
+      <ProgressBar className="mt-1" value={rank.progressPct} tone="gold" />
+      <div className="mt-1 flex justify-end">
+        <InfoPopover label="Cómo se calcula el rango global">
+          La barra muestra el avance del promedio de tus músculos comparables hacia el siguiente subnivel.
+          {rank.category ? ` Categoría: ${rank.category}.` : ` Comparación por sexo y peso (${rank.weightBand}).`}
+          {' '}Los registros recientes aportan más peso al cálculo.
+        </InfoPopover>
+      </div>
     </div>
   );
 }
@@ -103,11 +118,14 @@ export default function RanksPage() {
   const SelectedMedalIcon = selectedMedal ? MEDAL_ICON[selectedMedal.icon] ?? Star : Star;
   const selectedRank = selectedMuscle ? byMuscle[selectedMuscle] : undefined;
   const rankedMuscleCount = data.muscles.filter((muscle) => muscle.percentile != null).length;
+  const nextMedal = data.medals
+    .filter((medal) => !medal.earned)
+    .sort((a, b) => (b.target ? b.progress / b.target : 0) - (a.target ? a.progress / a.target : 0))[0];
 
   return (
     <div>
       <AppHeader action={<NotificationsButton />} />
-      <PageTitle title="Forja tu leyenda." subtitle="Tu rango global, mapa muscular y medallas." />
+      <PageTitle title="Rangos y medallas" />
       <div className="mt-6">
         <LevelCard level={data.level} />
       </div>
@@ -116,7 +134,30 @@ export default function RanksPage() {
 
       <div className="card mt-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Tu mapa de rangos musculares</span>
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Rangos musculares</span>
+            <InfoPopover label="Información sobre rangos y colores">
+              <p>Los colores cálidos muestran rangos comparativos; cada rango tiene subniveles I, II y III. Si no hay cohorte, la escala azul-violeta representa tu nivel de volumen.</p>
+              <div className="mt-3 grid grid-cols-2 gap-1">
+                {MUSCLE_RANK_LEGEND.map((rank) => (
+                  <span key={rank.label} className="flex items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: rank.color }} />
+                    {rank.label}
+                  </span>
+                ))}
+              </div>
+              {data.muscles.some((muscle) => muscle.percentile === null && muscle.comparisonSource === 'NONE') && (
+                <div className="mt-2 grid grid-cols-2 gap-1">
+                  {MUSCLE_VOLUME_LEGEND.map((level) => (
+                    <span key={level.label} className="flex items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1">
+                      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: level.color }} />
+                      {level.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </InfoPopover>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <Segmented
               size="sm"
@@ -143,16 +184,33 @@ export default function RanksPage() {
             onMuscleClick={setSelectedMuscle}
           />
         </div>
-        <p className="mt-2 text-center text-xs text-muted">Toca un músculo para ver su rango y tus ejercicios registrados.</p>
-        <div className="mt-3 flex justify-between text-[11px] text-muted">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#78716C]" /> Hierro</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#EAB308]" /> Oro</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#FAFAFA]" /> Simétrico</span>
-        </div>
-        <p className="mt-2 text-[11px] text-subtle">
-          El color representa el rango comparativo cuando hay cohorte; si aún no la hay, representa el nivel de volumen.
-          Los percentiles se dividen en tres subniveles (I, II, III). Cardio no tiene rango de fuerza.
-        </p>
+        <p className="mt-1 text-center text-[11px] text-subtle">Toca un músculo para ver su detalle.</p>
+        <details className="mt-3 rounded-xl border border-line bg-surface-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-semibold text-muted">
+            Ver rangos por músculo
+            <ChevronDown className="size-4 shrink-0" />
+          </summary>
+          <div className="divide-y divide-divider border-t border-divider px-3">
+            {data.muscles.map((muscle) => (
+              <button
+                key={muscle.muscle}
+                type="button"
+                onClick={() => setSelectedMuscle(muscle.muscle)}
+                className="flex min-h-11 w-full items-center gap-3 py-2 text-left"
+              >
+                <span className="min-w-0 flex-1 text-sm">{MUSCLE_LABEL[muscle.muscle]}</span>
+                <span className="text-right text-xs text-muted">
+                  {muscle.rankName
+                    ? `${muscle.rankName} ${muscle.rankSublevel ?? ''}`
+                    : `Volumen ${muscle.level}`}
+                </span>
+                <span className="w-12 text-right text-[11px] text-subtle">
+                  {muscle.percentile != null ? `${fmtNumber(muscle.percentile, 0)}%` : '—'}
+                </span>
+              </button>
+            ))}
+          </div>
+        </details>
       </div>
 
       <Sheet
@@ -178,6 +236,22 @@ export default function RanksPage() {
                     : `${fmtNumber(selectedRank.totalVolumeKg)} kg de volumen · sin cohorte comparativa`}
                 </p>
               </div>
+            </div>
+            <div className="rounded-xl bg-surface-2 p-3">
+              <div className="flex justify-between gap-3 text-xs">
+                <span className="text-muted">Rango actual</span>
+                <span className="text-right font-semibold">{selectedRank.rankName ? `${selectedRank.rankName} ${selectedRank.rankSublevel ?? ''}` : `Nivel de volumen ${selectedRank.level}`}</span>
+              </div>
+              <div className="mt-2 flex justify-between gap-3 text-xs">
+                <span className="text-muted">Siguiente rango</span>
+                <span className="text-right font-semibold">{getNextMuscleRank(selectedRank)}</span>
+              </div>
+              <ProgressBar className="mt-3" value={selectedRank.percentile === null ? selectedRank.progressPct : selectedRank.rankProgressPct} tone={selectedRank.percentile === null ? 'brand' : 'gold'} />
+              <p className="mt-2 text-[11px] text-subtle">
+                {selectedRank.percentile === null
+                  ? `Progreso por volumen registrado${selectedRank.remainingKg != null ? ` · faltan ${fmtKg(selectedRank.remainingKg, 1)} para el siguiente nivel` : ''}.`
+                  : 'Progreso dentro del subnivel comparativo actual.'}
+              </p>
             </div>
 
             <section>
@@ -291,39 +365,56 @@ export default function RanksPage() {
         </div>
       </details>
 
-      <div className="mb-3 mt-8 flex items-end justify-between">
-        <h2 className="display text-[26px]">Medallas de batalla</h2>
-        <span className="pb-1 text-xs text-muted">
-          {data.medalsEarned} / {data.medals.length}
-        </span>
-      </div>
-      <div className="grid grid-cols-3 gap-3">
-        {[...data.medals].sort((a, b) => Number(b.earned) - Number(a.earned)).map((m) => {
-          const Icon = m.earned ? MEDAL_ICON[m.icon] ?? Star : Lock;
-          return (
-            <button key={m.code} onClick={() => setSelectedMedal(m)} className="card flex flex-col items-center p-3 text-center">
-              <div className={cx('grid size-12 place-items-center rounded-2xl', m.earned ? 'bg-gold-soft text-gold ring-1 ring-gold/50' : 'bg-surface-2 text-subtle')}>
-                <Icon className="size-5" />
-              </div>
-              <div className="mt-2 text-sm font-semibold leading-tight">{m.name}</div>
-              <div className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-subtle">
-                {m.description}
-              </div>
-              <div className="mt-1 text-[10px] font-semibold text-muted">
-                {fmtNumber(m.progress)} / {fmtNumber(m.target)}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-      <Sheet open={!!selectedMedal} onClose={() => setSelectedMedal(null)}>
+      <section className="card mt-7 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="display text-2xl">Medallas</h2>
+            <p className="mt-0.5 text-xs text-muted">{data.medalsEarned} de {data.medals.length} obtenidas</p>
+          </div>
+          <div className="grid size-11 place-items-center rounded-xl bg-gold-soft text-gold">
+            <Star className="size-5" />
+          </div>
+        </div>
+        {nextMedal && (
+          <button type="button" onClick={() => setSelectedMedal(nextMedal)} className="mt-3 w-full rounded-xl bg-surface-2 p-3 text-left">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="font-semibold">Siguiente · {nextMedal.name}</span>
+              <span className="shrink-0 text-xs text-muted">{fmtNumber(nextMedal.progress)} / {fmtNumber(nextMedal.target)}</span>
+            </div>
+            <ProgressBar className="mt-2" value={nextMedal.target ? nextMedal.progress / nextMedal.target * 100 : 0} tone="gold" />
+          </button>
+        )}
+        <details className="mt-2">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-brand">
+            Ver todas las medallas
+          </summary>
+          <div className="grid grid-cols-3 gap-2">
+            {[...data.medals].sort((a, b) => Number(b.earned) - Number(a.earned)).map((m) => {
+              const Icon = m.earned ? MEDAL_ICON[m.icon] ?? Star : Lock;
+              return (
+                <button key={m.code} onClick={() => setSelectedMedal(m)} className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-line bg-surface-2 p-2 text-center transition hover:border-gold/50">
+                  <span className={cx('grid size-10 place-items-center rounded-xl', m.earned ? 'bg-gold-soft text-gold ring-1 ring-gold/50' : 'text-subtle')}>
+                    <Icon className="size-5" />
+                  </span>
+                  <span className="mt-1.5 line-clamp-2 text-xs font-semibold leading-tight">{m.name}</span>
+                  <span className="mt-1 text-[10px] text-muted">{m.earned ? 'Obtenida' : `${fmtNumber(m.progress)} / ${fmtNumber(m.target)}`}</span>
+                </button>
+              );
+            })}
+          </div>
+        </details>
+      </section>
+      <Sheet
+        open={!!selectedMedal}
+        onClose={() => setSelectedMedal(null)}
+        title={selectedMedal?.name ?? 'Medalla'}
+        subtitle={selectedMedal?.description}
+      >
         {selectedMedal && (
           <div className="py-2">
             <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-gold-soft text-gold">
               <SelectedMedalIcon className="size-7" />
             </div>
-            <h2 className="display mt-3 text-center text-3xl">{selectedMedal.name}</h2>
-            <p className="mt-2 text-center text-sm text-muted">{selectedMedal.description}</p>
             <div className="card mt-4 p-4">
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-muted">{selectedMedal.criterion}</span>
@@ -345,7 +436,7 @@ function RanksLoadingSkeleton() {
   return (
     <div role="status" aria-label="Cargando rangos" aria-busy="true">
       <AppHeader action={<NotificationsButton />} />
-      <PageTitle title="Forja tu leyenda." subtitle="Tu rango global, mapa muscular y medallas." />
+      <PageTitle title="Rangos y medallas" />
       <div className="card mt-6 flex items-center gap-4 p-4">
         <SkeletonBlock className="size-12 shrink-0 rounded-2xl" />
         <div className="min-w-0 flex-1 space-y-3">
@@ -393,9 +484,11 @@ function StrengthRanks({ lifts }: { lifts: StrengthLiftRank[] }) {
   return (
     <div className="card mt-4 p-4">
       <button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <span>
+        <span className="flex items-center gap-1">
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Fuerza relativa</span>
-          <span className="mt-1 block text-xs text-subtle">Press de banca, sentadilla y peso muerto</span>
+          <InfoPopover label="Información sobre fuerza relativa">
+            Compara tus mejores 1RM estimados de banca, sentadilla y peso muerto con tu peso corporal y resultados de competición.
+          </InfoPopover>
         </span>
         <ChevronDown className={cx('size-5 shrink-0 text-muted transition-transform', open && 'rotate-180')} />
       </button>
@@ -407,7 +500,7 @@ function StrengthRanks({ lifts }: { lifts: StrengthLiftRank[] }) {
             es orientativo y no una norma para la población general.
           </p>
           <div className="mt-3 space-y-3">
-            {lifts.map((lift) => (
+            {lifts.map((lift, index) => (
               <div key={lift.lift} className="rounded-xl bg-surface-2 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -416,6 +509,9 @@ function StrengthRanks({ lifts }: { lifts: StrengthLiftRank[] }) {
                       {lift.estimatedOneRmKg != null ? `1RM estimado: ${fmtKg(lift.estimatedOneRmKg, 1)}` : 'Sin marca todavía'}
                       {lift.relativeToBodyweight != null ? ` · ${fmtNumber(lift.relativeToBodyweight, 2)}× tu peso` : ''}
                     </div>
+                    {lift.estimatedOneRmKg != null && index === lifts.findIndex((item) => item.estimatedOneRmKg != null) && (
+                      <p className="mt-1 text-[10px] text-subtle">Máximo estimado a partir de tus series; no es una prueba de máximo real.</p>
+                    )}
                   </div>
                   <div className="shrink-0 text-right">
                     <div className="font-semibold text-[#ff8a80]">{lift.levelName ?? 'Sin nivel'}</div>

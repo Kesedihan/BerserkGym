@@ -1,11 +1,11 @@
-import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronRight, Clock, Flame, Lock, QrCode, Quote } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronRight, Clock, Flame, QrCode, Quote } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useHome } from '@/api/hooks';
+import { useAccessMode, useHome } from '@/api/hooks';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { LevelCard, RoutinePhotoCard, StreakWeek } from '@/components/gamification';
-import { cx, EmptyState, ErrorBox, IconButton, Spinner } from '@/components/ui';
+import { Button, cx, EmptyState, ErrorBox, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtDate, fmtDayHeader } from '@/lib/format';
 import type { SubscriptionView } from '@/types/api';
@@ -37,6 +37,7 @@ function SubscriptionBar({ sub, onClick }: { sub: SubscriptionView; onClick: () 
 
 export default function HomePage() {
   const { data, isLoading, error } = useHome();
+  const accessMode = useAccessMode();
   const navigate = useNavigate();
   const scroller = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
@@ -52,17 +53,22 @@ export default function HomePage() {
       <AppHeader
         sticky
         action={
-          <div className="flex items-center gap-2">
-            <NotificationsButton />
-            <IconButton aria-label="Pase QR" onClick={() => navigate('/pass')}>
-              <QrCode className={cx('size-5', expired && 'opacity-40')} />
-              {expired && <Lock className="absolute bottom-1.5 right-1.5 size-3 text-danger" />}
-            </IconButton>
-          </div>
+          <NotificationsButton />
         }
       />
 
       <SubscriptionBar sub={data.subscription} onClick={() => navigate('/pass')} />
+      <Button
+        variant="secondary"
+        block
+        className="mt-3"
+        icon={<QrCode className={cx('size-5', expired && accessMode.data === 'PERSONAL_USER' && 'opacity-50')} />}
+        onClick={() => navigate('/pass')}
+      >
+        {accessMode.data === 'STATIC_VENUE'
+          ? 'Escanear QR de recepción'
+          : accessMode.data === 'PERSONAL_USER' ? 'Mostrar mi pase' : 'Pase de ingreso'}
+      </Button>
 
       <div className="mt-6 animate-fade-up">
         <div className="text-xs font-semibold tracking-wider text-muted">{fmtDayHeader(data.today)}</div>

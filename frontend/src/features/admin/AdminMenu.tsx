@@ -8,7 +8,7 @@ import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import type { Me } from '@/types/api';
 
-export function AdminMenu() {
+export function AdminMenu({ onBeforeLeave }: { onBeforeLeave?: (action: () => void) => void } = {}) {
   const [open, setOpen] = useState(false);
   const { user, refreshToken, clear, setUser } = useAuth();
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '');
@@ -27,6 +27,14 @@ export function AdminMenu() {
     clear();
     qc.clear();
     navigate('/welcome', { replace: true });
+  };
+  const leave = (action: () => void) => {
+    const continueAction = () => {
+      setOpen(false);
+      action();
+    };
+    if (onBeforeLeave) onBeforeLeave(continueAction);
+    else continueAction();
   };
   return (
     <>
@@ -68,10 +76,7 @@ export function AdminMenu() {
             block
             className="mt-4"
             icon={<Dumbbell className="size-4" />}
-            onClick={() => {
-              setOpen(false);
-              navigate('/admin/exercises');
-            }}
+            onClick={() => leave(() => navigate('/admin/exercises'))}
           >
             Catálogo de ejercicios
           </Button>
@@ -82,10 +87,7 @@ export function AdminMenu() {
             block
             className="mt-3"
             icon={<Trophy className="size-4" />}
-            onClick={() => {
-              setOpen(false);
-              navigate(user?.role === 'ADMIN' ? '/admin/challenges' : '/community?tab=challenges');
-            }}
+            onClick={() => leave(() => navigate(user?.role === 'ADMIN' ? '/admin/challenges' : '/community?tab=challenges'))}
           >
             Retos oficiales
           </Button>
@@ -96,15 +98,12 @@ export function AdminMenu() {
             block
             className="mt-3"
             icon={<Trophy className="size-4" />}
-            onClick={() => {
-              setOpen(false);
-              navigate('/admin/medals');
-            }}
+            onClick={() => leave(() => navigate('/admin/medals'))}
           >
             Gestionar medallas
           </Button>
         )}
-        <Button variant="danger" block className="mt-3" icon={<LogOut className="size-4" />} onClick={logout}>
+        <Button variant="danger" block className="mt-3" icon={<LogOut className="size-4" />} onClick={() => leave(() => { void logout(); })}>
           Cerrar sesión
         </Button>
       </Sheet>

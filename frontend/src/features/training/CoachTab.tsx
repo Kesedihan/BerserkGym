@@ -1,5 +1,5 @@
 import { ArrowRight, BadgeCheck, Lock, MessageSquare, UserRound } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useCoach } from '@/api/hooks';
 import { Avatar, Badge, Button, cx, EmptyState, ErrorBox, ProgressBar, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth-store';
 export function CoachTab() {
   const { data, isLoading, error } = useCoach();
   const navigate = useNavigate();
+  const location = useLocation();
   const me = useAuth((s) => s.user);
 
   if (isLoading) return <Spinner />;
@@ -106,7 +107,7 @@ export function CoachTab() {
                 <li className="py-3 text-sm text-muted">+ {today.exercises.length - 3} ejercicios más</li>
               )}
             </ul>
-            <Button block className="mt-3" icon={<ArrowRight className="size-4" />} onClick={() => navigate(`/train/routines/${today.routine.id}`)}>
+            <Button block className="mt-3" icon={<ArrowRight className="size-4" />} onClick={() => navigate(`/train/routines/${today.routine.id}`, { state: { returnTo: `${location.pathname}${location.search}${location.hash}` } })}>
               Ver mi sesión de hoy
             </Button>
           </div>

@@ -10,7 +10,7 @@ public class SpaController {
             "/", "/welcome", "/login", "/register", "/forgot-password", "/reset-password",
             "/pass", "/train", "/train/routines/new", "/train/routines/{id}",
             "/train/routines/{id}/edit", "/train/session", "/ranks", "/community",
-            "/community/challenges/{id}", "/profile", "/admin", "/admin/**"
+            "/community/challenges/{id}", "/profile", "/users/{id}", "/admin", "/admin/**"
     })
     public String app() {
         return "forward:/index.html";

@@ -98,4 +98,5 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
             """)
     List<User> findRankCohort(@Param("sex") StrengthReferenceSex sex, @Param("minWeight") double minWeight,
                               @Param("maxWeight") Double maxWeight);
+
 }

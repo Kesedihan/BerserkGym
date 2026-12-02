@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Info, Lock, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Info, Lock, QrCode, RefreshCw } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -107,6 +107,7 @@ export default function QrPassPage() {
 
 function VenueCheckInPage() {
   const busy = useRef(false);
+  const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState<AccessResult | null>(null);
   const checkIn = useMutation({
     mutationFn: (token: string) => api.post<AccessResult>('/access/check-in/venue', { token }).then((response) => response.data),
@@ -120,16 +121,30 @@ function VenueCheckInPage() {
     <div className="mx-auto max-w-md">
       <BackBar label="Ingreso al gimnasio" />
       <PageTitle title="Registra tu ingreso." subtitle="Escanea el QR fijo de recepción para validar tu membresía." />
-      <div className="mt-5">
-        <QrScanner
-          paused={checkIn.isPending || result !== null}
-          onScan={(token) => {
-            if (busy.current) return;
-            busy.current = true;
-            checkIn.mutate(token);
-          }}
-        />
-      </div>
+      {!scanning && !result ? (
+        <div className="card mt-5 space-y-3 p-4">
+          <div className="flex items-start gap-3">
+            <Info className="mt-0.5 size-5 shrink-0 text-brand" />
+            <p className="text-sm text-muted">
+              Busca el código QR fijo instalado en recepción y apunta la cámara hacia él. No escanees tu pase personal.
+            </p>
+          </div>
+          <Button block icon={<QrCode className="size-4" />} onClick={() => setScanning(true)}>
+            Escanear QR de recepción
+          </Button>
+        </div>
+      ) : scanning && !result ? (
+        <div className="mt-5">
+          <QrScanner
+            paused={checkIn.isPending || result !== null}
+            onScan={(token) => {
+              if (busy.current) return;
+              busy.current = true;
+              checkIn.mutate(token);
+            }}
+          />
+        </div>
+      ) : null}
       {checkIn.isPending && <Spinner className="py-4" />}
       <ErrorBox message={checkIn.error ? apiError(checkIn.error).message : null} />
       {result && (
@@ -151,6 +166,7 @@ function VenueCheckInPage() {
             onClick={() => {
               setResult(null);
               checkIn.reset();
+              setScanning(true);
             }}
           >
             Escanear de nuevo

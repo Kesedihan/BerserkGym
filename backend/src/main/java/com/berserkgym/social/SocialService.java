@@ -2,6 +2,7 @@ package com.berserkgym.social;
 
 import com.berserkgym.common.ApiException;
 import com.berserkgym.common.FuzzyTextSearch;
+import com.berserkgym.gamification.RankService;
 import com.berserkgym.gamification.XpService;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
@@ -38,13 +39,14 @@ public class SocialService {
     private final WorkoutLikeRepository likes;
     private final WorkoutCommentRepository comments;
     private final StreakService streaks;
+    private final RankService ranks;
     private final NotificationService notifications;
     private final Clock clock;
 
     public SocialService(FriendshipRepository friendships, FollowRepository follows, UserRepository users,
                          WorkoutSessionRepository sessions, WorkoutSetRepository sets, RoutineRepository routines,
                          WorkoutLikeRepository likes, WorkoutCommentRepository comments, StreakService streaks,
-                         NotificationService notifications, Clock clock) {
+                         RankService ranks, NotificationService notifications, Clock clock) {
         this.friendships = friendships;
         this.follows = follows;
         this.users = users;
@@ -54,6 +56,7 @@ public class SocialService {
         this.likes = likes;
         this.comments = comments;
         this.streaks = streaks;
+        this.ranks = ranks;
         this.notifications = notifications;
         this.clock = clock;
     }
@@ -93,12 +96,14 @@ public class SocialService {
     @Transactional(readOnly = true)
     public FriendsOverview overview(Long me) {
         List<Friendship> accepted = friendships.acceptedOf(me);
-        Map<Long, Integer> currentStreaks = streaks.currentStreaks(
-                accepted.stream().map(friendship -> friendship.other(me).getId()).toList());
+        List<User> friendUsers = accepted.stream().map(friendship -> friendship.other(me)).toList();
+        List<Long> friendIds = friendUsers.stream().map(User::getId).toList();
+        Map<Long, Integer> currentStreaks = streaks.currentStreaks(friendIds);
+        Map<Long, RankService.OverallRank> overallRanks = ranks.overallRanks(friendUsers);
         List<FriendDto> friends = accepted.stream().map(f -> {
             User other = f.other(me);
             return new FriendDto(f.getId(), UserSummary.of(other), currentStreaks.getOrDefault(other.getId(), 0),
-                    f.getRespondedAt());
+                    f.getRespondedAt(), overallRanks.get(other.getId()));
         }).toList();
         List<FriendRequestDto> incoming = friendships.incoming(me).stream()
                 .map(f -> new FriendRequestDto(f.getId(), UserSummary.of(f.getRequester()), f.getCreatedAt())).toList();
@@ -215,7 +220,8 @@ public class SocialService {
         Map<Long, List<FeedExercise>> exercisesBySession = sets.feedExerciseSummary(ids).stream()
                 .collect(Collectors.groupingBy(WorkoutSetRepository.FeedExerciseSummary::getSessionId,
                         Collectors.mapping(row -> new FeedExercise(row.getExerciseName(),
-                                Math.toIntExact(row.getSetCount()), Math.toIntExact(row.getReps()), row.getMaxWeightKg()),
+                                Math.toIntExact(row.getSetCount()), Math.toIntExact(row.getReps()), row.getMaxWeightKg(),
+                                row.getMuscleGroup()),
                                 Collectors.toList())));
         List<Long> routineIds = list.stream().map(WorkoutSession::getRoutine).filter(Objects::nonNull)
                 .map(Routine::getId).distinct().toList();
@@ -235,12 +241,13 @@ public class SocialService {
             FeedRoutine routineDto = routine == null ? null : new FeedRoutine(routine.getName(),
                     routine.effectiveExercises().stream()
                             .map(item -> new FeedRoutineExercise(item.getExercise().getName(), item.getSets(),
-                                    item.getReps(), item.getWeightKg()))
+                                    item.getReps(), item.getWeightKg(), item.getExercise().getMuscleGroup()))
                             .toList());
             List<FeedExercise> exerciseDtos = exercisesBySession.getOrDefault(s.getId(), List.of());
             if (exerciseDtos.isEmpty() && routineDto != null) {
                 exerciseDtos = routineDto.exercises().stream()
-                        .map(item -> new FeedExercise(item.name(), item.sets(), item.sets() * item.reps(), item.weightKg()))
+                        .map(item -> new FeedExercise(item.name(), item.sets(), item.sets() * item.reps(),
+                                item.weightKg(), item.muscleGroup()))
                         .toList();
             }
             return new FeedItem(s.getId(), UserSummary.of(s.getUser()), XpService.LevelInfo.of(s.getUser().getXp()).title(),

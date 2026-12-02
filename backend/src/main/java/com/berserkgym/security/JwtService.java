@@ -14,6 +14,7 @@ import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.SecretKey;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Service;
 
 /**
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
  * </ul>
  */
 @Service
+@DependsOn("productionJwtSecretValidator")
 public class JwtService {
 
     private static final String TYPE = "typ";

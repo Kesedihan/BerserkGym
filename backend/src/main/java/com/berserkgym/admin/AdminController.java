@@ -6,6 +6,7 @@ import com.berserkgym.admin.DashboardService.Heatmap;
 import com.berserkgym.common.ApiException;
 import com.berserkgym.common.PageResponse;
 import com.berserkgym.security.AuthUser;
+import com.berserkgym.subscription.SubscriptionService.RenewalPreview;
 import com.berserkgym.user.Role;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -96,10 +97,22 @@ public class AdminController {
         return users.renew(me.id(), id, req);
     }
 
+    @PostMapping("/users/{id}/renew/preview")
+    public RenewalPreview previewRenewal(@PathVariable Long id,
+                                         @Valid @RequestBody(required = false) RenewRequest req) {
+        return users.previewRenewal(id, req);
+    }
+
     @PostMapping("/users/{id}/custom-plan")
     public RenewalResult assignCustomPlan(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
                                           @Valid @RequestBody CustomPlanRequest req) {
         return users.assignCustomPlan(me.id(), id, req);
+    }
+
+    @PostMapping("/users/{id}/custom-plan/preview")
+    public RenewalPreview previewCustomPlan(@PathVariable Long id,
+                                            @Valid @RequestBody CustomPlanRequest req) {
+        return users.previewCustomPlan(id, req);
     }
 
     @PostMapping("/users/{id}/remind")

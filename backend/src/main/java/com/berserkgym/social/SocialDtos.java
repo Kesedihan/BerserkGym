@@ -1,6 +1,8 @@
 package com.berserkgym.social;
 
+import com.berserkgym.exercise.MuscleGroup;
 import com.berserkgym.user.UserSummary;
+import com.berserkgym.gamification.RankService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -14,7 +16,8 @@ public final class SocialDtos {
 
     public record AthleteResult(UserSummary user, Relation relation, Long friendshipId) {}
 
-    public record FriendDto(Long friendshipId, UserSummary user, int currentStreak, Instant since) {}
+    public record FriendDto(Long friendshipId, UserSummary user, int currentStreak, Instant since,
+                            RankService.OverallRank overallRank) {}
 
     public record FriendRequestDto(Long id, UserSummary user, Instant createdAt) {}
 
@@ -26,11 +29,19 @@ public final class SocialDtos {
         }
     }
 
-    public record FeedRoutineExercise(String name, int sets, int reps, Double weightKg) {}
+    public record FeedRoutineExercise(String name, int sets, int reps, Double weightKg, MuscleGroup muscleGroup) {
+        public FeedRoutineExercise(String name, int sets, int reps, Double weightKg) {
+            this(name, sets, reps, weightKg, null);
+        }
+    }
 
     public record FeedRoutine(String name, List<FeedRoutineExercise> exercises) {}
 
-    public record FeedExercise(String name, int sets, int reps, Double weightKg) {}
+    public record FeedExercise(String name, int sets, int reps, Double weightKg, MuscleGroup muscleGroup) {
+        public FeedExercise(String name, int sets, int reps, Double weightKg) {
+            this(name, sets, reps, weightKg, null);
+        }
+    }
 
     public record FeedItem(Long id, UserSummary author, String authorLevel, String title, String note, List<String> photoUrls,
                            FeedRoutine routine, List<FeedExercise> exercises,

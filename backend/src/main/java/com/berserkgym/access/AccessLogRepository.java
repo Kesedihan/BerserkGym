@@ -20,6 +20,8 @@ public interface AccessLogRepository extends JpaRepository<AccessLog, Long> {
 
     Optional<AccessLog> findFirstByUserIdAndGrantedTrueOrderByScannedAtDesc(Long userId);
 
+    List<AccessLog> findTop10ByUserIdAndGrantedTrueOrderByScannedAtDesc(Long userId);
+
     Optional<AccessLog> findFirstByUserIdAndMethodAndGrantedTrueAndScannedAtGreaterThanEqualOrderByScannedAtDesc(
             Long userId, AccessLog.Method method, Instant scannedAt);
 }

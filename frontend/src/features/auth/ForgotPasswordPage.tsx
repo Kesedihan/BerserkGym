@@ -1,18 +1,17 @@
-import { CheckCircle2, KeyRound, Lock, Mail, Phone, Send } from 'lucide-react';
+import { CheckCircle2, KeyRound, Lock, Mail, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, ErrorBox, Field, Input, PageTitle, Segmented } from '@/components/ui';
+import { Button, ErrorBox, Field, Input, PageTitle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { AuthLayout } from './AuthLayout';
 
-/** RF-02: recuperación de contraseña con código de 6 dígitos (SMS o correo). */
+/** RF-02: recuperación de contraseña con código de 6 dígitos por correo. */
 export default function ForgotPasswordPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const prefilledId = params.get('id') ?? '';
-  const [channel, setChannel] = useState<'PHONE' | 'EMAIL'>(prefilledId.includes('@') || !prefilledId ? 'EMAIL' : 'PHONE');
-  const [identifier, setIdentifier] = useState(prefilledId);
-  const [stage, setStage] = useState<'request' | 'reset' | 'done'>(params.get('code') ? 'reset' : 'request');
+  const prefilledEmail = (params.get('id') ?? '').includes('@') ? params.get('id')! : '';
+  const [identifier, setIdentifier] = useState(prefilledEmail);
+  const [stage, setStage] = useState<'request' | 'reset' | 'done'>(params.get('code') && prefilledEmail ? 'reset' : 'request');
   const [code, setCode] = useState(params.get('code') ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +56,7 @@ export default function ForgotPasswordPage() {
           title={stage === 'done' ? 'Control recuperado.' : 'Recupera el control.'}
           subtitle={
             stage === 'request'
-              ? 'Recupera tu contraseña con el teléfono o correo asociado a tu cuenta.'
+              ? 'Recupera tu contraseña con el correo asociado a tu cuenta.'
               : stage === 'reset'
                 ? 'Introduce el código de 6 dígitos que te enviamos y elige una nueva contraseña.'
                 : 'Tu contraseña se actualizó. Ya puedes iniciar sesión.'
@@ -67,23 +66,13 @@ export default function ForgotPasswordPage() {
 
       {stage === 'request' && (
         <form onSubmit={request} className="mt-8 space-y-5">
-          <Segmented
-            value={channel}
-            onChange={(v) => {
-              setChannel(v);
-              setIdentifier('');
-            }}
-            options={[
-              { value: 'PHONE', label: 'Teléfono' },
-              { value: 'EMAIL', label: 'Correo' },
-            ]}
-          />
-          <Field label={channel === 'EMAIL' ? 'Correo electrónico' : 'Teléfono'}>
+          <Field label="Correo electrónico">
             <Input
-              icon={channel === 'EMAIL' ? <Mail className="size-5" /> : <Phone className="size-5" />}
-              type={channel === 'EMAIL' ? 'email' : 'tel'}
+              icon={<Mail className="size-5" />}
+              type="email"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="tu@correo.com"
               required
               className="border-brand/60"
             />
@@ -93,7 +82,7 @@ export default function ForgotPasswordPage() {
           </p>
           <ErrorBox message={error} />
           <Button type="submit" block loading={loading} icon={<Send className="size-4" />}>
-            {channel === 'EMAIL' ? 'Enviar enlace' : 'Enviar código'}
+            Enviar código
           </Button>
         </form>
       )}

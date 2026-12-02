@@ -11,6 +11,7 @@ export interface WorkoutDraftBlock {
   key: string;
   exercise: Exercise;
   sets: WorkoutDraftSet[];
+  restSec?: number | null;
 }
 
 export interface WorkoutDraft {
@@ -51,10 +52,19 @@ export interface PendingWorkoutRecord {
   lastError: string | null;
 }
 
+export interface PersistedQueryRecord {
+  namespace: string;
+  key: string;
+  queryKey: readonly unknown[];
+  data: unknown;
+  updatedAt: number;
+}
+
 class BerserkGymOfflineDatabase extends Dexie {
   cachedRoutines!: Table<CachedRoutineRecord, [number, number]>;
   activeWorkoutDrafts!: Table<ActiveWorkoutDraftRecord, string>;
   pendingWorkoutsQueue!: Table<PendingWorkoutRecord, string>;
+  persistedQueries!: Table<PersistedQueryRecord, [string, string]>;
 
   constructor() {
     super('berserkgym-offline');
@@ -63,13 +73,76 @@ class BerserkGymOfflineDatabase extends Dexie {
       active_workout_draft: 'key, userId, routineId, updatedAt',
       pending_workouts_queue: 'clientMutationId, userId, status, createdAt',
     });
+    this.version(2).stores({
+      cached_routines: '&[userId+routineId], userId, kind, cachedAt',
+      active_workout_draft: 'key, userId, routineId, updatedAt',
+      pending_workouts_queue: 'clientMutationId, userId, status, createdAt',
+      persisted_queries: '&[namespace+key], namespace, updatedAt',
+    });
     this.cachedRoutines = this.table('cached_routines');
     this.activeWorkoutDrafts = this.table('active_workout_draft');
     this.pendingWorkoutsQueue = this.table('pending_workouts_queue');
+    this.persistedQueries = this.table('persisted_queries');
   }
 }
 
 export const offlineDb = new BerserkGymOfflineDatabase();
+
+export function queryCacheNamespace(queryKey: readonly unknown[], userId: number | null): string | null {
+  const [root, section] = queryKey;
+  if (root === 'exercises' || (root === 'routines' && section === 'templates')) return 'public';
+  if (userId === null) return null;
+  if (
+    (root === 'routines' && section === 'mine' && queryKey[2] === userId)
+    || (root === 'profile' && queryKey[1] === userId)
+    || (root === 'ranks' && queryKey[1] === userId)
+    || (root === 'streak' && queryKey[1] === userId)
+  ) {
+    return `user:${userId}`;
+  }
+  return null;
+}
+
+function persistedQueryKey(queryKey: readonly unknown[]): string {
+  return JSON.stringify(queryKey);
+}
+
+export async function persistQuerySnapshot(
+  namespace: string,
+  queryKey: readonly unknown[],
+  data: unknown,
+  updatedAt: number,
+): Promise<void> {
+  await offlineDb.persistedQueries.put({
+    namespace,
+    key: persistedQueryKey(queryKey),
+    queryKey,
+    data,
+    updatedAt,
+  });
+}
+
+export function getPersistedQuerySnapshots(namespace: string): Promise<PersistedQueryRecord[]> {
+  return offlineDb.persistedQueries.where('namespace').equals(namespace).toArray();
+}
+
+export async function deletePersistedQueryNamespace(namespace: string): Promise<void> {
+  await offlineDb.persistedQueries.where('namespace').equals(namespace).delete();
+}
+
+export async function deleteUserReadCache(userId: number): Promise<void> {
+  await Promise.all([
+    deletePersistedQueryNamespace(`user:${userId}`),
+    offlineDb.cachedRoutines.where('userId').equals(userId).delete(),
+  ]);
+}
+
+export async function deletePersistedQuerySnapshot(
+  namespace: string,
+  queryKey: readonly unknown[],
+): Promise<void> {
+  await offlineDb.persistedQueries.delete([namespace, persistedQueryKey(queryKey)]);
+}
 
 export function cacheRoutine(userId: number, detail: RoutineDetail): Promise<[number, number]> {
   return offlineDb.cachedRoutines.put({

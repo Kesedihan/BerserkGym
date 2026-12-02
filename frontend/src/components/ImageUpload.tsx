@@ -1,31 +1,114 @@
 import { Camera, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Sheet } from '@/components/ui';
+import { Button, cx, Sheet } from '@/components/ui';
 import { compressImage } from '@/lib/image-upload';
 
 export function ImageUploadField({
   value,
   onChange,
+  onProcessingChange,
   label = 'Foto del equipo',
   maxBytes = 450_000,
   maxDimension = 1280,
+  cropAspectRatio,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
+  onProcessingChange?: (isProcessing: boolean) => void;
   label?: string;
   maxBytes?: number;
   maxDimension?: number;
+  cropAspectRatio?: number;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingPreview, setPendingPreview] = useState<string | null>(null);
+  const [cropReady, setCropReady] = useState(false);
+  const [cropX, setCropX] = useState(0.5);
+  const [cropY, setCropY] = useState(0.5);
+  const [cropZoom, setCropZoom] = useState(1);
+  const cropImageRef = useRef<HTMLImageElement>(null);
+  const setProcessing = (processing: boolean) => {
+    setIsProcessing(processing);
+    onProcessingChange?.(processing);
+  };
+
+  useEffect(() => () => {
+    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+  }, [pendingPreview]);
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
+    setProcessing(true);
     try {
       onChange(await compressImage(file, { maxBytes, maxDimension }));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo procesar la imagen.');
+    } finally {
+      setProcessing(false);
     }
+  };
+
+  const selectFile = (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    if (!cropAspectRatio) {
+      void upload(file);
+      return;
+    }
+    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+    setPendingFile(file);
+    setPendingPreview(URL.createObjectURL(file));
+    setCropReady(false);
+    setCropX(0.5);
+    setCropY(0.5);
+    setCropZoom(1);
+  };
+
+  const confirmCrop = async () => {
+    const image = cropImageRef.current;
+    if (!pendingFile || !image?.naturalWidth || !image.naturalHeight || !cropAspectRatio) {
+      setError('No se pudo abrir la imagen para recortarla. Elige otra imagen compatible.');
+      return;
+    }
+    setProcessing(true);
+    try {
+      const sourceAspect = image.naturalWidth / image.naturalHeight;
+      const baseWidth = sourceAspect > cropAspectRatio ? image.naturalHeight * cropAspectRatio : image.naturalWidth;
+      const baseHeight = sourceAspect > cropAspectRatio ? image.naturalHeight : image.naturalWidth / cropAspectRatio;
+      const sourceWidth = baseWidth / cropZoom;
+      const sourceHeight = baseHeight / cropZoom;
+      const sourceX = (image.naturalWidth - sourceWidth) * cropX;
+      const sourceY = (image.naturalHeight - sourceHeight) * cropY;
+      const canvas = document.createElement('canvas');
+      const outputWidth = cropAspectRatio >= 1 ? maxDimension : Math.round(maxDimension * cropAspectRatio);
+      const outputHeight = cropAspectRatio >= 1 ? Math.round(maxDimension / cropAspectRatio) : maxDimension;
+      canvas.width = Math.max(1, outputWidth);
+      canvas.height = Math.max(1, outputHeight);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('No se pudo preparar el recorte de la imagen.');
+      context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => result ? resolve(result) : reject(new Error('No se pudo recortar la imagen.')), 'image/jpeg', 0.92);
+      });
+      const croppedFile = new File([blob], `${pendingFile.name.replace(/\.[^.]+$/, '')}-recortada.jpg`, { type: 'image/jpeg' });
+      onChange(await compressImage(croppedFile, { maxBytes, maxDimension }));
+      setError(null);
+      setPendingFile(null);
+      setPendingPreview(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo procesar la imagen.');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const cancelCrop = () => {
+    setPendingFile(null);
+    setPendingPreview(null);
+    setCropReady(false);
   };
 
   return (
@@ -34,25 +117,66 @@ export function ImageUploadField({
       {value && (
         <div className="flex items-start gap-3">
           <img src={value} alt={label} className="size-24 rounded-xl bg-surface-2 object-cover" />
-          <button type="button" onClick={() => onChange(null)} className="flex items-center gap-1 text-xs text-muted hover:text-danger">
+          <button type="button" disabled={isProcessing} onClick={() => onChange(null)} className="flex items-center gap-1 text-xs text-muted hover:text-danger disabled:opacity-50">
             <X className="size-4" /> Quitar foto
           </button>
         </div>
       )}
-      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm font-semibold text-muted hover:text-ink">
+      <label className={cx('flex items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm font-semibold text-muted hover:text-ink', isProcessing ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
         <ImagePlus className="size-4 text-brand" />
         {value ? 'Cambiar foto' : 'Subir foto'}
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
           className="sr-only"
+          disabled={isProcessing}
           onChange={(e) => {
             const input = e.currentTarget;
-            void upload(input.files?.[0]).finally(() => { input.value = ''; });
+            selectFile(input.files?.[0]);
+            input.value = '';
           }}
         />
       </label>
-      <p className="text-xs text-subtle">JPG, PNG, WebP o HEIC/HEIF. Máximo {Math.round(maxBytes / 1000)} KB; se comprime antes de guardarse.</p>
+      {pendingFile && pendingPreview && (
+        <section className="rounded-xl border border-line bg-surface-2 p-3">
+          <div className="mb-2 text-sm font-semibold">Paso 1 de 2 · Ajusta el recorte</div>
+          <div className="overflow-hidden rounded-lg bg-black" style={{ aspectRatio: cropAspectRatio }}>
+            <img
+              ref={cropImageRef}
+              src={pendingPreview}
+              alt="Vista previa del recorte"
+              onLoad={() => setCropReady(true)}
+              onError={() => {
+                setError('Este formato no se puede previsualizar para recortarlo en este dispositivo. Elige una imagen JPG, PNG o WebP.');
+                setCropReady(false);
+                cancelCrop();
+              }}
+              className="size-full object-cover"
+              style={{ objectPosition: `${cropX * 100}% ${cropY * 100}%`, transform: `scale(${cropZoom})` }}
+            />
+          </div>
+          <label className="mt-3 block text-xs text-muted">
+            Encuadre horizontal
+            <input type="range" min={0} max={1} step={0.01} value={cropX} onChange={(event) => setCropX(Number(event.target.value))} className="mt-1 w-full" />
+          </label>
+          <label className="mt-2 block text-xs text-muted">
+            Encuadre vertical
+            <input type="range" min={0} max={1} step={0.01} value={cropY} onChange={(event) => setCropY(Number(event.target.value))} className="mt-1 w-full" />
+          </label>
+          <label className="mt-2 block text-xs text-muted">
+            Zoom
+            <input type="range" min={1} max={2} step={0.05} value={cropZoom} onChange={(event) => setCropZoom(Number(event.target.value))} className="mt-1 w-full" />
+          </label>
+          <div className="mt-3 text-[11px] text-subtle">Paso 2 de 2 · Confirma el recorte para comprimir y guardar.</div>
+          {isProcessing && <p role="status" className="mt-2 text-sm font-semibold text-brand">Procesando imagen…</p>}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button type="button" variant="secondary" disabled={isProcessing} onClick={cancelCrop}>Cancelar</Button>
+            <Button type="button" loading={isProcessing} disabled={!cropReady} onClick={() => void confirmCrop()}>Usar este recorte</Button>
+          </div>
+        </section>
+      )}
+      {!pendingFile && <p className="text-xs text-subtle">JPG, PNG, WebP o HEIC/HEIF. Máximo {Math.round(maxBytes / 1000)} KB; se comprime antes de guardarse.</p>}
+      {isProcessing && !pendingFile && <p role="status" className="text-sm font-semibold text-brand">Procesando imagen…</p>}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
   );

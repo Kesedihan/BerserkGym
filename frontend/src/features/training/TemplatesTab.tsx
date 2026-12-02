@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BookmarkPlus, Check, Users } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTemplates } from '@/api/hooks';
 import { RoutinePhotoCard } from '@/components/gamification';
 import { Avatar, Card, EmptyState, Segmented, Spinner } from '@/components/ui';
@@ -15,6 +15,8 @@ export function TemplatesTab() {
   const { data, isLoading } = useTemplates(source);
   const [saved, setSaved] = useState<Set<number>>(new Set());
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const qc = useQueryClient();
   const save = useMutation({
     mutationFn: (id: number) => api.post<RoutineDetail>(`/routines/${id}/save`).then((r) => r.data),
@@ -71,11 +73,11 @@ export function TemplatesTab() {
               />
             ) : (
               <Card key={r.id} className="flex items-center gap-4 p-4">
-                <button className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => navigate(`/train/routines/${r.id}`)}>
-                  <Avatar initials={r.owner.initials} url={r.owner.avatarUrl} />
+                <button className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => navigate(`/train/routines/${r.id}`, { state: { returnTo } })}>
+                  <Avatar initials={r.owner?.initials ?? '?'} url={r.owner?.avatarUrl} />
                   <div className="min-w-0">
                     <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-3 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted">
-                      <Users className="size-3" /> Comunidad · {r.owner.nickname}
+                      <Users className="size-3" /> Comunidad{r.owner?.nickname ? ` · ${r.owner.nickname}` : ''}
                     </span>
                     <div className="mt-1 truncate font-semibold">{r.name}</div>
                     <div className="text-xs text-muted">

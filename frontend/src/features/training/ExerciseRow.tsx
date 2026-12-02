@@ -38,19 +38,27 @@ export function ExerciseRow({
   exercise,
   onClick,
   trailing,
+  actionLabel = 'Ver detalles',
   saved,
   onToggleSave,
 }: {
   exercise: Exercise;
   onClick?: () => void;
   trailing?: React.ReactNode;
+  actionLabel?: string;
   saved?: boolean;
   onToggleSave?: () => void;
 }) {
   return (
     <div className={cx('card p-3', !exercise.available && 'border-warn/20')}>
       <div className="flex items-start gap-2">
-        <button type="button" onClick={onClick} className="flex min-w-0 flex-1 items-center gap-4 text-left">
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={!onClick}
+          aria-label={`${actionLabel}: ${exercise.name}`}
+          className="flex min-w-0 flex-1 items-center gap-4 text-left disabled:cursor-default"
+        >
           <ExerciseThumb exercise={exercise} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-semibold">{exercise.name}</div>

@@ -17,6 +17,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -36,13 +37,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/ping").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/exercises/*/video").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/exercises", "/api/routines/templates").permitAll()
+                        .requestMatchers(new RegexRequestMatcher("^/api/exercises/[0-9]+$", HttpMethod.GET.name()))
+                        .permitAll()
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/info",
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/", "/index.html", "/assets/**", "/icons/**", "/images/**", "/logo.svg", "/logoBerserk.jpeg",
                                 "/favicon.ico", "/manifest.webmanifest", "/sw.js", "/workbox-*.js",
                                 "/welcome", "/login", "/register", "/forgot-password", "/reset-password",
-                                "/pass", "/train/**", "/ranks", "/community/**", "/profile", "/admin", "/admin/**")
+                                "/pass", "/train/**", "/ranks", "/community/**", "/profile", "/users/*",
+                                "/admin", "/admin/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/admin/dashboard", "/api/admin/attendance",
@@ -133,7 +138,6 @@ public class SecurityConfig {
         return (path.equals("/api/me") && (request.getMethod().equals("GET") || request.getMethod().equals("PUT")))
                 || (path.equals("/api/me/password") && request.getMethod().equals("POST"))
                 || (path.equals("/api/notifications") && request.getMethod().equals("GET"))
-                || (path.equals("/api/notifications/vapid-public-key") && request.getMethod().equals("GET"))
                 || (path.equals("/api/notifications/read-all") && request.getMethod().equals("POST"))
                 || (path.matches("/api/notifications/\\d+/read") && request.getMethod().equals("POST"))
                 || (path.equals("/api/devices") && request.getMethod().equals("POST"))

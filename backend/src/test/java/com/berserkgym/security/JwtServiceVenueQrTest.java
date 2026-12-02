@@ -37,9 +37,9 @@ class JwtServiceVenueQrTest {
 
     private static AppProperties properties() {
         return new AppProperties("America/Bogota", "http://localhost:5173", List.of(),
-                new AppProperties.Jwt(SECRET, Duration.ofHours(1), Duration.ofDays(30), Duration.ofMinutes(5)),
+                new AppProperties.Jwt(SECRET, Duration.ofMinutes(20), Duration.ofDays(30), Duration.ofMinutes(5)),
                 new AppProperties.Subscription(5, BigDecimal.valueOf(50_000), "Mensual"),
                 new AppProperties.Admin("+573000000000", "password", "Admin", "admin"),
-                new AppProperties.Push("", "", "", ""));
+                new AppProperties.Push(""));
     }
 }

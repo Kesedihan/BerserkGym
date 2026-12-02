@@ -59,7 +59,8 @@ public class RoutineService {
         List<Routine> admin = source == TemplateSource.COMMUNITY ? List.of()
                 : routines.findByKindAndDraftFalseOrderByCreatedAtDesc(RoutineKind.TEMPLATE);
         List<Routine> community = source == TemplateSource.ADMIN ? List.of() : routines.findCommunityTemplates();
-        return java.util.stream.Stream.concat(admin.stream(), community.stream()).map(RoutineSummary::of).toList();
+        return java.util.stream.Stream.concat(admin.stream(), community.stream())
+                .map(RoutineSummary::publicTemplateOf).toList();
     }
 
     /** RF-06: tarjetas de "Entrenamientos predeterminados" en Inicio. */

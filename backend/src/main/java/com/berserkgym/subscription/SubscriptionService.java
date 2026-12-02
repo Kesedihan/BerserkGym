@@ -43,6 +43,9 @@ public class SubscriptionService {
     public record SubscriptionView(SubscriptionStatus status, String planName, BigDecimal fee,
                                    MembershipTerm term, LocalDate expiresAt, Long daysLeft, String message) {}
 
+    public record RenewalPreview(String planName, BigDecimal fee, MembershipTerm term, int durationDays,
+                                 LocalDate previousExpiry, LocalDate periodStart, LocalDate newExpiry) {}
+
     public int threshold() {
         return props.subscription().expiringThresholdDays();
     }
@@ -79,68 +82,96 @@ public class SubscriptionService {
     /** Registra la tarifa y extiende el plan desde su vencimiento actual, o desde hoy si ya venció. */
     @Transactional
     public Payment renew(User user, MembershipTerm term, PaymentMethod method, User admin) {
-        if (term == MembershipTerm.CUSTOM) {
+        MembershipPricing rates = pricing.findById(1L).orElseThrow(() -> new IllegalStateException("No hay tarifas configuradas"));
+        RenewalPreview preview = previewRenewal(user, term, rates);
+        Payment p = new Payment();
+        p.setUser(user);
+        p.setAmount(preview.fee());
+        p.setTerm(preview.term());
+        p.setMethod(method != null ? method : PaymentMethod.CASH);
+        p.setPreviousExpiry(preview.previousExpiry());
+        p.setPeriodStart(preview.periodStart());
+        p.setPeriodEnd(preview.newExpiry());
+        p.setRegisteredBy(admin);
+        p.setPaidAt(clock.instant());
+        payments.save(p);
+        LocalDate today = LocalDate.now(clock);
+        p.setReference("REN-%d-%02d%02d-%d".formatted(today.getYear(), today.getMonthValue(), today.getDayOfMonth(), p.getId()));
+
+        user.setPlanExpiresAt(preview.newExpiry());
+        user.setPlanName(preview.planName());
+        user.setMembershipTerm(preview.term());
+        user.setMonthlyFee(preview.fee());
+
+        String title = "Plan renovado";
+        String body = "Tu suscripción está al día hasta el " + DAY_MONTH.format(preview.newExpiry()) + ". ¡A por más!";
+        notifications.notify(user, NotificationType.PLAN_RENEWED, title, body, true);
+        return p;
+    }
+
+    @Transactional(readOnly = true)
+    public RenewalPreview previewRenewal(User user, MembershipTerm term) {
+        MembershipPricing rates = pricing.findById(1L).orElseThrow(() -> new IllegalStateException("No hay tarifas configuradas"));
+        return previewRenewal(user, term, rates);
+    }
+
+    private RenewalPreview previewRenewal(User user, MembershipTerm term, MembershipPricing rates) {
+        if (term == null || term == MembershipTerm.CUSTOM) {
             throw ApiException.badRequest("CUSTOM_TERM_REQUIRES_PLAN", "Usa la asignación de plan personalizado");
         }
         LocalDate today = LocalDate.now(clock);
         LocalDate previous = user.getPlanExpiresAt();
-        LocalDate base = previous != null && !previous.isBefore(today) ? previous : today.minusDays(1);
+        LocalDate base = renewalBase(previous, today);
         LocalDate newExpiry = term.addTo(base);
-        MembershipPricing rates = pricing.findById(1L).orElseThrow(() -> new IllegalStateException("No hay tarifas configuradas"));
-        BigDecimal amount = rates.feeFor(term);
-        Payment p = new Payment();
-        p.setUser(user);
-        p.setAmount(amount);
-        p.setTerm(term);
-        p.setMethod(method != null ? method : PaymentMethod.CASH);
-        p.setPreviousExpiry(previous);
-        p.setPeriodStart(base.plusDays(1));
-        p.setPeriodEnd(newExpiry);
-        p.setRegisteredBy(admin);
-        p.setPaidAt(clock.instant());
-        payments.save(p);
-        p.setReference("REN-%d-%02d%02d-%d".formatted(today.getYear(), today.getMonthValue(), today.getDayOfMonth(), p.getId()));
-
-        user.setPlanExpiresAt(newExpiry);
-        user.setPlanName(rates.planNameFor(term));
-        user.setMembershipTerm(term);
-        user.setMonthlyFee(amount);
-
-        String title = "Plan renovado";
-        String body = "Tu suscripción está al día hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!";
-        notifications.notify(user, NotificationType.PLAN_RENEWED, title, body, true);
-        return p;
+        return new RenewalPreview(rates.planNameFor(term), rates.feeFor(term), term,
+                Math.toIntExact(ChronoUnit.DAYS.between(base, newExpiry)), previous, base.plusDays(1), newExpiry);
     }
 
     @Transactional
     public Payment renewCustom(User user, String planName, BigDecimal amount, int durationDays,
                                PaymentMethod method, User admin) {
-        LocalDate today = LocalDate.now(clock);
-        LocalDate previous = user.getPlanExpiresAt();
-        LocalDate base = previous != null && !previous.isBefore(today) ? previous : today.minusDays(1);
-        LocalDate newExpiry = base.plusDays(durationDays);
+        RenewalPreview preview = previewCustom(user, planName, amount, durationDays);
         Payment payment = new Payment();
         payment.setUser(user);
-        payment.setAmount(amount);
-        payment.setTerm(MembershipTerm.CUSTOM);
+        payment.setAmount(preview.fee());
+        payment.setTerm(preview.term());
         payment.setMethod(method != null ? method : PaymentMethod.CASH);
-        payment.setPreviousExpiry(previous);
-        payment.setPeriodStart(base.plusDays(1));
-        payment.setPeriodEnd(newExpiry);
+        payment.setPreviousExpiry(preview.previousExpiry());
+        payment.setPeriodStart(preview.periodStart());
+        payment.setPeriodEnd(preview.newExpiry());
         payment.setRegisteredBy(admin);
         payment.setPaidAt(clock.instant());
         payments.save(payment);
+        LocalDate today = LocalDate.now(clock);
         payment.setReference("REN-%d-%02d%02d-%d".formatted(
                 today.getYear(), today.getMonthValue(), today.getDayOfMonth(), payment.getId()));
 
-        user.setPlanExpiresAt(newExpiry);
-        user.setPlanName(planName.trim());
-        user.setMembershipTerm(MembershipTerm.CUSTOM);
-        user.setMonthlyFee(amount);
+        user.setPlanExpiresAt(preview.newExpiry());
+        user.setPlanName(preview.planName());
+        user.setMembershipTerm(preview.term());
+        user.setMonthlyFee(preview.fee());
         String title = "Plan personalizado asignado";
-        String body = "Tu plan está activo hasta el " + DAY_MONTH.format(newExpiry) + ". ¡A por más!";
+        String body = "Tu plan está activo hasta el " + DAY_MONTH.format(preview.newExpiry()) + ". ¡A por más!";
         notifications.notify(user, NotificationType.PLAN_RENEWED, title, body, true);
         return payment;
+    }
+
+    @Transactional(readOnly = true)
+    public RenewalPreview previewCustom(User user, String planName, BigDecimal amount, int durationDays) {
+        if (planName == null || planName.isBlank() || amount == null || amount.signum() < 0
+                || durationDays < 1) {
+            throw ApiException.badRequest("INVALID_CUSTOM_PLAN", "El nombre, la tarifa y el plazo del plan son obligatorios");
+        }
+        LocalDate today = LocalDate.now(clock);
+        LocalDate previous = user.getPlanExpiresAt();
+        LocalDate base = renewalBase(previous, today);
+        LocalDate newExpiry = base.plusDays(durationDays);
+        return new RenewalPreview(planName.trim(), amount, MembershipTerm.CUSTOM, durationDays,
+                previous, base.plusDays(1), newExpiry);
+    }
+
+    private static LocalDate renewalBase(LocalDate previousExpiry, LocalDate today) {
+        return previousExpiry != null && !previousExpiry.isBefore(today) ? previousExpiry : today.minusDays(1);
     }
 
     /** RF-17: recordatorio push de pago. */

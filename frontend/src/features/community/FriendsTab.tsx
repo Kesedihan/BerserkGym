@@ -1,26 +1,34 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
-import { useDeferredValue, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Check, ChevronLeft, ChevronRight, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
+import { useDeferredValue, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAthleteSearch, useFeed, useFriendRankComparison, useFriends } from '@/api/hooks';
-import { Avatar, Button, cx, EmptyState, ErrorBox, Input, Spinner } from '@/components/ui';
+import { BodyMap } from '@/components/BodyMap';
+import { Avatar, Button, cx, EmptyState, ErrorBox, Input, Segmented, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { fmtKg, fmtNumber, timeAgo } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
-import type { AthleteResult, CommentDto, FeedItem, OverallRank, RankComparison } from '@/types/api';
+import type { AthleteResult, CommentDto, FeedItem, MuscleGroup, OverallRank, RankComparison } from '@/types/api';
+
+const noop = () => {};
 
 export function FriendsTab() {
-  const [q, setQ] = useState('');
+  const [athleteQuery, setAthleteQuery] = useState('');
+  const [activityQuery, setActivityQuery] = useState('');
+  const [section, setSection] = useState<'ACTIVITY' | 'FRIENDS'>('ACTIVITY');
   const [actionError, setActionError] = useState<string | null>(null);
-  const deferred = useDeferredValue(q);
-  const search = useAthleteSearch(deferred);
+  const deferredAthleteQuery = useDeferredValue(athleteQuery);
+  const deferredActivityQuery = useDeferredValue(activityQuery);
+  const search = useAthleteSearch(deferredAthleteQuery);
   const { data: friends } = useFriends();
   const { data: feed, isLoading } = useFeed();
-  const feedQuery = deferred.trim().toLocaleLowerCase('es-CO');
+  const feedQuery = deferredActivityQuery.trim().toLocaleLowerCase('es-CO');
   const visibleFeed = feed?.filter((item) =>
     !feedQuery || `${item.author.nickname} ${item.author.fullName}`.toLocaleLowerCase('es-CO').includes(feedQuery),
   ) ?? [];
+  const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const [compareFriendId, setCompareFriendId] = useState<number | null>(null);
   const comparison = useFriendRankComparison(compareFriendId);
   const compareFriend = friends?.friends.find((f) => f.user.id === compareFriendId)?.user;
@@ -69,11 +77,25 @@ export function FriendsTab() {
 
   return (
     <div>
-      <Input icon={<Search className="size-5" />} placeholder="Buscar usuarios o filtrar actividad por nombre o apodo" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Segmented
+        className="mb-4"
+        value={section}
+        onChange={setSection}
+        options={[
+          { value: 'ACTIVITY', label: 'Actividad' },
+          { value: 'FRIENDS', label: 'Amigos' },
+        ]}
+      />
+      {section === 'FRIENDS' && (
+        <>
+      <label className="block">
+        <span className="mb-1.5 block text-xs font-semibold text-muted">Buscar atletas</span>
+        <Input icon={<Search className="size-5" />} placeholder="Nombre o apodo" value={athleteQuery} onChange={(e) => setAthleteQuery(e.target.value)} />
+      </label>
       {search.error && <ErrorBox message={apiError(search.error).message} />}
       {actionError && <ErrorBox message={actionError} />}
 
-      {q.trim().length >= 2 ? (
+      {athleteQuery.trim().length >= 2 ? (
         <div className="card mt-3 divide-y divide-divider">
           {search.isLoading ? (
             <Spinner className="py-6" />
@@ -82,12 +104,12 @@ export function FriendsTab() {
           ) : (
             search.data.map((r) => (
               <div key={r.user.id} className="flex items-center gap-3 p-3">
-                <Link to={`/users/${r.user.id}`} aria-label={`Ver perfil de ${r.user.nickname}`} className="grid size-11 shrink-0 place-items-center">
+                <Link to={`/users/${r.user.id}`} state={{ returnTo }} aria-label={`Ver perfil de ${r.user.nickname}`} className="grid size-11 shrink-0 place-items-center">
                   <Avatar initials={r.user.initials} url={r.user.avatarUrl} size="sm" />
                 </Link>
                 <div className="min-w-0 flex-1">
-                  <Link to={`/users/${r.user.id}`} className="block truncate font-semibold">{r.user.nickname}</Link>
-                  <Link to={`/users/${r.user.id}`} className="block truncate text-xs text-muted">{r.user.fullName}</Link>
+                  <Link to={`/users/${r.user.id}`} state={{ returnTo }} className="block truncate font-semibold">{r.user.nickname}</Link>
+                  <Link to={`/users/${r.user.id}`} state={{ returnTo }} className="block truncate text-xs text-muted">{r.user.fullName}</Link>
                 </div>
                 <RelationButton r={r} />
               </div>
@@ -151,13 +173,18 @@ export function FriendsTab() {
           )}
         </>
       )}
+        </>
+      )}
 
-      <div className="mb-3 mt-8 flex items-end justify-between">
-        <h2 className="display text-[26px]">
-          {q.trim() ? `Actividad de “${q.trim()}”` : 'Actividad de amigos y seguidos'}
-        </h2>
-        <span className="pb-1 text-xs text-muted">Más recientes</span>
+      {section === 'ACTIVITY' && (
+        <>
+      <div className="mb-3 mt-4 flex items-end justify-between">
+        <h2 className="display text-2xl">Actividad</h2>
       </div>
+      <label className="mb-4 block">
+        <span className="mb-1.5 block text-xs font-semibold text-muted">Filtrar actividad</span>
+        <Input icon={<Search className="size-5" />} placeholder="Nombre o apodo" value={activityQuery} onChange={(e) => setActivityQuery(e.target.value)} />
+      </label>
       {isLoading ? (
         <Spinner />
       ) : !visibleFeed.length ? (
@@ -169,9 +196,11 @@ export function FriendsTab() {
       ) : (
         <div className="space-y-4">
           {visibleFeed.map((item, i) => (
-            <FeedCard key={item.id} item={item} expanded={i === 0} />
+            <FeedCard key={item.id} item={item} expanded={i === 0} returnTo={returnTo} />
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );
@@ -214,12 +243,15 @@ function RankComparisonPanel({ comparison, friendName }: { comparison: RankCompa
   );
 }
 
-function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
+function FeedCard({ item, expanded, returnTo }: { item: FeedItem; expanded: boolean; returnTo: string }) {
   const qc = useQueryClient();
+  const workoutSlidesRef = useRef<HTMLDivElement>(null);
   const [comment, setComment] = useState('');
   const [comments, setComments] = useState<CommentDto[] | null>(null);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [workoutSlide, setWorkoutSlide] = useState(0);
+  const [bodySide, setBodySide] = useState<'front' | 'back'>('front');
   const meId = useAuth((s) => s.user?.id);
   const like = useMutation({
     mutationFn: () => api.post<{ liked: boolean; likes: number }>(`/feed/${item.id}/like`).then((r) => r.data),
@@ -264,15 +296,27 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
   };
   const shownComments = comments ?? item.latestComments;
   const exercises = item.exercises ?? item.routine?.exercises ?? [];
+  const exerciseMuscles = [...new Set(exercises.map((exercise) => exercise.muscleGroup)
+    .filter((muscle): muscle is MuscleGroup => !!muscle))];
+  const workoutSlides = [
+    ...(item.photoUrls.length ? ['photos'] : []),
+    ...(exercises.length ? ['exercises', 'muscles'] : []),
+  ];
+  const goToWorkoutSlide = (index: number) => {
+    const slides = workoutSlidesRef.current;
+    if (!slides) return;
+    slides.scrollTo({ left: slides.clientWidth * index, behavior: 'smooth' });
+    setWorkoutSlide(index);
+  };
 
   return (
     <article className="card p-4 animate-fade-up">
       <header className="flex items-center gap-3">
-        <Link to={`/users/${item.author.id}`} aria-label={`Ver perfil de ${item.author.nickname}`}>
+        <Link to={`/users/${item.author.id}`} state={{ returnTo }} aria-label={`Ver perfil de ${item.author.nickname}`}>
           <Avatar initials={item.author.initials} url={item.author.avatarUrl} />
         </Link>
         <div className="min-w-0 flex-1">
-          <Link to={`/users/${item.author.id}`} className="block truncate font-semibold">{item.mine ? 'Tú' : item.author.nickname}</Link>
+          <Link to={`/users/${item.author.id}`} state={{ returnTo }} className="block truncate font-semibold">{item.mine ? 'Tú' : item.author.nickname}</Link>
           <div className="text-xs text-muted">{timeAgo(item.finishedAt)} · BerserkGym</div>
           <span className="mt-1 inline-flex rounded-full border border-gold/20 bg-gold-soft/20 px-2 py-0.5 text-[10px] font-semibold text-gold">
             {item.authorLevel}
@@ -281,35 +325,92 @@ function FeedCard({ item, expanded }: { item: FeedItem; expanded: boolean }) {
       </header>
       <h3 className={cx('display mt-4', expanded ? 'text-[30px]' : 'text-xl')}>{item.title}</h3>
       {item.note && <p className="mt-1 text-sm text-muted">{item.note}</p>}
-      {exercises.length > 0 && (
-        <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
-          <div className="mb-2 text-xs font-semibold text-muted">
-            {item.routine ? `Ejercicios realizados · ${item.routine.name}` : `Ejercicios realizados · ${exercises.length}`}
+      {workoutSlides.length > 0 && (
+        <section className="mt-3 overflow-hidden rounded-xl border border-line bg-surface-2" aria-label="Detalles del entrenamiento">
+          <div className="flex min-h-11 items-center justify-between gap-2 px-3">
+            <span className="text-xs font-semibold text-muted">
+              {workoutSlides[workoutSlide] === 'photos' ? 'Fotos' : workoutSlides[workoutSlide] === 'exercises' ? 'Ejercicios realizados' : 'Músculos entrenados'}
+              {workoutSlides[workoutSlide] === 'exercises' && item.routine ? ` · ${item.routine.name}` : ''}
+            </span>
+            {workoutSlides.length > 1 && (
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => goToWorkoutSlide(Math.max(0, workoutSlide - 1))} disabled={workoutSlide === 0} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface disabled:opacity-40" aria-label="Detalle anterior">
+                  <ChevronLeft className="size-4" />
+                </button>
+                <span className="min-w-8 text-center text-[10px] text-subtle">{workoutSlide + 1}/{workoutSlides.length}</span>
+                <button type="button" onClick={() => goToWorkoutSlide(Math.min(workoutSlides.length - 1, workoutSlide + 1))} disabled={workoutSlide === workoutSlides.length - 1} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface disabled:opacity-40" aria-label="Detalle siguiente">
+                  <ChevronRight className="size-4" />
+                </button>
+              </div>
+            )}
           </div>
-          <ul className="space-y-1.5 text-sm">
-            {exercises.map((exercise, index) => (
-              <li key={`${exercise.name}-${index}`} className="flex justify-between gap-3">
-                <span className="min-w-0 truncate">{exercise.name}</span>
-                <span className="shrink-0 text-xs text-muted">
-                  {exercise.sets} series · {exercise.reps} reps{exercise.weightKg ? ` · máx. ${fmtKg(exercise.weightKg)}` : ''}
-                </span>
-              </li>
+          <div
+            ref={workoutSlidesRef}
+            className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
+            onScroll={(event) => {
+              const { scrollLeft, clientWidth } = event.currentTarget;
+              if (clientWidth) setWorkoutSlide(Math.min(workoutSlides.length - 1, Math.round(scrollLeft / clientWidth)));
+            }}
+          >
+            {workoutSlides.map((slide) => (
+              <div key={slide} className="w-full shrink-0 snap-center p-3">
+                {slide === 'photos' ? (
+                  <div className={cx('grid gap-2', item.photoUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
+                    {item.photoUrls.map((url, index) => (
+                      <img key={url} src={url} alt={`Foto ${index + 1} del entrenamiento ${item.title}`} loading="lazy" className="max-h-72 min-h-40 w-full rounded-lg object-cover" />
+                    ))}
+                  </div>
+                ) : slide === 'exercises' ? (
+                  <ul className="divide-y divide-divider text-sm">
+                    {exercises.map((exercise, index) => (
+                      <li key={`${exercise.name}-${index}`} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+                        <span className="min-w-0 flex-1 break-words font-medium">{exercise.name}</span>
+                        <span className="shrink-0 text-xs text-muted">
+                          {exercise.sets} series · {exercise.reps} reps{exercise.weightKg ? ` · máx. ${fmtKg(exercise.weightKg)}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-xs text-muted">{exerciseMuscles.length ? `${exerciseMuscles.length} grupos` : 'Sin grupos musculares registrados'}</span>
+                      <div className="flex items-center gap-1 rounded-lg bg-surface px-1">
+                        <button type="button" onClick={() => setBodySide('front')} aria-pressed={bodySide === 'front'} className={cx('min-h-9 rounded-md px-2 text-[10px] font-semibold', bodySide === 'front' ? 'bg-surface-3 text-ink' : 'text-muted')}>Frente</button>
+                        <button type="button" onClick={() => setBodySide('back')} aria-pressed={bodySide === 'back'} className={cx('min-h-9 rounded-md px-2 text-[10px] font-semibold', bodySide === 'back' ? 'bg-surface-3 text-ink' : 'text-muted')}>Espalda</button>
+                      </div>
+                    </div>
+                    <div className="mx-auto max-w-[220px]">
+                      <BodyMap
+                        ranks={[]}
+                        side={bodySide}
+                        activeMuscle={null}
+                        onActiveMuscleChange={noop}
+                        onMuscleClick={noop}
+                        highlightedMuscles={exerciseMuscles.filter((muscle) => muscle !== 'CARDIO')}
+                        compact
+                      />
+                    </div>
+                    {exerciseMuscles.length > 0 && (
+                      <div className="mt-2 grid grid-cols-3 gap-1.5">
+                        {exerciseMuscles.map((muscle) => (
+                          <span key={muscle} className="rounded-lg bg-surface px-1.5 py-1.5 text-center text-[10px] leading-tight text-muted">{MUSCLE_LABEL[muscle]}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             ))}
-          </ul>
-        </div>
-      )}
-      {!!item.photoUrls?.length && (
-        <div className={cx('mt-3 grid gap-2', item.photoUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
-          {item.photoUrls.map((url, index) => (
-            <img
-              key={index}
-              src={url}
-              alt={`Foto ${index + 1} del entrenamiento ${item.title}`}
-              loading="lazy"
-              className="max-h-80 w-full rounded-xl bg-surface-2 object-cover"
-            />
-          ))}
-        </div>
+          </div>
+          {workoutSlides.length > 1 && (
+            <div className="flex justify-center gap-1.5 pb-2" aria-hidden="true">
+              {workoutSlides.map((slide, index) => (
+                <span key={slide} className={cx('size-1.5 rounded-full transition-colors', index === workoutSlide ? 'bg-brand' : 'bg-surface-3')} />
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {expanded ? (

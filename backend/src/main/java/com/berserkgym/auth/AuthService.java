@@ -14,8 +14,10 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private static final Duration RESET_CODE_TTL = Duration.ofMinutes(15);
+    private static final Duration REMEMBER_REFRESH_TTL = Duration.ofDays(60);
+    private static final Duration REMEMBER_ABSOLUTE_TTL = Duration.ofDays(90);
+    private static final Duration SESSION_REFRESH_TTL = Duration.ofHours(24);
+    private static final Duration ROTATION_GRACE = Duration.ofSeconds(12);
 
     private final UserRepository users;
     private final BodyWeightLogRepository weightLogs;
@@ -35,10 +41,11 @@ public class AuthService {
     private final MessageSender messages;
     private final AppProperties props;
     private final Clock clock;
+    private final RefreshTokenCipher refreshTokenCipher;
 
     public AuthService(UserRepository users, BodyWeightLogRepository weightLogs, RefreshTokenRepository refreshTokens,
                        PasswordResetTokenRepository resetTokens, PasswordEncoder encoder, JwtService jwt,
-                       MessageSender messages, AppProperties props, Clock clock) {
+                       MessageSender messages, AppProperties props, Clock clock, RefreshTokenCipher refreshTokenCipher) {
         this.users = users;
         this.weightLogs = weightLogs;
         this.refreshTokens = refreshTokens;
@@ -48,6 +55,7 @@ public class AuthService {
         this.messages = messages;
         this.props = props;
         this.clock = clock;
+        this.refreshTokenCipher = refreshTokenCipher;
     }
 
     public static String normalizePhone(String phone) {
@@ -94,7 +102,7 @@ public class AuthService {
         u.setMemberCode(memberCode(u.getId()));
 
         weightLogs.save(new BodyWeightLog(u, req.weightKg(), LocalDate.now(clock)));
-        return issueTokens(u);
+        return issueTokens(u, true);
     }
 
     public static String memberCode(Long id) {
@@ -107,34 +115,57 @@ public class AuthService {
                 .filter(User::isEnabled)
                 .filter(x -> encoder.matches(req.password(), x.getPasswordHash()))
                 .orElseThrow(() -> ApiException.unauthorized("BAD_CREDENTIALS", "Teléfono/correo o contraseña incorrectos"));
-        return issueTokens(u);
+        return issueTokens(u, req.rememberMe());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public AuthResponse refresh(String rawRefreshToken) {
-        RefreshToken stored = refreshTokens.findByTokenHash(Hashing.sha256(rawRefreshToken))
+        Instant now = clock.instant();
+        refreshTokens.clearExpiredGraceTokens(now);
+        RefreshToken stored = refreshTokens.findByTokenHashForUpdate(Hashing.sha256(rawRefreshToken))
                 .orElseThrow(() -> ApiException.unauthorized("INVALID_REFRESH", "Sesión expirada"));
         if (stored.isRevoked()) {
-            // Reutilización de un token ya rotado: posible robo -> se cierran todas las sesiones.
-            refreshTokens.revokeAllForUser(stored.getUser().getId());
+            if (withinGrace(stored, now)) {
+                String descendant = activeRefreshTokenFromGraceChain(stored, now);
+                if (descendant != null) {
+                    return authResponse(stored.getUser(), descendant);
+                }
+                throw ApiException.conflict("REFRESH_IN_PROGRESS",
+                        "La sesión acaba de renovarse en otra pestaña. Vuelve a intentarlo.");
+            }
+            refreshTokens.revokeAllForFamily(stored.getFamilyId());
             throw ApiException.unauthorized("INVALID_REFRESH", "Sesión expirada");
         }
-        if (stored.getExpiresAt().isBefore(clock.instant()) || !stored.getUser().isEnabled()) {
+        if (!isUsable(stored, now)) {
             throw ApiException.unauthorized("INVALID_REFRESH", "Sesión expirada");
         }
+
+        String nextRawToken = Hashing.randomToken();
         stored.setRevoked(true);
-        return issueTokens(stored.getUser());
+        stored.setRevokedAt(now);
+        stored.setGraceRefreshTokenCiphertext(refreshTokenCipher.encrypt(nextRawToken));
+        stored.setGraceExpiresAt(now.plus(ROTATION_GRACE));
+        refreshTokens.save(stored);
+
+        RefreshToken next = rotatedToken(stored, nextRawToken, now);
+        refreshTokens.save(next);
+        return authResponse(stored.getUser(), nextRawToken);
     }
 
     @Transactional
     public void logout(String rawRefreshToken) {
-        refreshTokens.findByTokenHash(Hashing.sha256(rawRefreshToken)).ifPresent(t -> t.setRevoked(true));
+        refreshTokens.findByTokenHashForUpdate(Hashing.sha256(rawRefreshToken))
+                .ifPresent(token -> refreshTokens.revokeAllForFamily(token.getFamilyId()));
     }
 
-    /** Siempre responde igual exista o no la cuenta, para no revelar qué teléfonos/correos están registrados. */
+    /** Siempre responde igual exista o no el correo, para no revelar qué cuentas están registradas. */
     @Transactional
     public void forgotPassword(String identifier) {
-        findByIdentifier(identifier).filter(User::isEnabled).ifPresent(u -> {
+        if (!messages.emailEnabled()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "EMAIL_NOT_CONFIGURED",
+                    "La recuperación por correo no está configurada. Contacta al administrador.");
+        }
+        findByEmailIdentifier(identifier).filter(User::isEnabled).ifPresent(u -> {
             resetTokens.invalidateAllForUser(u.getId());
             String code = Hashing.randomDigits(6);
             PasswordResetToken t = new PasswordResetToken();
@@ -146,26 +177,16 @@ public class AuthService {
 
             String subject = "Recupera tu cuenta de BerserkGym";
             String link = props.frontendUrl() + "/reset-password?id="
-                    + URLEncoder.encode(identifier.trim(), StandardCharsets.UTF_8) + "&code=" + code;
+                    + URLEncoder.encode(u.getEmail(), StandardCharsets.UTF_8) + "&code=" + code;
             String emailText = "Tu código es " + code + " (válido 15 min). O abre: " + link;
-            String codeText = "BerserkGym: tu código de recuperación es " + code + " (válido 15 min).";
-
-            if (identifier.contains("@")) {
-                messages.sendEmail(u.getEmail(), subject, emailText);
-            } else if (messages.smsEnabled()) {
-                messages.sendSms(u.getPhone(), codeText);
-            } else if (messages.emailEnabled() && u.getEmail() != null) {
-                messages.sendEmail(u.getEmail(), subject, emailText);
-            } else {
-                messages.sendSms(u.getPhone(), codeText);
-            }
+            messages.sendEmail(u.getEmail(), subject, emailText);
         });
     }
 
     @Transactional(noRollbackFor = ApiException.class)
     public void resetPassword(ResetPasswordRequest req) {
         ApiException invalid = ApiException.badRequest("INVALID_CODE", "El código no es válido o ha caducado");
-        User u = findByIdentifier(req.identifier()).orElseThrow(() -> invalid);
+        User u = findByEmailIdentifier(req.identifier()).orElseThrow(() -> invalid);
         PasswordResetToken t = resetTokens.findFirstByUserIdAndUsedFalseOrderByCreatedAtDesc(u.getId())
                 .orElseThrow(() -> invalid);
         if (t.getExpiresAt().isBefore(clock.instant()) || t.getAttempts() >= PasswordResetToken.MAX_ATTEMPTS) {
@@ -201,6 +222,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_PASSWORD", "La contraseña actual no es correcta");
         }
         u.setPasswordHash(encoder.encode(next));
+        refreshTokens.revokeAllForUser(userId);
     }
 
     private Optional<User> findByIdentifier(String identifier) {
@@ -214,14 +236,80 @@ public class AuthService {
         return user.isPresent() || !phone.startsWith("+57") ? user : users.findByPhone(phone.substring(3));
     }
 
-    private AuthResponse issueTokens(User u) {
+    private Optional<User> findByEmailIdentifier(String identifier) {
+        if (identifier == null || identifier.isBlank() || !identifier.contains("@")) {
+            return Optional.empty();
+        }
+        return users.findByEmailIgnoreCase(identifier.trim());
+    }
+
+    private AuthResponse issueTokens(User u, boolean rememberMe) {
+        Instant now = clock.instant();
+        UUID familyId = UUID.randomUUID();
+        Instant absoluteExpiresAt = now.plus(rememberMe ? REMEMBER_ABSOLUTE_TTL : SESSION_REFRESH_TTL);
         String raw = Hashing.randomToken();
         RefreshToken rt = new RefreshToken();
         rt.setUser(u);
         rt.setTokenHash(Hashing.sha256(raw));
-        rt.setExpiresAt(clock.instant().plus(props.jwt().refreshTtl()));
-        rt.setCreatedAt(clock.instant());
+        rt.setRememberMe(rememberMe);
+        rt.setFamilyId(familyId);
+        rt.setAbsoluteExpiresAt(absoluteExpiresAt);
+        rt.setExpiresAt(min(now.plus(refreshTtl(rememberMe)), absoluteExpiresAt));
+        rt.setCreatedAt(now);
         refreshTokens.save(rt);
-        return new AuthResponse(jwt.accessToken(u), raw, jwt.accessTtlSeconds(), UserSummary.of(u));
+        return authResponse(u, raw);
+    }
+
+    private RefreshToken rotatedToken(RefreshToken parent, String rawToken, Instant now) {
+        RefreshToken token = new RefreshToken();
+        token.setUser(parent.getUser());
+        token.setTokenHash(Hashing.sha256(rawToken));
+        token.setRememberMe(parent.isRememberMe());
+        token.setFamilyId(parent.getFamilyId());
+        token.setAbsoluteExpiresAt(parent.getAbsoluteExpiresAt());
+        token.setExpiresAt(min(now.plus(refreshTtl(parent.isRememberMe())), parent.getAbsoluteExpiresAt()));
+        token.setCreatedAt(now);
+        return token;
+    }
+
+    private AuthResponse authResponse(User user, String rawRefreshToken) {
+        return new AuthResponse(jwt.accessToken(user), rawRefreshToken, jwt.accessTtlSeconds(), UserSummary.of(user));
+    }
+
+    private String activeRefreshTokenFromGraceChain(RefreshToken parent, Instant now) {
+        if (!withinGrace(parent, now) || parent.getGraceRefreshTokenCiphertext() == null) {
+            return null;
+        }
+
+        String nextRaw = refreshTokenCipher.decrypt(parent.getGraceRefreshTokenCiphertext());
+        RefreshToken next = refreshTokens.findByTokenHash(Hashing.sha256(nextRaw)).orElse(null);
+        if (next == null
+                || !next.getFamilyId().equals(parent.getFamilyId())
+                || next.isRevoked()
+                || !isUsable(next, now)) {
+            return null;
+        }
+        return nextRaw;
+    }
+
+    private static boolean withinGrace(RefreshToken token, Instant now) {
+        return token.getRevokedAt() != null
+                && token.getGraceExpiresAt() != null
+                && now.isBefore(token.getGraceExpiresAt())
+                && now.isBefore(token.getRevokedAt().plus(ROTATION_GRACE));
+    }
+
+    private static boolean isUsable(RefreshToken token, Instant now) {
+        return token.getUser().isEnabled()
+                && token.getExpiresAt() != null && token.getExpiresAt().isAfter(now)
+                && token.getAbsoluteExpiresAt() != null && token.getAbsoluteExpiresAt().isAfter(now);
+    }
+
+    private static Duration refreshTtl(boolean rememberMe) {
+        return rememberMe ? REMEMBER_REFRESH_TTL : SESSION_REFRESH_TTL;
+    }
+
+    private static Instant min(Instant first, Instant second) {
+        return first.isBefore(second) ? first : second;
     }
 }

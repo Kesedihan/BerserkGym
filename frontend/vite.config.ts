@@ -54,6 +54,8 @@ export default defineConfig({
         ],
       },
       injectManifest: {
+        // The custom worker implements navigateFallback via NavigationRoute in src/sw.js,
+        // with /api/ excluded from SPA navigation fallback.
         globPatterns: ['**/*.{js,css,html,svg,woff2,png}'],
         maximumFileSizeToCacheInBytes: 3_000_000,
       },

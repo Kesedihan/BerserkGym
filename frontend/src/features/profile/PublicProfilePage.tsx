@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, UserPlus, UserRoundCheck } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useFollowProfile, usePublicAttendance, usePublicProfile, usePublicRanks } from '@/api/hooks';
-import { AppHeader } from '@/components/layout/AppHeader';
+import { AppHeader, getReturnTo } from '@/components/layout/AppHeader';
 import { Avatar, Button, cx, ErrorBox, IconButton, PageTitle, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtDate, fmtNumber, pad2 } from '@/lib/format';
@@ -23,6 +23,7 @@ export default function PublicProfilePage() {
   const userId = useAuth((state) => state.user?.id);
   const follow = useFollowProfile(validId ?? 0);
   const navigate = useNavigate();
+  const location = useLocation();
   const [view, setView] = useState<'workouts' | 'stats'>('workouts');
   const [connections, setConnections] = useState<ProfileConnectionType | null>(null);
   const ownProfile = userId === validId;
@@ -33,7 +34,7 @@ export default function PublicProfilePage() {
 
   return (
     <div>
-      <AppHeader action={<IconButton aria-label="Volver" onClick={() => navigate(-1)}><ArrowLeft className="size-5" /></IconButton>} />
+      <AppHeader action={<IconButton aria-label="Volver" onClick={() => navigate(getReturnTo(location.state, '/community?tab=friends'))}><ArrowLeft className="size-5" /></IconButton>} />
       <PageTitle title={ownProfile ? 'Tu perfil.' : 'Perfil de atleta.'} subtitle="Entrenamiento y progreso compartido." />
 
       <div className="card mt-6 p-5">

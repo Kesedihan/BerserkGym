@@ -11,6 +11,7 @@ export function ProfileSetupGate({ children }: { children: ReactNode }) {
   const user = useAuth((state) => state.user);
   const { data: me, isLoading, error, refetch } = useMe(user?.role !== 'ADMIN');
   const [sex, setSex] = useState<'M' | 'F' | null>(null);
+  const [deferred, setDeferred] = useState(() => !!user && sessionStorage.getItem(`profile-setup-deferred-${user.id}`) === 'true');
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: () =>
@@ -20,7 +21,7 @@ export function ProfileSetupGate({ children }: { children: ReactNode }) {
     onSuccess: (updated) => queryClient.setQueryData(['me'], updated),
   });
 
-  if (user?.role === 'ADMIN' || me?.strengthReferenceSex) return <>{children}</>;
+  if (user?.role === 'ADMIN' || me?.strengthReferenceSex || deferred) return <>{children}</>;
   if (isLoading) return <Spinner className="min-h-dvh" />;
   if (error || !me) {
     return (
@@ -39,7 +40,7 @@ export function ProfileSetupGate({ children }: { children: ReactNode }) {
           <h1 className="display text-3xl">Completa tu perfil</h1>
           <p className="mt-2 text-sm text-muted">
             Elige tu sexo de referencia para configurar tu figura y comparar tus rangos con una cohorte adecuada.
-            Este dato solo se usa para la experiencia de entrenamiento.
+            Este dato solo se usa para la experiencia de entrenamiento. Puedes continuar ahora y completarlo después en Perfil &gt; Ajustes; mientras tanto, tus comparaciones por categoría no estarán disponibles.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -65,6 +66,16 @@ export function ProfileSetupGate({ children }: { children: ReactNode }) {
         <ErrorBox message={save.error ? apiError(save.error).message : null} />
         <Button block loading={save.isPending} disabled={!sex} onClick={() => save.mutate()}>
           Guardar y continuar
+        </Button>
+        <Button
+          variant="ghost"
+          block
+          onClick={() => {
+            if (user) sessionStorage.setItem(`profile-setup-deferred-${user.id}`, 'true');
+            setDeferred(true);
+          }}
+        >
+          Completar después
         </Button>
       </div>
     </main>

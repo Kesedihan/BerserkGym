@@ -9,7 +9,7 @@
   --color-surface: #1b1b1d;
   --color-surface-2: #232326;
   --color-surface-3: #2c2c30;
-  --color-line: #6e6e75;
+  --color-line: #77777e;
   --color-divider: #39393f;
   --color-brand: #d32f2f;
   --color-brand-hover: #e53935;
@@ -19,7 +19,7 @@
   --color-gold-soft: #2f2a12;
   --color-ink: #ffffff;
   --color-muted: #b0b0b0;
-  --color-subtle: #8d8d93;
+  --color-subtle: #9c9ca3;
   --color-warn: #f2a25c;
   --color-warn-soft: #2f2219;
   --color-danger: #ff6b6b;
@@ -75,7 +75,10 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
-[role="switch"]:focus-visible {
+summary:focus-visible,
+[role="button"]:focus-visible,
+[role="switch"]:focus-visible,
+[role="tab"]:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 3px;
 }

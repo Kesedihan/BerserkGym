@@ -11,6 +11,7 @@ import { AuthLayout } from './AuthLayout';
 export default function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -23,8 +24,8 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const { data } = await api.post<AuthResponse>('/auth/login', { identifier, password });
-      setSession(data);
+      const { data } = await api.post<AuthResponse>('/auth/login', { identifier, password, rememberMe });
+      setSession(data, rememberMe);
       navigate(data.user.role === 'ADMIN' ? '/admin' : from && from !== '/welcome' ? from : '/', { replace: true });
     } catch (err) {
       setError(apiError(err).message);
@@ -66,6 +67,15 @@ export default function LoginPage() {
               }
             />
           </Field>
+          <label className="flex items-center gap-2 text-sm text-muted">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(event) => setRememberMe(event.target.checked)}
+              className="size-4 accent-[#ff6f61]"
+            />
+            Recuérdame (mantener sesión iniciada)
+          </label>
           <div className="text-right">
             <Link to="/forgot-password" className="text-sm font-semibold text-[#ff6f61]">
               ¿Olvidaste tu contraseña?

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Send } from 'lucide-react';
+import { ChevronRight, Search, Send } from 'lucide-react';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useAdminUsers, usePlans } from '@/api/hooks';
 import { Avatar, Button, cx, ErrorBox, Field, Input, Select, Sheet, Spinner, TextArea } from '@/components/ui';
@@ -60,18 +60,21 @@ export function AdminRoutineAssignmentSheet({
           {!athlete ? (
             <>
               <Input icon={<Search className="size-5" />} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar atleta por nombre, apodo o ID" />
-              <div className="max-h-72 divide-y divide-divider overflow-y-auto">
+              <div className="max-h-72 space-y-2 overflow-y-auto">
                 {usersLoading ? <Spinner /> : usersError ? <ErrorBox message={apiError(usersError).message} /> : users?.items.map((item) => (
                   <button
                     key={item.user.id}
                     type="button"
                     onClick={() => setAthlete(item.user)}
-                    className="flex w-full items-center gap-3 py-3 text-left"
+                    className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-line bg-surface-2 p-3 text-left transition hover:border-brand/50 hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
                   >
                     <Avatar initials={item.user.initials} url={item.user.avatarUrl} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{item.user.fullName}</span>
                       <span className="block truncate text-xs text-muted">{item.user.nickname} · {item.user.memberCode}</span>
+                    </span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface text-muted">
+                      <ChevronRight className="size-4" />
                     </span>
                   </button>
                 ))}

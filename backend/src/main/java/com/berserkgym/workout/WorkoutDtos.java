@@ -50,7 +50,7 @@ public final class WorkoutDtos {
 
     public record StrengthSeries(Long exerciseId, String exerciseName, List<StrengthPoint> points, Double first, Double last) {}
 
-    public record TrainedExercise(Long id, String name) {}
+    public record TrainedExercise(Long id, String name, MuscleGroup muscleGroup) {}
 
     public record MuscleExercise(Long id, String name, long setCount, double totalVolumeKg,
                                  double bestEstimatedOneRmKg) {}

@@ -1,9 +1,17 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '../Logo';
 import { Badge, cx } from '../ui';
 import { useAuth } from '@/lib/auth-store';
+
+export function getReturnTo(state: unknown, fallback: string): string {
+  if (typeof state !== 'object' || state === null || !('returnTo' in state)) return fallback;
+  const returnTo = state.returnTo;
+  if (typeof returnTo !== 'string' || !returnTo.startsWith('/') || returnTo.startsWith('//')) return fallback;
+  const destination = new URL(returnTo, window.location.origin);
+  return destination.origin === window.location.origin ? returnTo : fallback;
+}
 
 /** Cabecera de página: logo + acción a la derecha (campana, QR, ajustes...). */
 export function AppHeader({ action, sticky = false }: { action?: ReactNode; sticky?: boolean }) {
@@ -19,7 +27,7 @@ export function AppHeader({ action, sticky = false }: { action?: ReactNode; stic
 }
 
 /** Cabecera del modo gestión (administrador). */
-export function AdminHeader({ action, back }: { action?: ReactNode; back?: { label: string; to?: string } }) {
+export function AdminHeader({ action, back }: { action?: ReactNode; back?: { label: string; to?: string; onBack?: () => void } }) {
   const user = useAuth((s) => s.user);
   const navigate = useNavigate();
   const moduleLabel = user?.role === 'TRAINER' ? 'Módulo Entrenador' : 'Modo gestión';
@@ -38,7 +46,7 @@ export function AdminHeader({ action, back }: { action?: ReactNode; back?: { lab
         </span>
       </div>
       {back ? (
-        <button onClick={() => (back.to ? navigate(back.to) : navigate(-1))} className="mb-3 flex items-center gap-2 text-sm text-muted hover:text-ink">
+        <button onClick={() => (back.onBack ? back.onBack() : back.to ? navigate(back.to) : navigate(-1))} className="mb-3 flex items-center gap-2 text-sm text-muted hover:text-ink">
           <ArrowLeft className="size-4" /> {back.label}
         </button>
       ) : null}
@@ -46,18 +54,21 @@ export function AdminHeader({ action, back }: { action?: ReactNode; back?: { lab
   );
 }
 
-export function BackBar({ label, right, onBack }: { label?: string; right?: ReactNode; onBack?: () => void }) {
+export function BackBar({ label, right, onBack, fallbackTo }: { label?: string; right?: ReactNode; onBack?: () => void; fallbackTo?: string }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = fallbackTo ? getReturnTo(location.state, fallbackTo) : undefined;
   return (
     <div className="mb-6 flex items-center justify-between">
       <button
-        onClick={onBack ?? (() => navigate(-1))}
+        onClick={onBack ?? (() => returnTo ? navigate(returnTo) : navigate(-1))}
         className="grid size-12 place-items-center rounded-full bg-surface-2 text-ink transition hover:bg-surface-3"
         aria-label="Volver"
       >
         <ArrowLeft className="size-5" />
       </button>
-      {label ? <span className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</span> : right}
+      <div className="min-w-0 flex-1 text-center text-xs font-semibold uppercase tracking-wider text-muted">{label}</div>
+      {right ?? <span className="w-12" aria-hidden="true" />}
     </div>
   );
 }

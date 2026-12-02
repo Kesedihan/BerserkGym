@@ -17,6 +17,18 @@ const RANK_COLORS = [
 ];
 const COLORS = [BASE_COLOR, ...RANK_COLORS];
 const WORKOUT_COLOR = '#60A5FA';
+const VOLUME_COLORS = ['#155E75', '#0E7490', '#0891B2', '#0284C7', '#2563EB', '#4F46E5', '#7C3AED', '#A21CAF', '#DB2777', '#E11D48'];
+const RANK_NAMES = ['Hierro', 'Bronce', 'Plata', 'Oro', 'Rubí', 'Esmeralda', 'Diamante', 'Campeón', 'Simétrico'];
+const SUBLEVELS = ['I', 'II', 'III'];
+export const MUSCLE_RANK_LEGEND = RANK_NAMES.flatMap((name, rankIndex) =>
+  name === 'Simétrico'
+    ? [{ label: name, color: RANK_COLORS[rankIndex * 3] }]
+    : SUBLEVELS.map((sublevel, sublevelIndex) => ({
+        label: `${name} ${sublevel}`,
+        color: RANK_COLORS[rankIndex * 3 + sublevelIndex],
+      })),
+);
+export const MUSCLE_VOLUME_LEGEND = VOLUME_COLORS.map((color, index) => ({ label: `Nivel ${index + 1}`, color }));
 const BODY_PARTS: Slug[] = [
   'abs', 'adductors', 'ankles', 'biceps', 'calves', 'chest', 'deltoids', 'feet',
   'forearm', 'gluteal', 'hamstring', 'hands', 'hair', 'head', 'knees',
@@ -26,6 +38,9 @@ const BODY_PARTS: Slug[] = [
 
 const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]>>> = {
   front: {
+    ARMS: ['biceps', 'forearm'],
+    LEGS: ['quadriceps', 'hamstring', 'adductors', 'calves'],
+    ABDUCTORS: ['gluteal'],
     SHOULDERS: ['deltoids'],
     CHEST: ['chest'],
     BICEPS: ['biceps'],
@@ -37,6 +52,9 @@ const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]
     NECK: ['neck'],
   },
   back: {
+    ARMS: ['triceps', 'forearm'],
+    LEGS: ['hamstring', 'quadriceps', 'adductors', 'calves'],
+    ABDUCTORS: ['gluteal'],
     SHOULDERS: ['deltoids'],
     BACK: ['trapezius', 'upper-back', 'lower-back'],
     TRICEPS: ['triceps'],
@@ -49,9 +67,10 @@ const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]
   },
 };
 
-const RANK_NAMES = ['Hierro', 'Bronce', 'Plata', 'Oro', 'Rubí', 'Esmeralda', 'Diamante', 'Campeón', 'Simétrico'];
-
 function percentileIntensity(rank?: MuscleRank) {
+  if (rank && rank.percentile === null && rank.comparisonSource === 'NONE') {
+    return 30 + Math.min(VOLUME_COLORS.length - 1, Math.max(0, rank.level - 1));
+  }
   if (!rank?.rankName) return 1;
   const rankIndex = RANK_NAMES.indexOf(rank.rankName);
   if (rankIndex < 0) return 1;
@@ -69,6 +88,7 @@ export function BodyMap({
   onActiveMuscleChange,
   onMuscleClick,
   highlightedMuscles = [],
+  compact = false,
 }: {
   ranks: MuscleRank[];
   side: BodySide;
@@ -77,16 +97,20 @@ export function BodyMap({
   onActiveMuscleChange: (muscle: MuscleGroup | null) => void;
   onMuscleClick: (muscle: MuscleGroup) => void;
   highlightedMuscles?: MuscleGroup[];
+  compact?: boolean;
 }) {
   const byMuscle = Object.fromEntries(ranks.map((rank) => [rank.muscle, rank])) as Record<MuscleGroup, MuscleRank | undefined>;
-  const slugToMuscle = Object.fromEntries(
-    Object.entries(MUSCLE_SLUGS[side]).flatMap(([muscle, slugs]) =>
-      (slugs ?? []).map((slug) => [slug, muscle]),
-    ),
-  ) as Partial<Record<Slug, MuscleGroup>>;
+  const slugToMuscles = Object.entries(MUSCLE_SLUGS[side]).reduce<Partial<Record<Slug, MuscleGroup[]>>>((map, [muscle, slugs]) => {
+    for (const slug of slugs ?? []) {
+      map[slug] = [...(map[slug] ?? []), muscle as MuscleGroup];
+    }
+    return map;
+  }, {});
+  const muscleForSlug = (slug: Slug) => slugToMuscles[slug]?.find((muscle) => byMuscle[muscle]) ?? slugToMuscles[slug]?.[0];
   const data = BODY_PARTS.map((slug) => {
-    const muscle = slugToMuscle[slug];
-    const intensity = muscle && highlightedMuscles.includes(muscle)
+    const muscles = slugToMuscles[slug] ?? [];
+    const muscle = muscles.find((candidate) => byMuscle[candidate]);
+    const intensity = muscles.some((candidate) => highlightedMuscles.includes(candidate))
       ? COLORS.length + 1
       : percentileIntensity(muscle ? byMuscle[muscle] : undefined);
     return { slug, leftSideIntensity: intensity, rightSideIntensity: intensity };
@@ -101,13 +125,13 @@ export function BodyMap({
   return (
     <div
       data-body-map
-      className="flex h-full min-h-[410px] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#121212] p-2"
+      className={`flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-[#121212] p-2 ${compact ? 'min-h-[280px]' : 'min-h-[410px]'}`}
       role="group"
       aria-label={`Mapa anatómico ${side === 'front' ? 'frontal' : 'posterior'}`}
       onMouseOver={(event) => {
         if (!(event.target instanceof Element)) return;
         const slug = event.target.id as Slug;
-        if (slug) onActiveMuscleChange(slugToMuscle[slug] ?? null);
+        if (slug) onActiveMuscleChange(muscleForSlug(slug) ?? null);
       }}
       onMouseLeave={() => onActiveMuscleChange(null)}
     >
@@ -126,14 +150,14 @@ export function BodyMap({
       `}</style>
       <Body
         data={data}
-        colors={[...COLORS, WORKOUT_COLOR]}
+        colors={[...COLORS, WORKOUT_COLOR, ...VOLUME_COLORS]}
         side={side}
         gender={sex === 'F' ? 'female' : 'male'}
-        scale={1.12}
+        scale={compact ? 0.9 : 1.12}
         border="#3F3F46"
         onBodyPartClick={(part) => {
           if (!part.slug) return;
-          const muscle = slugToMuscle[part.slug];
+          const muscle = muscleForSlug(part.slug);
           if (muscle) {
             onActiveMuscleChange(muscle);
             onMuscleClick(muscle);

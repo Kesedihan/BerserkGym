@@ -1,14 +1,16 @@
 import { ArrowDown, ArrowUp, Dumbbell, Plus, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button, Field, Input, Select } from '@/components/ui';
 import { LEVEL_LABEL } from '@/lib/labels';
 import type { Exercise, Level, RoutineDetail, RoutineExerciseInput } from '@/types/api';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseThumb } from './ExerciseRow';
 
-export interface RoutineFormItem extends RoutineExerciseInput {
+export interface RoutineFormItem extends Omit<RoutineExerciseInput, 'sets' | 'reps'> {
   key: string;
   exercise: Exercise;
+  sets: number | '';
+  reps: number | '';
 }
 
 export interface RoutineFormState {
@@ -51,23 +53,66 @@ export const toPayload = (s: RoutineFormState) => ({
   category: s.category || null,
   level: s.level,
   durationMin: s.durationMin === '' ? null : Number(s.durationMin),
-  exercises: s.items.map(({ exerciseId, sets, reps, weightKg, restSec, note }) => ({ exerciseId, sets, reps, weightKg, restSec, note })),
+  exercises: s.items.map(({ exerciseId, sets, reps, weightKg, restSec, note }) => ({
+    exerciseId,
+    sets: Math.max(1, Number(sets) || 1),
+    reps: Math.max(1, Number(reps) || 1),
+    weightKg,
+    restSec,
+    note,
+  })),
 });
 
-function NumBox({ label, value, onChange, step = 1 }: { label: string; value: number | null; onChange: (v: number | null) => void; step?: number }) {
+function NumBox({
+  label,
+  value,
+  onChange,
+  step = 1,
+  min,
+  max,
+  requiredOnBlur = false,
+}: {
+  label: string;
+  value: number | null | '';
+  onChange: (v: number | null | '') => void;
+  step?: number;
+  min: number;
+  max: number;
+  requiredOnBlur?: boolean;
+}) {
+  const inputId = useId();
+  const adjust = (delta: number) => {
+    const current = typeof value === 'number' ? value : min;
+    onChange(Math.round(Math.min(max, Math.max(min, current + delta)) * 10) / 10);
+  };
   return (
-    <label className="block">
-      <span className="mb-1 block text-[11px] text-subtle">{label}</span>
-      <input
-        type="number"
-        inputMode="decimal"
-        step={step}
-        min={0}
-        value={value ?? ''}
-        onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
-        className="h-10 w-full rounded-lg border border-line bg-surface-2 text-center text-sm font-semibold outline-none focus:border-brand"
-      />
-    </label>
+    <div>
+      <label htmlFor={inputId} className="mb-1 block text-[11px] text-subtle">{label}</label>
+      <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-1">
+        <button type="button" className="grid h-11 place-items-center rounded-lg bg-surface-2 text-lg" aria-label={`Restar ${step} a ${label.toLowerCase()}`} onClick={() => adjust(-step)}>−</button>
+        <input
+          id={inputId}
+          type="number"
+          inputMode={step < 1 ? 'decimal' : 'numeric'}
+          step={step}
+          min={min}
+          max={max}
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
+          onBlur={(e) => {
+            if (e.target.value === '') {
+              if (requiredOnBlur) onChange(min);
+              else onChange(null);
+              return;
+            }
+            const parsed = Number(e.target.value);
+            onChange(Math.round(Math.min(max, Math.max(min, parsed)) * 10) / 10);
+          }}
+          className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center text-sm font-semibold outline-none focus:border-brand"
+        />
+        <button type="button" className="grid h-11 place-items-center rounded-lg bg-surface-2 text-lg" aria-label={`Sumar ${step} a ${label.toLowerCase()}`} onClick={() => adjust(step)}>+</button>
+      </div>
+    </div>
   );
 }
 
@@ -140,11 +185,11 @@ export function RoutineForm({ state, onChange, extra }: { state: RoutineFormStat
                 <Trash2 className="size-4" />
               </button>
             </div>
-            <div className="mt-3 grid grid-cols-4 gap-2">
-              <NumBox label="Series" value={it.sets} onChange={(v) => updateItem(it.key, { sets: Math.max(1, v ?? 1) })} />
-              <NumBox label="Reps" value={it.reps} onChange={(v) => updateItem(it.key, { reps: Math.max(1, v ?? 1) })} />
-              <NumBox label="Peso · kg" value={it.weightKg} step={0.5} onChange={(v) => updateItem(it.key, { weightKg: v })} />
-              <NumBox label="Descanso s" value={it.restSec} step={15} onChange={(v) => updateItem(it.key, { restSec: v })} />
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <NumBox label="Series" value={it.sets} min={1} max={20} requiredOnBlur onChange={(v) => updateItem(it.key, { sets: v === null ? '' : v })} />
+              <NumBox label="Reps" value={it.reps} min={1} max={100} requiredOnBlur onChange={(v) => updateItem(it.key, { reps: v === null ? '' : v })} />
+              <NumBox label="Peso · kg" value={it.weightKg} step={0.5} min={0} max={1000} onChange={(v) => updateItem(it.key, { weightKg: v === '' ? null : v })} />
+              <NumBox label="Descanso s" value={it.restSec} step={15} min={0} max={900} onChange={(v) => updateItem(it.key, { restSec: v === '' ? null : v })} />
             </div>
           </div>
         ))}

@@ -1,5 +1,5 @@
 import { BadgeCheck, Check, Clock, Shield } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { fmtNumber, parseDate } from '@/lib/format';
 import { LEVEL_LABEL, jsDayToDow, DAY_LETTER } from '@/lib/labels';
 import type { DayStatus, LevelInfo, RoutineSummary } from '@/types/api';
@@ -56,10 +56,12 @@ export function StreakWeek({ week }: { week: DayStatus[] }) {
 /** Tarjeta con foto para rutinas (Inicio, Plantillas). */
 export function RoutinePhotoCard({ routine, className, footer }: { routine: RoutineSummary; className?: string; footer?: React.ReactNode }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const official = routine.kind === 'TEMPLATE';
   return (
     <div className={cx('card overflow-hidden', className)}>
-      <button onClick={() => navigate(`/train/routines/${routine.id}`)} className="relative block h-40 w-full text-left">
+      <button onClick={() => navigate(`/train/routines/${routine.id}`, { state: { returnTo } })} className="relative block h-40 w-full text-left">
         <PhotoBackdrop url={routine.imageUrl} seed={routine.id} />
         <div className="relative flex h-full flex-col justify-between p-4">
           {official ? (

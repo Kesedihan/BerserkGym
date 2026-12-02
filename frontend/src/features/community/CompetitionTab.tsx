@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Flame, MapPin, ShieldCheck, Snowflake, Swords, Trophy } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useChallenges, useLeaderboard, useStreak } from '@/api/hooks';
 import { Avatar, Badge, cx, Input, ProgressBar, Segmented, Select, Spinner } from '@/components/ui';
 import { fmtDate, fmtMonthYear, fmtNumber, LOCALE, pad2, parseDate } from '@/lib/format';
@@ -21,31 +21,77 @@ const LIFT_LABELS = {
   DEADLIFT: 'Peso muerto',
 } as const;
 
-function currentMonthValue() {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
+function isMonthValue(value: string | null): value is string {
+  return value !== null && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
 export function CompetitionTab() {
   const [params, setParams] = useSearchParams();
-  const board = (params.get('board') as Board) || 'STRENGTH';
-  const [period, setPeriod] = useState<'MONTH' | 'ALL'>('MONTH');
-  const [month, setMonth] = useState(currentMonthValue);
-  const [lift, setLift] = useState<'' | 'BENCH' | 'SQUAT' | 'DEADLIFT'>('');
-  const selectedMonth = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1);
-  const monthName = (board === 'VOLUME' && period === 'MONTH' ? selectedMonth : new Date())
-    .toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }).toUpperCase();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { data: currentStreak } = useStreak();
+  const boardValue = params.get('board');
+  const board: Board = boardValue === 'VOLUME' || boardValue === 'STREAK' ? boardValue : 'STRENGTH';
+  const period = params.get('period') === 'ALL' ? 'ALL' : 'MONTH';
+  const liftValue = params.get('lift');
+  const lift = liftValue === 'BENCH' || liftValue === 'SQUAT' || liftValue === 'DEADLIFT' ? liftValue : '';
+  const month = isMonthValue(params.get('month')) ? params.get('month')! : currentStreak?.month;
+  const selectedMonth = month ? new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1) : null;
+  const monthName = (board === 'VOLUME' && period === 'MONTH' ? selectedMonth : currentStreak?.month
+    ? new Date(Number(currentStreak.month.slice(0, 4)), Number(currentStreak.month.slice(5, 7)) - 1, 1)
+    : null)
+    ?.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }).toUpperCase() ?? '';
+  const scrollKey = `competition-scroll:${location.search}`;
+
+  const updateParams = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+    }
+    setParams(next, { replace: true });
+  };
+
+  useEffect(() => {
+    let saveTimer: number | undefined;
+    let restoreFrame: number | undefined;
+    const saveScroll = () => {
+      if (saveTimer !== undefined) return;
+      saveTimer = window.setTimeout(() => {
+        sessionStorage.setItem(scrollKey, String(window.scrollY));
+        saveTimer = undefined;
+      }, 120);
+    };
+    const savedScroll = sessionStorage.getItem(scrollKey);
+    if (savedScroll !== null) {
+      const scrollY = Number(savedScroll);
+      if (Number.isFinite(scrollY)) {
+        restoreFrame = requestAnimationFrame(() => {
+          restoreFrame = requestAnimationFrame(() => window.scrollTo(0, scrollY));
+        });
+      }
+    }
+    window.addEventListener('scroll', saveScroll, { passive: true });
+    return () => {
+      if (saveTimer !== undefined) window.clearTimeout(saveTimer);
+      if (restoreFrame !== undefined) window.cancelAnimationFrame(restoreFrame);
+      sessionStorage.setItem(scrollKey, String(window.scrollY));
+      window.removeEventListener('scroll', saveScroll);
+    };
+  }, [scrollKey]);
+
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
 
   return (
     <div>
       <div className="flex items-center justify-between">
         <Badge className="py-1.5">
-          <MapPin className="size-3" /> BerserkGym · {monthName}
+          <MapPin className="size-3" /> {monthName ? `BerserkGym · ${monthName}` : 'BerserkGym'}
         </Badge>
         <Select
           className="h-9 border-transparent bg-transparent"
           value={period}
-          onChange={(v) => setPeriod(v as 'MONTH' | 'ALL')}
+          onChange={(v) => updateParams({ period: v })}
           options={[
             { value: 'MONTH', label: 'Por mes' },
             { value: 'ALL', label: 'Histórico total' },
@@ -55,7 +101,7 @@ export function CompetitionTab() {
       <Segmented
         className="mt-4"
         value={board}
-        onChange={(v) => setParams({ tab: 'competition', board: v }, { replace: true })}
+        onChange={(v) => updateParams({ tab: 'competition', board: v })}
         options={[
           { value: 'STRENGTH', label: 'Fuerza' },
           { value: 'VOLUME', label: 'Volumen' },
@@ -68,7 +114,7 @@ export function CompetitionTab() {
           <Select
             className="w-full"
             value={lift}
-            onChange={(value) => setLift(value as typeof lift)}
+            onChange={(value) => updateParams({ lift: value || null })}
             options={[
               { value: '', label: LIFT_LABELS.TOTAL },
               { value: 'BENCH', label: LIFT_LABELS.BENCH },
@@ -81,12 +127,14 @@ export function CompetitionTab() {
       {board === 'VOLUME' && period === 'MONTH' && (
         <label className="mt-4 block">
           <span className="mb-1.5 block text-xs font-semibold text-muted">Volumen del mes</span>
-          <Input type="month" max={currentMonthValue()} value={month} onChange={(event) => {
-            if (event.target.value) setMonth(event.target.value);
+          <Input type="month" max={currentStreak?.month} value={month ?? ''} onChange={(event) => {
+            if (event.target.value) updateParams({ month: event.target.value });
           }} />
         </label>
       )}
-      {board === 'STREAK' ? <StreakBoard /> : <RankingBoard type={board} period={period} month={month} lift={lift || undefined} />}
+      {board === 'STREAK'
+        ? <StreakBoard month={month} onMonthChange={(value) => updateParams({ month: value })} />
+        : <RankingBoard type={board} period={period} month={month} lift={lift || undefined} onOpenChallenge={(id) => navigate(`/community/challenges/${id}`, { state: { returnTo } })} />}
     </div>
   );
 }
@@ -132,12 +180,13 @@ function RankingList({ data }: { data: Leaderboard }) {
 }
 
 function RankingBoard({
-  type, period, month, lift,
+  type, period, month, lift, onOpenChallenge,
 }: {
   type: LeaderboardType;
   period: 'MONTH' | 'ALL';
-  month: string;
+  month?: string;
   lift?: 'BENCH' | 'SQUAT' | 'DEADLIFT';
+  onOpenChallenge: (id: number) => void;
 }) {
   const { data, isLoading } = useLeaderboard(type, period, 10, month, lift);
   const streak = useLeaderboard('STREAK', 'MONTH');
@@ -172,7 +221,7 @@ function RankingBoard({
       )}
 
       {active && (
-        <button onClick={() => navigate(`/community/challenges/${active.id}`)} className="card mt-4 block w-full p-5 text-left">
+        <button onClick={() => onOpenChallenge(active.id)} className="card mt-4 block w-full p-5 text-left">
           <div className="flex items-center justify-between">
             <Badge tone="brand">
               <Swords className="size-3" /> Reto activo
@@ -199,8 +248,7 @@ function RankingBoard({
 }
 
 /** RF-10 / HU-08: racha actual, récord, congelador, calendario y ranking de consistencia. */
-function StreakBoard() {
-  const [month, setMonth] = useState<string>();
+function StreakBoard({ month, onMonthChange }: { month?: string; onMonthChange: (month: string) => void }) {
   const { data, isLoading } = useStreak(month);
   const consistency = useLeaderboard('CONSISTENCY', 'MONTH', 3);
   if (isLoading || !data) return <Spinner />;
@@ -214,7 +262,7 @@ function StreakBoard() {
   const todayIso = data.today;
   const shift = (n: number) => {
     const d = new Date(y, m - 1 + n, 1);
-    setMonth(`${d.getFullYear()}-${pad2(d.getMonth() + 1)}`);
+    onMonthChange(`${d.getFullYear()}-${pad2(d.getMonth() + 1)}`);
   };
 
   return (

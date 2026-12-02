@@ -56,8 +56,7 @@ berserk:
   jwt:
     # Solo para desarrollo. En producción define JWT_SECRET (base64, mínimo 256 bits)
     secret: ${JWT_SECRET:NAUaY+LXAUklk1OKnRGnk0NSCtZn4/4Z9zvRmtOkTogiwSvz5pJ/3qOd4EO+n1rORQJqX6mMbKlVRs5RBKla3A==}
-    access-ttl: ${JWT_ACCESS_TTL:PT1H}
-    refresh-ttl: ${JWT_REFRESH_TTL:P30D}
+    access-ttl: ${JWT_ACCESS_TTL:PT20M}
     qr-ttl: ${QR_TTL:PT5M}
   subscription:
     expiring-threshold-days: ${EXPIRING_THRESHOLD_DAYS:5}
@@ -71,16 +70,12 @@ berserk:
     nickname: ${ADMIN_NICKNAME:AdminBerserkGym}
   push:
     fcm-credentials-path: ${FCM_CREDENTIALS_PATH:}
-    vapid-public-key: ${VAPID_PUBLIC_KEY:}
-    vapid-private-key: ${VAPID_PRIVATE_KEY:}
-    vapid-subject: ${VAPID_SUBJECT:mailto:admin@berserkgym.app}
-  # Recuperación de contraseña. Sin configurar, el código se escribe en el log de la API
+  # Recuperación de contraseña por Gmail API. Configura las credenciales OAuth para habilitarla.
   mail:
-    host: ${MAIL_HOST:}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    from: ${MAIL_FROM:}
+    gmail-client-id: ${GMAIL_CLIENT_ID:}
+    gmail-client-secret: ${GMAIL_CLIENT_SECRET:}
+    gmail-refresh-token: ${GMAIL_REFRESH_TOKEN:}
+    gmail-sender: ${GMAIL_SENDER:}
   sms:
     twilio-account-sid: ${TWILIO_ACCOUNT_SID:}
     twilio-auth-token: ${TWILIO_AUTH_TOKEN:}

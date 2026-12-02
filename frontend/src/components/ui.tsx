@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Loader2, X } from 'lucide-react';
+import { Info, Loader2, X } from 'lucide-react';
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -154,6 +154,28 @@ export function EmptyState({ icon, title, text, action }: { icon?: ReactNode; ti
 export function ErrorBox({ message }: { message?: string | null }) {
   if (!message) return null;
   return <div className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">{message}</div>;
+}
+
+export function InfoPopover({ label, children }: { label: string; children: ReactNode }) {
+  const contentId = useId();
+  return (
+    <details className="group relative inline-flex align-middle">
+      <summary
+        aria-label={label}
+        aria-controls={contentId}
+        className="grid size-8 cursor-pointer list-none place-items-center rounded-full text-subtle transition hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden"
+      >
+        <Info className="size-4" aria-hidden="true" />
+      </summary>
+      <div
+        id={contentId}
+        role="tooltip"
+        className="absolute right-0 top-full z-30 mt-2 max-h-[70dvh] w-72 max-w-[calc(100vw-3rem)] overflow-y-auto rounded-xl border border-line bg-[#202023] p-3 text-left text-xs leading-relaxed text-muted shadow-xl"
+      >
+        {children}
+      </div>
+    </details>
+  );
 }
 
 // ------------------------------------------------------------------ Tipografía de página

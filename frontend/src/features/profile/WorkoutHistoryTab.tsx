@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { usePublicWorkoutHistory, useWorkoutDetail, useWorkoutHistory, useMe } from '@/api/hooks';
 import { BodyMap } from '@/components/BodyMap';
-import { EmptyState, ErrorBox, Segmented, Spinner, cx } from '@/components/ui';
+import { Button, EmptyState, ErrorBox, Segmented, Spinner, cx } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtDate, fmtKg } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
@@ -11,6 +12,7 @@ const noop = () => {};
 const PAGE_SIZE = 20;
 
 export function WorkoutHistoryTab({ profileId, sex }: { profileId?: number; sex?: 'M' | 'F' | null }) {
+  const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const [loaded, setLoaded] = useState<WorkoutSummary[]>([]);
   const ownHistory = useWorkoutHistory(page, PAGE_SIZE, profileId === undefined);
@@ -32,7 +34,13 @@ export function WorkoutHistoryTab({ profileId, sex }: { profileId?: number; sex?
   if (history.isLoading && loaded.length === 0) return <Spinner className="py-10" />;
   if (history.error) return <ErrorBox message={apiError(history.error).message} />;
   if (!loaded.length && page === 0) {
-    return <EmptyState title="Aún no hay entrenamientos" text="Cuando completes una sesión, aquí verás la fecha, los músculos trabajados y cada ejercicio." />;
+    return (
+      <EmptyState
+        title="Aún no hay entrenamientos"
+        text="Cuando completes una sesión, aquí verás la fecha, los músculos trabajados y cada ejercicio."
+        action={profileId === undefined ? <Button onClick={() => navigate('/train')}>Empezar entrenamiento</Button> : undefined}
+      />
+    );
   }
 
   return (

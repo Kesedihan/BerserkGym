@@ -20,7 +20,7 @@ public final class AuthDtos {
             @NotBlank @Size(max = 24)
             @Pattern(regexp = "^(?:\\+?57[\\s()-]*)?(?:[0-9][\\s()-]*){10}$", message = "Ingresa un teléfono colombiano de 10 dígitos, con o sin +57")
             String phone,
-            @Email @Size(max = 160) String email,
+            @NotBlank @Email @Size(max = 160) String email,
             @NotBlank @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MSG) String password,
             @NotNull @DecimalMin("30") @DecimalMax("300") Double weightKg,
             @NotNull @Min(100) @Max(250) Integer heightCm,
@@ -29,16 +29,22 @@ public final class AuthDtos {
             boolean whatsappOptIn) {}
 
     /** RF-02: login con teléfono o correo. */
-    public record LoginRequest(@NotBlank String identifier, @NotBlank String password) {}
+    public record LoginRequest(@NotBlank String identifier, @NotBlank String password, Boolean rememberMe) {
+        public LoginRequest {
+            if (rememberMe == null) {
+                rememberMe = true;
+            }
+        }
+    }
 
     public record RefreshRequest(@NotBlank String refreshToken) {}
 
     public record AuthResponse(String accessToken, String refreshToken, long expiresIn, UserSummary user) {}
 
-    public record ForgotPasswordRequest(@NotBlank String identifier) {}
+    public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 160) String identifier) {}
 
     public record ResetPasswordRequest(
-            @NotBlank String identifier,
+            @NotBlank @Email @Size(max = 160) String identifier,
             @NotBlank @Pattern(regexp = "^\\d{6}$", message = "El código tiene 6 dígitos") String code,
             @NotBlank @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MSG) String newPassword) {}
 

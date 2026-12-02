@@ -28,6 +28,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [showExerciseOptions, setShowExerciseOptions] = useState(true);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
   const { data: exercises } = useExercises();
   const { user } = useAuth();
   const canCreateOfficial = user?.role === 'ADMIN' || user?.role === 'TRAINER';
@@ -77,7 +78,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => { if (!isProcessingImage) onClose(); }}
       eyebrow="Tu gimnasio. Tus reglas."
       title="Crear Nuevo Reto"
       subtitle={canCreateOfficial
@@ -90,7 +91,7 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
             block
             className="mt-2"
             loading={create.isPending}
-            disabled={!name.trim() || (goal === 'ONE_RM' ? !exerciseId : !(Number(target) > 0)) || days < 1}
+            disabled={!name.trim() || (goal === 'ONE_RM' ? !exerciseId : !(Number(target) > 0)) || days < 1 || isProcessingImage}
             onClick={() => create.mutate()}
             icon={<ArrowUpRight className="size-4" />}
           >
@@ -222,6 +223,8 @@ export function CreateChallengeSheet({ open, onClose, onCreated }: { open: boole
           label="Imagen del reto (opcional)"
           value={imageUrl}
           onChange={setImageUrl}
+          onProcessingChange={setIsProcessingImage}
+          cropAspectRatio={16 / 9}
         />
 
         <div>

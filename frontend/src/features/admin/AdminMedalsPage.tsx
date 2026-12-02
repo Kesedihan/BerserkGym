@@ -173,19 +173,19 @@ export default function AdminMedalsPage() {
 
       <section className="mt-8">
         <h2 className="display text-[26px]">Todas las medallas</h2>
-        <div className="card mt-3 grid grid-cols-2 gap-3 p-4">
-          <Field label="Filtrar por métrica">
+        <div className="card mt-3 space-y-3 p-4">
+          <Field label="Métrica">
             <select data-pwa-ignore value={metricFilter} onChange={(event) => setMetricFilter(event.target.value)} className="h-12 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink">
               <option value="">Todas</option>
               {metricLabels.map((label) => <option key={label} value={label}>{label}</option>)}
             </select>
           </Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Meta desde">
-              <Input type="number" min={0} value={minGoal} onChange={(event) => setMinGoal(event.target.value)} placeholder="Mínima" />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Desde">
+              <Input type="number" min={0} value={minGoal} onChange={(event) => setMinGoal(event.target.value)} placeholder="Meta mínima" />
             </Field>
             <Field label="Hasta">
-              <Input type="number" min={0} value={maxGoal} onChange={(event) => setMaxGoal(event.target.value)} placeholder="Máxima" />
+              <Input type="number" min={0} value={maxGoal} onChange={(event) => setMaxGoal(event.target.value)} placeholder="Meta máxima" />
             </Field>
           </div>
         </div>

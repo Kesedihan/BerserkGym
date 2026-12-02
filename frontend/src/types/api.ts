@@ -513,7 +513,13 @@ export interface AthleteResult {
 }
 
 export interface FriendsOverview {
-  friends: { friendshipId: number; user: UserSummary; currentStreak: number; since: string }[];
+  friends: {
+    friendshipId: number;
+    user: UserSummary;
+    currentStreak: number;
+    since: string;
+    overallRank: OverallRank;
+  }[];
   incoming: { id: number; user: UserSummary; createdAt: string }[];
   outgoing: { id: number; user: UserSummary; createdAt: string }[];
 }
@@ -532,8 +538,8 @@ export interface FeedItem {
   title: string;
   note: string | null;
   photoUrls: string[];
-  routine: { name: string; exercises: { name: string; sets: number; reps: number; weightKg: number | null }[] } | null;
-  exercises: { name: string; sets: number; reps: number; weightKg: number | null }[];
+  routine: { name: string; exercises: { name: string; sets: number; reps: number; weightKg: number | null; muscleGroup?: MuscleGroup | null }[] } | null;
+  exercises: { name: string; sets: number; reps: number; weightKg: number | null; muscleGroup?: MuscleGroup | null }[];
   finishedAt: string;
   durationMin: number;
   totalVolumeKg: number;
@@ -701,6 +707,12 @@ export interface AdminUserDetail {
   subscription: SubscriptionView;
   lastPayment: PaymentDto | null;
   lastAccessAt: string | null;
+  accessHistory: {
+    id: number;
+    visitedAt: string;
+    method: 'QR' | 'MANUAL' | 'SELF_QR';
+    checkpoint: string | null;
+  }[];
   coach: string | null;
   trainingPlan: string | null;
   pushEnabled: boolean;

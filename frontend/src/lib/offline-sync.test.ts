@@ -71,6 +71,30 @@ describe('offline workout synchronization', () => {
     );
   });
 
+  it('retries rate-limited requests', async () => {
+    vi.mocked(getPendingWorkouts).mockResolvedValue([workout()]);
+    vi.mocked(api.post).mockRejectedValue({ status: 429 });
+
+    await syncPendingWorkouts(4204);
+
+    expect(updatePendingWorkout).toHaveBeenLastCalledWith(
+      'offline-PENDING',
+      expect.objectContaining({ status: 'FAILED' }),
+    );
+  });
+
+  it('retries network errors without an HTTP response', async () => {
+    vi.mocked(getPendingWorkouts).mockResolvedValue([workout()]);
+    vi.mocked(api.post).mockRejectedValue(new Error('Network Error'));
+
+    await syncPendingWorkouts(4205);
+
+    expect(updatePendingWorkout).toHaveBeenLastCalledWith(
+      'offline-PENDING',
+      expect.objectContaining({ status: 'FAILED' }),
+    );
+  });
+
   it('does not send workouts that already require review', async () => {
     vi.mocked(getPendingWorkouts).mockResolvedValue([workout('REVIEW_REQUIRED')]);
 

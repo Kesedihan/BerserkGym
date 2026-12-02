@@ -149,6 +149,33 @@ class RankServiceTest {
     }
 
     @Test
+    void calculatesFriendOverallRanksUsingOneCohortAndBatchedWorkoutQueries() {
+        User first = rankedUser(5L, 80.0);
+        User second = rankedUser(6L, 85.0);
+        List<User> cohort = List.of(first, second);
+        List<Long> cohortIds = List.of(5L, 6L);
+        when(users.findRankCohort(StrengthReferenceSex.M, 80.0, 90.0)).thenReturn(cohort);
+        when(progress.findByUserIdsWithUsers(cohortIds)).thenReturn(List.of());
+        when(workoutSets.bestMuscleLiftsByUsers(cohortIds))
+                .thenReturn(List.<Object[]>of(new Object[]{5L, MuscleGroup.CHEST, 100.0},
+                        new Object[]{6L, MuscleGroup.CHEST, 80.0}));
+        when(workoutSets.bestMuscleLiftsSince(eq(cohortIds), any())).thenReturn(List.of());
+        when(workoutSets.bestEstimatedLiftsByUsers(cohortIds)).thenReturn(List.of());
+
+        Map<Long, RankService.OverallRank> result = ranks.overallRanks(cohort);
+
+        assertThat(result.get(5L).status()).isEqualTo("AVAILABLE");
+        assertThat(result.get(5L).percentile()).isEqualTo(50.0);
+        assertThat(result.get(6L).status()).isEqualTo("AVAILABLE");
+        assertThat(result.get(6L).percentile()).isEqualTo(0.0);
+        verify(users, times(1)).findRankCohort(StrengthReferenceSex.M, 80.0, 90.0);
+        verify(progress, times(1)).findByUserIdsWithUsers(cohortIds);
+        verify(workoutSets, times(1)).bestMuscleLiftsByUsers(cohortIds);
+        verify(workoutSets, times(1)).bestMuscleLiftsSince(eq(cohortIds), any());
+        verify(workoutSets, times(1)).bestEstimatedLiftsByUsers(cohortIds);
+    }
+
+    @Test
     void assignsGlutePercentileFromExerciseRecordsWithARealTwoPersonCohort() {
         User user = rankedUser(5L, 80.0);
         User peer = rankedUser(6L, 85.0);

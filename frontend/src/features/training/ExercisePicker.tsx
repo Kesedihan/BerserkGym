@@ -8,12 +8,13 @@ import type { Exercise, MuscleGroup } from '@/types/api';
 import { ExerciseRow } from './ExerciseRow';
 
 export function ExercisePicker({
-  open, onClose, onPick, excludedExerciseIds = [],
+  open, onClose, onPick, excludedExerciseIds = [], title = 'Añadir ejercicio',
 }: {
   open: boolean;
   onClose: () => void;
   onPick: (e: Exercise) => void;
   excludedExerciseIds?: number[];
+  title?: string;
 }) {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | ''>('');
@@ -26,7 +27,7 @@ export function ExercisePicker({
   useEffect(() => setLimit(50), [deferred, muscle]);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Añadir ejercicio" eyebrow="Catálogo del gimnasio">
+    <Sheet open={open} onClose={onClose} title={title} eyebrow="Catálogo del gimnasio">
       <div className="sticky top-0 z-10 -mx-1 space-y-2 bg-[#161618] px-1 pb-3">
         <Input icon={<Search className="size-5" />} placeholder="Buscar ejercicio o máquina" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
         <Select
@@ -52,6 +53,7 @@ export function ExercisePicker({
             <ExerciseRow
               key={e.id}
               exercise={e}
+              actionLabel={title === 'Cambiar ejercicio' ? 'Cambiar por' : 'Añadir'}
               onClick={() => {
                 onPick(e);
                 onClose();

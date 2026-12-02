@@ -39,7 +39,7 @@ export default function ChallengeDetailPage() {
 
   return (
     <div className="pb-8">
-      <BackBar label={c.official ? 'Reto oficial' : 'Reto comunitario'} />
+      <BackBar label={c.official ? 'Reto oficial' : 'Reto comunitario'} fallbackTo="/community" />
       <Badge tone={c.official ? 'gold' : 'neutral'}>{GOAL_LABEL[c.goalType].title}</Badge>
       <h1 className="display mt-3 text-[44px]">{c.name}</h1>
       {c.description && <p className="mt-2 text-muted">{c.description}</p>}

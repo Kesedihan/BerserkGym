@@ -10,6 +10,7 @@ import '@fontsource/barlow-condensed/700.css';
 import './index.css';
 import { App } from './App';
 import { initNativeShell } from './lib/native';
+import { restoreNativeAuthSession } from './lib/auth-store';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,12 +25,23 @@ const queryClient = new QueryClient({
   },
 });
 
-initNativeShell();
+async function startApp() {
+  await restoreNativeAuthSession();
+  void initNativeShell().catch((error: unknown) => {
+    console.error('No se pudo preparar la interfaz nativa.', error);
+  });
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </StrictMode>,
-);
+void startApp().catch((error: unknown) => {
+  console.error('No se pudo iniciar BerserkGym.', error);
+  createRoot(document.getElementById('root')!).render(
+    <div className="p-6 text-center text-sm text-danger">No se pudo iniciar la app. Cierra y vuelve a abrirla.</div>,
+  );
+});

@@ -9,6 +9,7 @@ public record PushDeliveryResult(Status status, List<String> invalidIdentifiers)
         SKIPPED_UNCONFIGURED,
         NO_SUBSCRIPTIONS,
         NOT_REQUESTED,
+        DISABLED_BY_PREFERENCE,
         FAILED
     }
 
@@ -34,6 +35,10 @@ public record PushDeliveryResult(Status status, List<String> invalidIdentifiers)
 
     public static PushDeliveryResult notRequested() {
         return new PushDeliveryResult(Status.NOT_REQUESTED, List.of());
+    }
+
+    public static PushDeliveryResult disabledByPreference() {
+        return new PushDeliveryResult(Status.DISABLED_BY_PREFERENCE, List.of());
     }
 
     public static PushDeliveryResult failed(List<String> invalidIdentifiers) {

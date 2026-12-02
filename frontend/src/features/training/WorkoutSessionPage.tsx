@@ -1,7 +1,7 @@
-import { Check, Flame, Info, Plus, Repeat, Sparkles, Trophy, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Award, Check, Flame, Info, Pause, Play, Plus, Repeat, Sparkles, Trophy, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useCompleteWorkout, useMe, useRoutine, useWorkoutProgression } from '@/api/hooks';
+import { useCompleteWorkout, useMe, useRanks, useRoutine, useWorkoutProgression } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
 import { ImageGalleryUpload } from '@/components/ImageUpload';
 import { Button, cx, ErrorBox, Input, Sheet, Spinner, TextArea } from '@/components/ui';
@@ -20,13 +20,18 @@ import {
   type WorkoutDraftSet,
 } from '@/lib/offline-storage';
 import { requestWorkoutBackgroundSync } from '@/lib/offline-sync';
-import type { CompleteWorkoutInput, Exercise, WorkoutCompleted } from '@/types/api';
+import type { CompleteWorkoutInput, Exercise, Medal, WorkoutCompleted } from '@/types/api';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseDetailsSheet } from './ExerciseDetailsSheet';
 import { ExerciseThumb } from './ExerciseRow';
 
 function isBodyweight(exercise: Exercise) {
   return exercise.equipmentType.toLowerCase().includes('corporal') || exercise.equipmentType.toLowerCase() === 'body weight';
+}
+
+function adjustNumber(value: number | null, delta: number, min: number, max: number) {
+  const next = Math.min(max, Math.max(min, (value ?? min) + delta));
+  return Math.round(next * 10) / 10;
 }
 
 /** CU-02: registro en vivo de series, repeticiones y peso. El borrador se guarda por si se cierra la app. */
@@ -47,7 +52,15 @@ export default function WorkoutSessionPage() {
   const [queuedOffline, setQueuedOffline] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [replacingBlockKey, setReplacingBlockKey] = useState<string | null>(null);
+  const [pendingReplacement, setPendingReplacement] = useState<{ blockKey: string; exercise: Exercise } | null>(null);
+  const [setError, setSetError] = useState<{ blockKey: string; index: number; message: string } | null>(null);
+  const [restTimer, setRestTimer] = useState<{ blockKey: string; setNumber: number; until: number; pausedRemaining: number | null } | null>(null);
   const complete = useCompleteWorkout();
+  const ranks = useRanks();
+  const medalsBefore = useRef<Medal[] | null>(null);
+  const completionStarted = useRef(false);
   const navigate = useNavigate();
   const exerciseIds = useMemo(() => [...new Set(draft?.blocks.map((block) => block.exercise.id) ?? [])], [draft]);
   const progressionQuery = useWorkoutProgression(exerciseIds);
@@ -80,6 +93,7 @@ export default function WorkoutSessionPage() {
             blocks: (routine?.exercises ?? []).map((e) => ({
               key: `${e.id}`,
               exercise: e.exercise,
+              restSec: e.restSec,
               sets: Array.from({ length: e.sets }, () => ({
                 reps: e.reps,
                 weightKg: e.weightKg ?? (isBodyweight(e.exercise) ? me?.weightKg ?? null : null),
@@ -103,6 +117,10 @@ export default function WorkoutSessionPage() {
   }, [routine, routineId, userId, me?.weightKg, meLoading, isLoading]);
 
   useEffect(() => {
+    if (!completionStarted.current && !medalsBefore.current && ranks.data) medalsBefore.current = ranks.data.medals.map((medal) => ({ ...medal }));
+  }, [ranks.data]);
+
+  useEffect(() => {
     if (!draftReady || !draft || !userId || result || queuedOffline) return;
     setStorageError(null);
     void saveActiveWorkoutDraft({
@@ -122,6 +140,13 @@ export default function WorkoutSessionPage() {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (restTimer && restTimer.pausedRemaining === null && now >= restTimer.until) {
+      hapticSuccess();
+      setRestTimer(null);
+    }
+  }, [now, restTimer]);
 
   const stats = useMemo(() => {
     const done = draft?.blocks.flatMap((b) => b.sets.filter((s) => s.done)) ?? [];
@@ -146,6 +171,52 @@ export default function WorkoutSessionPage() {
       return d;
     });
 
+  const toggleSet = (bi: number, si: number) => {
+    const block = draft.blocks[bi];
+    const set = block.sets[si];
+    if (!set.done && (set.reps === null || set.reps < 1 || set.reps > 100 || set.weightKg === null || set.weightKg < 0 || set.weightKg > 1000)) {
+      setSetError({
+        blockKey: block.key,
+        index: si,
+        message: set.reps === null || set.reps < 1 || set.reps > 100
+          ? 'Registra entre 1 y 100 repeticiones.'
+          : 'El peso debe estar entre 0 y 1000 kg.',
+      });
+      return;
+    }
+    setSetError(null);
+    setField(bi, si, { done: !set.done });
+    if (!set.done) {
+      const seconds = block.restSec ?? 90;
+      setRestTimer(seconds > 0 ? { blockKey: block.key, setNumber: si + 1, until: Date.now() + seconds * 1000, pausedRemaining: null } : null);
+    } else if (restTimer?.blockKey === block.key && restTimer.setNumber === si + 1) {
+      setRestTimer(null);
+    }
+  };
+
+  const replaceExercise = (blockKey: string, exercise: Exercise, confirmed = false) => {
+    const block = draft.blocks.find((item) => item.key === blockKey);
+    if (!block) return;
+    const compatible = isBodyweight(block.exercise) === isBodyweight(exercise);
+    if (!compatible && !confirmed) {
+      setPendingReplacement({ blockKey, exercise });
+      return;
+    }
+    update((current) => ({
+      ...current,
+      blocks: current.blocks.map((item) => item.key !== blockKey ? item : {
+        ...item,
+        exercise,
+        sets: compatible
+          ? item.sets
+          : item.sets.map(() => ({ reps: null, weightKg: isBodyweight(exercise) ? me?.weightKg ?? null : null, done: false })),
+      }),
+    }));
+    setRestTimer((timer) => timer?.blockKey === blockKey ? null : timer);
+    setReplacingBlockKey(null);
+    setPendingReplacement(null);
+  };
+
   const queueForOfflineSync = async (body: CompleteWorkoutInput) => {
     if (!userId) {
       setStorageError('Inicia sesión para guardar el entrenamiento pendiente.');
@@ -163,6 +234,7 @@ export default function WorkoutSessionPage() {
 
   const finish = () => {
     if (queuedOffline) return;
+    completionStarted.current = true;
     const sets = draft.blocks.flatMap((block) =>
       block.sets.flatMap((set, index) =>
         set.done && (set.reps ?? 0) > 0
@@ -218,9 +290,28 @@ export default function WorkoutSessionPage() {
     }
   };
 
+  const timerRemaining = restTimer
+    ? restTimer.pausedRemaining ?? Math.max(0, Math.ceil((restTimer.until - now) / 1000))
+    : 0;
+  const timerLabel = `${pad2(Math.floor(timerRemaining / 60))}:${pad2(timerRemaining % 60)}`;
+  const adjustTimer = (seconds: number) => {
+    setRestTimer((timer) => {
+      if (!timer) return timer;
+      const remaining = timer.pausedRemaining ?? Math.max(0, Math.ceil((timer.until - Date.now()) / 1000));
+      const adjusted = Math.min(3600, Math.max(0, remaining + seconds));
+      return timer.pausedRemaining === null
+        ? { ...timer, until: Date.now() + adjusted * 1000 }
+        : { ...timer, pausedRemaining: adjusted };
+    });
+  };
+
   return (
     <div className="pb-10">
-      <BackBar right={<button type="button" disabled={discarding} onClick={() => void discard()} className="text-sm text-muted hover:text-danger disabled:opacity-50">{discarding ? 'Descartando...' : 'Descartar'}</button>} />
+      <BackBar
+        label="Entrenamiento"
+        onBack={() => setConfirmDiscard(true)}
+        right={<button type="button" disabled={discarding} onClick={() => setConfirmDiscard(true)} className="text-sm text-muted hover:text-danger disabled:opacity-50">{discarding ? 'Descartando...' : 'Descartar'}</button>}
+      />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div className="w-full min-w-0 sm:flex-1">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-brand">Entrenamiento en curso</div>
@@ -235,6 +326,35 @@ export default function WorkoutSessionPage() {
           </div>
         </div>
       </div>
+
+      {restTimer && (
+        <section className="card mt-4 flex flex-wrap items-center gap-3 border-brand/40 bg-brand-soft/30 p-4" aria-live="polite">
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-brand">Descanso · serie {restTimer.setNumber}</div>
+            <div className="display mt-1 text-4xl tabular-nums" aria-label={`${timerRemaining} segundos restantes`}>{timerLabel}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" className="grid size-9 place-items-center rounded-lg bg-surface-2 font-semibold" aria-label="Restar 15 segundos" onClick={() => adjustTimer(-15)}>−15</button>
+            <button type="button" className="grid size-9 place-items-center rounded-lg bg-surface-2 font-semibold" aria-label="Sumar 15 segundos" onClick={() => adjustTimer(15)}>+15</button>
+            <button
+              type="button"
+              className="grid size-10 place-items-center rounded-lg bg-surface-2 text-brand"
+              aria-label={restTimer.pausedRemaining === null ? 'Pausar descanso' : 'Reanudar descanso'}
+              onClick={() => setRestTimer((timer) => {
+                if (!timer) return timer;
+                return timer.pausedRemaining === null
+                  ? { ...timer, pausedRemaining: Math.max(0, Math.ceil((timer.until - Date.now()) / 1000)) }
+                  : { ...timer, until: Date.now() + timer.pausedRemaining * 1000, pausedRemaining: null };
+              })}
+            >
+              {restTimer.pausedRemaining === null ? <Pause className="size-4" /> : <Play className="size-4" />}
+            </button>
+            <button type="button" className="grid size-10 place-items-center rounded-lg bg-surface-2 text-muted" aria-label="Omitir descanso" onClick={() => setRestTimer(null)}>
+              <X className="size-4" />
+            </button>
+          </div>
+        </section>
+      )}
 
       <div className="mt-6 space-y-4">
         {draft.blocks.map((b, bi) => {
@@ -255,8 +375,11 @@ export default function WorkoutSessionPage() {
                 >
                   <Info className="size-3.5" /> Ver detalles y pasos
                 </button>
+                <button type="button" onClick={() => { setReplacingBlockKey(b.key); setPicker(true); }} className="mt-1 block text-xs font-semibold text-brand">
+                  Cambiar ejercicio
+                </button>
               </div>
-              <button onClick={() => update((d) => ({ ...d, blocks: d.blocks.filter((_, i) => i !== bi) }))} className="text-subtle hover:text-danger" aria-label="Quitar ejercicio">
+              <button type="button" onClick={() => update((d) => ({ ...d, blocks: d.blocks.filter((_, i) => i !== bi) }))} className="text-subtle hover:text-danger" aria-label="Quitar ejercicio">
                 <X className="size-5" />
               </button>
             </div>
@@ -265,6 +388,7 @@ export default function WorkoutSessionPage() {
                 <span>{b.exercise.equipmentCode} no disponible</span>
                 {b.exercise.alternativeId && (
                   <button
+                    type="button"
                     className="flex items-center gap-1 font-semibold"
                     onClick={() =>
                       update((d) => {
@@ -287,29 +411,52 @@ export default function WorkoutSessionPage() {
             {b.sets.map((s, si) => (
               <div key={si} className={cx('mt-2 grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2 rounded-xl transition', s.done && 'bg-brand-soft/60')}>
                 <span className="text-center text-sm font-semibold text-muted">{si + 1}</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={s.weightKg ?? ''}
-                  onChange={(e) => setField(bi, si, { weightKg: e.target.value === '' ? null : Number(e.target.value) })}
-                  className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center font-semibold outline-none focus:border-brand"
-                  placeholder="0"
-                />
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={s.reps ?? ''}
-                  onChange={(e) => setField(bi, si, { reps: e.target.value === '' ? null : Number(e.target.value) })}
-                  className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center font-semibold outline-none focus:border-brand"
-                  placeholder="0"
-                />
+                <div className="flex min-w-0 items-center gap-0.5">
+                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Restar 0,5 kg a la serie ${si + 1}`} onClick={() => setField(bi, si, { weightKg: adjustNumber(s.weightKg, -0.5, 0, 1000) })}>−</button>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={1000}
+                    step={0.5}
+                    value={s.weightKg ?? ''}
+                    onChange={(e) => setField(bi, si, { weightKg: e.target.value === '' ? null : Number(e.target.value) })}
+                    onBlur={(e) => {
+                      if (e.target.value !== '') setField(bi, si, { weightKg: Math.min(1000, Math.max(0, Number(e.target.value))) });
+                    }}
+                    className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center font-semibold outline-none focus:border-brand"
+                    placeholder="0"
+                  />
+                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Sumar 0,5 kg a la serie ${si + 1}`} onClick={() => setField(bi, si, { weightKg: adjustNumber(s.weightKg, 0.5, 0, 1000) })}>+</button>
+                </div>
+                <div className="flex min-w-0 items-center gap-0.5">
+                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Restar una repetición a la serie ${si + 1}`} onClick={() => setField(bi, si, { reps: adjustNumber(s.reps, -1, 1, 100) })}>−</button>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={100}
+                    step={1}
+                    value={s.reps ?? ''}
+                    onChange={(e) => setField(bi, si, { reps: e.target.value === '' ? null : Number(e.target.value) })}
+                    onBlur={(e) => {
+                      if (e.target.value !== '') setField(bi, si, { reps: Math.min(100, Math.max(1, Number(e.target.value))) });
+                    }}
+                    className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center font-semibold outline-none focus:border-brand"
+                    placeholder="0"
+                  />
+                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Sumar una repetición a la serie ${si + 1}`} onClick={() => setField(bi, si, { reps: adjustNumber(s.reps, 1, 1, 100) })}>+</button>
+                </div>
                 <button
-                  onClick={() => setField(bi, si, { done: !s.done })}
+                  type="button"
+                  onClick={() => toggleSet(bi, si)}
                   className={cx('grid h-11 place-items-center rounded-lg transition', s.done ? 'bg-brand text-white' : 'bg-surface-3 text-subtle')}
-                  aria-label="Serie completada"
+                  aria-label={s.done ? `Desmarcar serie ${si + 1}` : `Marcar serie ${si + 1} como completada`}
+                  aria-pressed={s.done}
                 >
                   <Check className="size-5" strokeWidth={3} />
                 </button>
+                {setError?.blockKey === b.key && setError.index === si && <p className="col-span-4 text-xs text-danger">{setError.message}</p>}
               </div>
             ))}
             {isBodyweight(b.exercise) && (
@@ -328,6 +475,7 @@ export default function WorkoutSessionPage() {
                     Objetivo: {fmtKg(advice.suggestedWeightKg, 1)} × {advice.suggestedReps}
                   </span>
                   <button
+                    type="button"
                     className="shrink-0 rounded-lg bg-surface-3 px-3 py-2 text-xs font-semibold"
                     onClick={() => update((d) => {
                       d.blocks[bi].sets = d.blocks[bi].sets.map((set) => ({
@@ -342,6 +490,7 @@ export default function WorkoutSessionPage() {
               </div>
             )}
             <button
+              type="button"
               onClick={() =>
                 update((d) => {
                   const last = d.blocks[bi].sets.at(-1);
@@ -384,33 +533,70 @@ export default function WorkoutSessionPage() {
 
       <ExercisePicker
         open={picker}
-        onClose={() => setPicker(false)}
-        excludedExerciseIds={exerciseIds}
-        onPick={(e) => update((d) => ({
-          ...d,
-          blocks: [...d.blocks, {
-            key: `${e.id}-${Date.now()}`,
-            exercise: e,
-            sets: [{ reps: 10, weightKg: isBodyweight(e) ? me?.weightKg ?? null : null, done: false }],
-          }],
-        }))}
+        onClose={() => { setPicker(false); setReplacingBlockKey(null); }}
+        title={replacingBlockKey ? 'Cambiar ejercicio' : 'Añadir ejercicio'}
+        excludedExerciseIds={replacingBlockKey
+          ? exerciseIds.filter((id) => id !== draft.blocks.find((block) => block.key === replacingBlockKey)?.exercise.id)
+          : exerciseIds}
+        onPick={(exercise) => {
+          if (replacingBlockKey) {
+            replaceExercise(replacingBlockKey, exercise);
+            return;
+          }
+          update((current) => ({
+            ...current,
+            blocks: [...current.blocks, {
+              key: `${exercise.id}-${Date.now()}`,
+              exercise,
+              restSec: 90,
+              sets: [{ reps: 10, weightKg: isBodyweight(exercise) ? me?.weightKg ?? null : null, done: false }],
+            }],
+          }));
+        }}
       />
 
-      <ExerciseDetailsSheet exerciseId={detailExerciseId} onClose={() => setDetailExerciseId(null)} />
+      <ExerciseDetailsSheet exerciseId={detailExerciseId} onClose={() => setDetailExerciseId(null)} onReturnToSet={() => setDetailExerciseId(null)} />
 
-      <Sheet open={!!result} onClose={() => navigate('/')}>
-        {result && <CompletionSummary result={result} onDone={() => navigate('/')} />}
+      <Sheet
+        open={!!result}
+        onClose={() => navigate('/')}
+        title={result ? 'Victoria registrada.' : 'Entrenamiento completado'}
+      >
+        {result && <CompletionSummary result={result} medals={ranks.data?.medals ?? []} previousMedals={medalsBefore.current} onDone={() => navigate('/')} />}
       </Sheet>
 
-      <Sheet open={queuedOffline} onClose={() => navigate('/train')}>
+      <Sheet open={confirmDiscard} onClose={() => setConfirmDiscard(false)} title="¿Descartar entrenamiento?" subtitle="Se perderán las series de esta sesión.">
+        <ErrorBox message={discarding ? null : storageError} />
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <Button variant="secondary" disabled={discarding} onClick={() => setConfirmDiscard(false)}>Continuar editando</Button>
+          <Button variant="danger" loading={discarding} onClick={() => void discard()}>Descartar sesión</Button>
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={pendingReplacement !== null}
+        onClose={() => setPendingReplacement(null)}
+        title="Cambiar ejercicio"
+        subtitle="El peso tiene un significado distinto en este tipo de ejercicio. Se borrarán el peso, las repeticiones y las marcas de las series actuales."
+      >
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={() => setPendingReplacement(null)}>Cancelar</Button>
+          <Button onClick={() => pendingReplacement && replaceExercise(pendingReplacement.blockKey, pendingReplacement.exercise, true)}>
+            Cambiar y limpiar
+          </Button>
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={queuedOffline}
+        onClose={() => navigate('/train')}
+        title="Entrenamiento guardado"
+        subtitle="BerserkGym intentará sincronizarlo cuando vuelvas a abrir la app con conexión. Mantén tu sesión abierta y verifica la confirmación."
+      >
         <div className="py-5 text-center">
           <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-brand-soft text-brand">
             <Check className="size-8" />
           </div>
-          <h2 className="display mt-4 text-3xl">Entrenamiento guardado</h2>
-          <p className="mt-2 text-sm text-muted">
-            Si cierras la app, se sincronizará cuando vuelvas a abrir BerserkGym con conexión. No cierres sesión antes de que termine.
-          </p>
           <Button block className="mt-5" onClick={() => navigate('/train')}>Continuar</Button>
         </div>
       </Sheet>
@@ -418,14 +604,32 @@ export default function WorkoutSessionPage() {
   );
 }
 
-/** Resumen tras completar (CU-02 paso 6): XP, racha, rangos subidos, récord y retos. */
-function CompletionSummary({ result, onDone }: { result: WorkoutCompleted; onDone: () => void }) {
+/** Resumen tras completar: XP, racha, rangos subidos, récord, retos y medallas. */
+function CompletionSummary({
+  result,
+  medals,
+  previousMedals,
+  onDone,
+}: {
+  result: WorkoutCompleted;
+  medals: Medal[];
+  previousMedals: Medal[] | null;
+  onDone: () => void;
+}) {
+  const previousByCode = new Map((previousMedals ?? []).map((medal) => [medal.code, medal]));
+  const newlyEarned = previousMedals
+    ? medals.filter((medal) => medal.earned && !previousByCode.get(medal.code)?.earned)
+    : [];
+  const nextMedal = medals
+    .filter((medal) => !medal.earned && medal.target > 0)
+    .map((medal) => ({ medal, gained: Math.max(0, medal.progress - (previousByCode.get(medal.code)?.progress ?? medal.progress)) }))
+    .sort((left, right) => right.gained - left.gained || right.medal.progress / right.medal.target - left.medal.progress / left.medal.target)[0];
+
   return (
     <div className="py-4 text-center">
       <div className="animate-pop mx-auto grid size-20 place-items-center rounded-3xl bg-gold-soft text-gold shadow-[var(--shadow-gold)]">
         <Trophy className="size-10" />
       </div>
-      <h2 className="display mt-5 text-[40px]">Victoria registrada.</h2>
       <p className="mt-1 text-muted">
         {result.durationMin} min · {fmtKg(result.totalVolumeKg)} levantados
       </p>
@@ -473,6 +677,25 @@ function CompletionSummary({ result, onDone }: { result: WorkoutCompleted; onDon
           <span className="font-semibold text-gold">Retos conquistados:</span> {result.completedChallenges.join(', ')}
         </div>
       )}
+      <div className="card mt-3 flex items-start gap-3 p-4 text-left">
+        <Award className="mt-0.5 size-5 shrink-0 text-gold" />
+        <div className="min-w-0">
+          <div className="text-xs font-bold uppercase tracking-wider text-gold">Progreso de medallas</div>
+          {newlyEarned.length ? (
+            <p className="mt-1 text-sm font-semibold">¡Nueva medalla{newlyEarned.length > 1 ? 's' : ''}! {newlyEarned.map((medal) => medal.name).join(', ')}</p>
+          ) : nextMedal ? (
+            <>
+              <p className="mt-1 text-sm">
+                {nextMedal.gained > 0 ? `+${fmtNumber(nextMedal.gained)} de avance hacia ` : 'Próximo objetivo: '}
+                <span className="font-semibold">{nextMedal.medal.name}</span>
+              </p>
+              <p className="mt-0.5 text-xs text-muted">{fmtNumber(nextMedal.medal.progress)} / {fmtNumber(nextMedal.medal.target)}</p>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-muted">Consulta tus rangos para ver el estado de tus medallas.</p>
+          )}
+        </div>
+      </div>
       <Button block className="mt-6" onClick={onDone}>
         Volver al Inicio
       </Button>

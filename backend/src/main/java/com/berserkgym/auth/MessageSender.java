@@ -10,6 +10,6 @@ public interface MessageSender {
     /** {@code true} si hay un proveedor SMS real configurado. */
     boolean smsEnabled();
 
-    /** {@code true} si hay un servidor SMTP real configurado. */
+    /** {@code true} si Gmail API está configurada para enviar correos. */
     boolean emailEnabled();
 }

@@ -28,7 +28,7 @@ public class RoutineController {
     @GetMapping("/api/routines/templates")
     public List<RoutineSummary> templates(@AuthenticationPrincipal AuthUser me,
                                           @RequestParam(defaultValue = "ALL") TemplateSource source) {
-        return service.templates(me.id(), source);
+        return service.templates(me == null ? null : me.id(), source);
     }
 
     @GetMapping("/api/routines/featured")

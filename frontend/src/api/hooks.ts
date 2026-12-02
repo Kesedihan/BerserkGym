@@ -15,7 +15,10 @@ export const useHome = () =>
 
 export const useMe = (enabled = true) => useQuery({ queryKey: ['me'], queryFn: () => get<T.Me>('/me'), enabled });
 
-export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: () => get<T.ProfileView>('/me/profile') });
+export const useProfile = () => {
+  const userId = useAuth((state) => state.user?.id);
+  return useQuery({ queryKey: ['profile', userId], queryFn: () => get<T.ProfileView>('/me/profile'), enabled: !!userId });
+};
 
 export const usePublicProfile = (profileId: number | undefined) =>
   useQuery({
@@ -57,7 +60,10 @@ export const useStaticVenueQr = (enabled = true) =>
     enabled,
   });
 
-export const useRanks = () => useQuery({ queryKey: ['ranks'], queryFn: () => get<T.RanksView>('/ranks/me') });
+export const useRanks = () => {
+  const userId = useAuth((state) => state.user?.id);
+  return useQuery({ queryKey: ['ranks', userId], queryFn: () => get<T.RanksView>('/ranks/me'), enabled: !!userId });
+};
 
 export const useFriendRankComparison = (friendId: number | null) =>
   useQuery({
@@ -66,8 +72,15 @@ export const useFriendRankComparison = (friendId: number | null) =>
     enabled: friendId !== null,
   });
 
-export const useStreak = (month?: string) =>
-  useQuery({ queryKey: ['streak', month], queryFn: () => get<T.StreakPage>('/streak/me', month ? { month } : undefined), placeholderData: keepPreviousData });
+export const useStreak = (month?: string) => {
+  const userId = useAuth((state) => state.user?.id);
+  return useQuery({
+    queryKey: ['streak', userId, month],
+    queryFn: () => get<T.StreakPage>('/streak/me', month ? { month } : undefined),
+    placeholderData: keepPreviousData,
+    enabled: !!userId,
+  });
+};
 
 export const usePublicRanks = (profileId: number | undefined) =>
   useQuery({
@@ -193,7 +206,7 @@ export const useExerciseFilters = () =>
 export const useTrainedExercises = (profileId?: number) =>
   useQuery({
     queryKey: profileId ? ['public-trained-exercises', profileId] : ['trained-exercises'],
-    queryFn: () => get<{ id: number; name: string }[]>(profileId ? `/profiles/${profileId}/exercises` : '/workouts/exercises'),
+    queryFn: () => get<{ id: number; name: string; muscleGroup: T.MuscleGroup }[]>(profileId ? `/profiles/${profileId}/exercises` : '/workouts/exercises'),
   });
 
 export const useMuscleExercises = (muscle: T.MuscleGroup | null) =>

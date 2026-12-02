@@ -104,8 +104,10 @@ public class StreakService {
         int current = effectiveCurrent(s, today);
         boolean activeToday = today.equals(s.getLastActiveDate());
         boolean atRisk = current > 0 && !activeToday;
+        boolean protectedByFreeze = current > 0 && s.getFreezesAvailable() > 0
+                && ChronoUnit.DAYS.between(s.getLastActiveDate(), today) == 2;
         return new StreakView(current, s.getBestStreak(), s.getLastActiveDate(), activeToday, s.getFreezesAvailable(),
-                s.getFreezesAvailable() > 0, s.getFreezeUsedOn(), atRisk);
+                protectedByFreeze, s.getFreezeUsedOn(), atRisk);
     }
 
     public static int effectiveCurrent(Streak s, LocalDate today) {

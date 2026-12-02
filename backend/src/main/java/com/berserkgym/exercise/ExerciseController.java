@@ -4,6 +4,7 @@ import com.berserkgym.common.ApiException;
 import com.berserkgym.common.FuzzyTextSearch;
 import com.berserkgym.common.ImageDataUrls;
 import com.berserkgym.equipment.EquipmentRepository;
+import com.berserkgym.security.AuthUser;
 import com.berserkgym.social.StoryMediaStorage;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +19,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -78,8 +80,11 @@ public class ExerciseController {
 
     @GetMapping("/api/exercises/{id}")
     @Transactional(readOnly = true)
-    public ExerciseDto get(@PathVariable Long id) {
-        return exercises.findById(id).map(ExerciseDto::of).orElseThrow(() -> ApiException.notFound("Ejercicio"));
+    public ExerciseDto get(@AuthenticationPrincipal AuthUser me, @PathVariable Long id) {
+        return exercises.findById(id)
+                .filter(Exercise::isActive)
+                .map(ExerciseDto::of)
+                .orElseThrow(() -> ApiException.notFound("Ejercicio"));
     }
 
     @GetMapping("/api/exercises/{id}/video")

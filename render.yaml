@@ -36,7 +36,19 @@ services:
         sync: false
       - key: GYM_TIMEZONE
         value: America/Bogota
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: FCM_CREDENTIALS_PATH
+        sync: false                  # ruta del Secret File JSON de la cuenta de servicio Firebase
       - key: CORS_ORIGINS
         value: capacitor://localhost,https://localhost,http://localhost,http://localhost:5173,http://localhost:4173
       - key: FRONTEND_URL
         value: https://berserkgym.onrender.com
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: GMAIL_SENDER
+        sync: false

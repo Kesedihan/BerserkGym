@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { ArrowUpDown, BellRing, ChevronDown, ChevronRight, Search, Send } from 'lucide-react';
+import { ArrowUpDown, BellRing, Check, ChevronDown, ChevronRight, Search, Send } from 'lucide-react';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminUsers, useUserCounts } from '@/api/hooks';
@@ -195,22 +195,29 @@ export default function UsersPage() {
           {rows.map((u) => (
             <div key={u.user.id} className="flex items-center gap-2">
               {scope === 'MEMBERS' && (
-                <input
-                  type="checkbox"
-                  aria-label={`Seleccionar a ${u.user.fullName}`}
-                  className="size-5 shrink-0 accent-[#d32f2f]"
-                  checked={selectedIds.includes(u.user.id)}
-                  disabled={!u.whatsappOptIn || !isValidWhatsAppPhone(u.phone) || (!selectedIds.includes(u.user.id) && selectedIds.length >= MAX_CUSTOM_MESSAGE_RECIPIENTS)}
+                <label
+                  className="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-surface-2 transition hover:bg-surface-3 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
                   title={!u.whatsappOptIn ? 'El socio no autorizó mensajes por WhatsApp' : !isValidWhatsAppPhone(u.phone) ? 'El teléfono no es válido para WhatsApp' : undefined}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setSelectedIds((current) => checked
-                      ? [...current, u.user.id]
-                      : current.filter((id) => id !== u.user.id));
-                  }}
-                />
+                >
+                  <input
+                    type="checkbox"
+                    aria-label={`Seleccionar a ${u.user.fullName}`}
+                    className="peer absolute inset-0 size-full cursor-pointer opacity-0"
+                    checked={selectedIds.includes(u.user.id)}
+                    disabled={!u.whatsappOptIn || !isValidWhatsAppPhone(u.phone) || (!selectedIds.includes(u.user.id) && selectedIds.length >= MAX_CUSTOM_MESSAGE_RECIPIENTS)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSelectedIds((current) => checked
+                        ? [...current, u.user.id]
+                        : current.filter((id) => id !== u.user.id));
+                    }}
+                  />
+                  <span className="grid size-6 place-items-center rounded-md border border-line bg-surface text-transparent transition peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
+                    <Check className="size-4" aria-hidden="true" />
+                  </span>
+                </label>
               )}
-              <button onClick={() => navigate(`/admin/users/${u.user.id}`)} className="card block min-w-0 w-full flex-1 p-4 text-left transition hover:border-surface-3">
+              <button onClick={() => navigate(`/admin/users/${u.user.id}`)} className={cx('card block min-w-0 w-full flex-1 p-4 text-left transition hover:border-brand/50', selectedIds.includes(u.user.id) && 'border-brand/60 bg-brand-soft/20')}>
                 <div className="flex items-center gap-3">
                   <Avatar initials={u.user.initials} url={u.user.avatarUrl} />
                   <div className="min-w-0 flex-1">

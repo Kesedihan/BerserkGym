@@ -20,6 +20,8 @@ public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> 
 
     boolean existsByUserId(Long userId);
 
+    boolean existsByUserIdAndPlatformIn(Long userId, Collection<String> platforms);
+
     int deleteByUserIdAndToken(Long userId, String token);
 
     int deleteByUserIdAndWebPushEndpoint(Long userId, String webPushEndpoint);

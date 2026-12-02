@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dumbbell, Footprints, Globe, Lock, MoreVertical, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useMyRoutines } from '@/api/hooks';
 import { Badge, Button, Card, EmptyState, PhotoBackdrop, Sheet, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
@@ -11,6 +11,8 @@ import type { RoutineSummary } from '@/types/api';
 export function MyRoutinesTab() {
   const { data, isLoading, error } = useMyRoutines();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const [menu, setMenu] = useState<RoutineSummary | null>(null);
   const qc = useQueryClient();
   const remove = useMutation({
@@ -46,7 +48,7 @@ export function MyRoutinesTab() {
       ) : (
         <>
           <div className="card overflow-hidden">
-            <button onClick={() => navigate(`/train/routines/${first.id}`)} className="relative block h-40 w-full text-left">
+            <button onClick={() => navigate(`/train/routines/${first.id}`, { state: { returnTo } })} className="relative block h-40 w-full text-left">
               <PhotoBackdrop url={first.imageUrl} seed={first.id} />
               <div className="relative flex h-full flex-col justify-between p-4">
                 <Badge tone="brand">Lista para entrenar</Badge>
@@ -72,7 +74,7 @@ export function MyRoutinesTab() {
           <div className="mt-4 space-y-3">
             {rest.map((r) => (
               <Card key={r.id} className="flex items-center gap-4 p-4">
-                <button onClick={() => navigate(`/train/routines/${r.id}`)} className="flex min-w-0 flex-1 items-center gap-4 text-left">
+                <button onClick={() => navigate(`/train/routines/${r.id}`, { state: { returnTo } })} className="flex min-w-0 flex-1 items-center gap-4 text-left">
                   <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
                     {r.category?.toLowerCase().includes('pierna') ? <Footprints className="size-5" /> : <Dumbbell className="size-5" />}
                   </div>

@@ -217,6 +217,163 @@ public class RankService {
         return new RankProfile(rankedMuscles, global);
     }
 
+    /**
+     * Calcula rangos globales para una lista de amistades: cargas medidas y actividad de cohorte
+     * se consultan en lotes, y las cohortes se reutilizan para usuarios con la misma referencia.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, OverallRank> overallRanks(Collection<User> targets) {
+        if (targets.isEmpty()) return Map.of();
+        List<User> eligible = targets.stream().filter(user -> user.getId() != null).toList();
+        if (eligible.isEmpty()) return Map.of();
+
+        Map<RankCohortKey, List<User>> targetsByCohort = new HashMap<>();
+        for (User user : eligible) {
+            if (user.getWeightKg() == null || user.getWeightKg() <= 0 || user.getStrengthReferenceSex() == null) continue;
+            targetsByCohort.computeIfAbsent(cohortKey(user), ignored -> new ArrayList<>()).add(user);
+        }
+
+        Map<RankCohortKey, List<User>> cohorts = new HashMap<>();
+        Map<RankCohortKey, EnumMap<MuscleGroup, List<Double>>> scoresByCohort = new HashMap<>();
+        Map<Long, User> cohortUsers = new HashMap<>();
+        for (RankCohortKey key : targetsByCohort.keySet()) {
+            List<User> cohort = users.findRankCohort(key.sex(), key.minWeight(), key.maxWeight());
+            cohorts.put(key, cohort);
+            cohort.forEach(user -> cohortUsers.put(user.getId(), user));
+        }
+
+        List<Long> cohortIds = List.copyOf(cohortUsers.keySet());
+        Map<Long, EnumMap<MuscleGroup, Double>> peakScores = new HashMap<>();
+        Map<Long, EnumMap<MuscleGroup, Double>> recentScores = new HashMap<>();
+        cohortIds.forEach(id -> {
+            peakScores.put(id, new EnumMap<>(MuscleGroup.class));
+            recentScores.put(id, new EnumMap<>(MuscleGroup.class));
+        });
+        if (!cohortIds.isEmpty()) {
+            for (MuscleProgress mp : progress.findByUserIdsWithUsers(cohortIds)) {
+                Long userId = mp.getUser().getId();
+                Double bodyweight = cohortUsers.get(userId).getWeightKg();
+                if (bodyweight != null && bodyweight > 0) {
+                    peakScores.get(userId).put(mp.getMuscleGroup(),
+                            Math.max(mp.getBestRelativeStrength(), mp.getBestOneRm() / bodyweight));
+                }
+            }
+            for (Object[] row : workoutSets.bestMuscleLiftsByUsers(cohortIds)) {
+                addRelativeLift(peakScores, cohortUsers, row);
+            }
+            Instant recentFrom = clock.instant().minus(Duration.ofDays(90));
+            for (Object[] row : workoutSets.bestMuscleLiftsSince(cohortIds, recentFrom)) {
+                addRelativeLift(recentScores, cohortUsers, row);
+            }
+        }
+
+        List<Long> targetIds = eligible.stream().map(User::getId).toList();
+        Map<Long, EnumMap<LiftKey, Double>> estimatedLifts = new HashMap<>();
+        for (Object[] row : workoutSets.bestEstimatedLiftsByUsers(targetIds)) {
+            Long userId = ((Number) row[0]).longValue();
+            LiftKey lift = row[1] instanceof LiftKey key ? key : LiftKey.valueOf(row[1].toString());
+            estimatedLifts.computeIfAbsent(userId, ignored -> new EnumMap<>(LiftKey.class))
+                    .put(lift, ((Number) row[2]).doubleValue());
+        }
+
+        Map<Long, OverallRank> result = new HashMap<>();
+        for (User user : eligible) {
+            if (user.getWeightKg() == null || user.getWeightKg() <= 0 || user.getStrengthReferenceSex() == null) {
+                result.put(user.getId(), unavailableOverall("MISSING_REFERENCE_PROFILE", null, null));
+                continue;
+            }
+
+            RankCohortKey key = cohortKey(user);
+            String category = strengthStandards.category(user.getStrengthReferenceSex(), user.getBirthYear(),
+                    user.getWeightKg(), LocalDate.now(clock)).orElse(null);
+            List<User> cohort = cohorts.getOrDefault(key, List.of());
+            if (cohort.size() < MIN_RANK_COHORT_SIZE || !cohortUsers.containsKey(user.getId())) {
+                result.put(user.getId(), unavailableOverall("NO_COHORT", key.minWeight(), category));
+                continue;
+            }
+            EnumMap<MuscleGroup, List<Double>> cohortScores = scoresByCohort.computeIfAbsent(key, ignored -> {
+                EnumMap<MuscleGroup, List<Double>> scores = new EnumMap<>(MuscleGroup.class);
+                for (MuscleGroup muscle : MuscleGroup.rankableGroups()) {
+                    scores.put(muscle, cohort.stream().map(candidate -> {
+                        double candidatePeak = peakScores.get(candidate.getId()).getOrDefault(muscle, 0.0);
+                        double candidateRecent = recentScores.get(candidate.getId()).getOrDefault(muscle, 0.0);
+                        return Math.max(candidatePeak * 0.85, candidatePeak * 0.4 + candidateRecent * 0.6);
+                    }).filter(score -> score > 0).toList());
+                }
+                return scores;
+            });
+
+            Map<MuscleGroup, Double> percentiles = new EnumMap<>(MuscleGroup.class);
+            for (MuscleGroup muscle : MuscleGroup.rankableGroups()) {
+                double peak = peakScores.get(user.getId()).getOrDefault(muscle, 0.0);
+                double recent = recentScores.get(user.getId()).getOrDefault(muscle, 0.0);
+                double ownScore = Math.max(peak * 0.85, peak * 0.4 + recent * 0.6);
+                List<Double> comparableScores = cohortScores.get(muscle);
+                Double localPercentile = ownScore > 0 && comparableScores.size() >= MIN_MUSCLE_COHORT_SIZE
+                        ? RankRules.percentileRank(comparableScores, ownScore) : null;
+                Double standardPercentile = standardPercentile(user, muscle, estimatedLifts.get(user.getId()));
+                if (standardPercentile != null && (localPercentile == null || standardPercentile > localPercentile)) {
+                    percentiles.put(muscle, standardPercentile);
+                } else if (localPercentile != null) {
+                    percentiles.put(muscle, localPercentile);
+                }
+            }
+
+            if (percentiles.isEmpty()) {
+                result.put(user.getId(), unavailableOverall("NO_RANK_DATA", key.minWeight(), category));
+                continue;
+            }
+            double percentile = percentiles.values().stream().mapToDouble(Double::doubleValue).average().orElse(0);
+            RankRules.PercentileRank rank = RankRules.percentileRank(percentile);
+            result.put(user.getId(), new OverallRank(rank.name(), rank.sublevel(), percentile,
+                    Math.max(0, 100 - percentile), cohort.size(), rank.progressPct(), "AVAILABLE",
+                    weightBand(key.minWeight()), category));
+        }
+        return Map.copyOf(result);
+    }
+
+    private record RankCohortKey(StrengthReferenceSex sex, double minWeight, Double maxWeight) {}
+
+    private RankCohortKey cohortKey(User user) {
+        double minWeight = Math.min(150, Math.floor(user.getWeightKg() / 10) * 10);
+        return new RankCohortKey(user.getStrengthReferenceSex(), minWeight,
+                minWeight >= 150 ? null : minWeight + 10);
+    }
+
+    private static void addRelativeLift(Map<Long, EnumMap<MuscleGroup, Double>> scores,
+                                        Map<Long, User> cohortUsers, Object[] row) {
+        Long userId = ((Number) row[0]).longValue();
+        MuscleGroup muscle = row[1] instanceof MuscleGroup group
+                ? group : MuscleGroup.valueOf(row[1].toString());
+        Double bodyweight = cohortUsers.get(userId).getWeightKg();
+        if (bodyweight != null && bodyweight > 0) {
+            scores.get(userId).merge(muscle, ((Number) row[2]).doubleValue() / bodyweight, Math::max);
+        }
+    }
+
+    private Double standardPercentile(User user, MuscleGroup muscle, Map<LiftKey, Double> lifts) {
+        if (lifts == null || user.getBirthYear() == null || user.getStrengthReferenceSex() == null) return null;
+        LiftKey lift = switch (muscle) {
+            case CHEST -> LiftKey.BENCH;
+            case GLUTES -> LiftKey.DEADLIFT;
+            case QUADRICEPS -> LiftKey.SQUAT;
+            default -> null;
+        };
+        if (lift == null) return null;
+        Double estimatedOneRm = lifts.get(lift);
+        if (estimatedOneRm == null) return null;
+        return strengthStandards.find(user.getStrengthReferenceSex(), user.getBirthYear(), user.getWeightKg(),
+                lift, LocalDate.now(clock))
+                .map(benchmark -> RankRules.percentileFromThresholds(estimatedOneRm,
+                        benchmark.percentileThresholdsKg().stream().mapToDouble(Double::doubleValue).toArray()))
+                .orElse(null);
+    }
+
+    private OverallRank unavailableOverall(String status, Double minWeight, String category) {
+        return new OverallRank(null, null, null, null, 0, 0, status,
+                minWeight == null ? null : weightBand(minWeight), category);
+    }
+
     private Map<MuscleGroup, MuscleStats> muscleStats(List<Object[]> rows) {
         Map<MuscleGroup, MuscleStats> result = new EnumMap<>(MuscleGroup.class);
         for (Object[] row : rows) {

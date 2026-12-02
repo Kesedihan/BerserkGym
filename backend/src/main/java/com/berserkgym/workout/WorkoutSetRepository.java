@@ -14,17 +14,19 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     interface FeedExerciseSummary {
         Long getSessionId();
         String getExerciseName();
+        MuscleGroup getMuscleGroup();
         Long getSetCount();
         Long getReps();
         Double getMaxWeightKg();
     }
 
     @Query("""
-            select ws.id as sessionId, e.name as exerciseName, count(s.id) as setCount,
+            select ws.id as sessionId, e.name as exerciseName, e.muscleGroup as muscleGroup,
+                   count(s.id) as setCount,
                    sum(s.reps) as reps, max(s.weightKg) as maxWeightKg
             from WorkoutSet s join s.session ws join s.exercise e
             where ws.id in :sessionIds
-            group by ws.id, e.id, e.name
+            group by ws.id, e.id, e.name, e.muscleGroup
             order by ws.id, e.name
             """)
     List<FeedExerciseSummary> feedExerciseSummary(@Param("sessionIds") Collection<Long> sessionIds);
@@ -78,6 +80,15 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             group by e.liftKey
             """)
     List<Object[]> bestEstimatedLiftsByUserId(@Param("userId") Long userId);
+
+    @Query("""
+            select ws.user.id, e.liftKey, max(s.weightKg * (1.0 + s.reps / 30.0))
+            from WorkoutSet s join s.session ws join s.exercise e
+            where ws.user.id in :userIds and e.liftKey is not null
+              and s.reps between 1 and 10 and s.weightKg > 0
+            group by ws.user.id, e.liftKey
+            """)
+    List<Object[]> bestEstimatedLiftsByUsers(@Param("userIds") Collection<Long> userIds);
 
     @Query("""
             select ws.user.id, e.muscleGroup, max(s.weightKg * (1.0 + s.reps / 30.0))

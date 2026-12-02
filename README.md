@@ -105,6 +105,11 @@ avisa a una ventana abierta para iniciar el envío; sin una ventana autenticada,
 la app. Si detecta una nueva versión, muestra una opción para actualizar. La recarga se bloquea mientras haya una
 mutación pendiente o cambios de formulario sin guardar.
 
+El inicio de sesión ofrece **Recuérdame**, activado por defecto: las sesiones persistentes se guardan en
+`localStorage` y también en Capacitor Preferences en la app nativa; al desactivarlo se usa `sessionStorage`.
+La caché de consultas en IndexedDB separa catálogo y plantillas públicas de los datos por cuenta, y elimina la
+caché privada al cerrar sesión o cambiar de usuario.
+
 ## App móvil (Capacitor)
 
 La app nativa es la misma web compilada dentro de un WebView. El proyecto Android ya está en `frontend/android`.
@@ -123,7 +128,7 @@ npm run cap:android
 
 - **iOS** requiere macOS con Xcode: `npx cap add ios && npm run cap:ios`.
 - **Recarga en vivo en el móvil**: `CAP_SERVER_URL=http://<IP>:5173 npx cap sync` y `npm run dev`.
-- **Push móvil**: necesita Firebase (ver "Pendiente de configurar"). Para Web Push se configuran las claves VAPID.
+- **Push móvil**: usa Firebase (ver "Pendiente de configurar"). El servidor ya no envía Web Push; la instalación PWA y su funcionamiento offline se mantienen.
 
 ## Despliegue en Render
 
@@ -136,10 +141,24 @@ de Render.
 2. Render → **New → Blueprint** → elige el repo y sincroniza `render.yaml`; crea un único servicio `berserkgym`.
    Si lo configuras manualmente: runtime **Docker**, raíz vacía, Docker context `.`, Dockerfile
    `backend/Dockerfile` y health check `/actuator/health`.
-3. Te pedirá `DB_HOST`, `DB_USER`, `DB_PASSWORD` (Session pooler de Supabase, ver arriba) y `ADMIN_PHONE` /
-   `ADMIN_PASSWORD` (solo se usan si la base no tiene ningún administrador). `JWT_SECRET` se genera solo.
+3. Te pedirá `DB_HOST`, `DB_USER`, `DB_PASSWORD` (Session pooler de Supabase, ver arriba), `ADMIN_PHONE` /
+   `ADMIN_PASSWORD` (solo se usan si la base no tiene ningún administrador), `FCM_CREDENTIALS_PATH` y las
+   credenciales OAuth de Gmail (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER`).
+   Sube el JSON de Firebase como **Secret File** en Render y asigna su ruta a `FCM_CREDENTIALS_PATH`;
+   el perfil `prod` no iniciará sin credenciales válidas. `JWT_SECRET` se genera solo.
 4. El frontend usa `/api` en el mismo origen, por lo que no necesita `VITE_API_URL` en Render. Para desarrollo
    local, `frontend/.env` sigue apuntando a `http://localhost:8080`.
+
+La recuperación de contraseña envía un código de seis dígitos mediante Gmail API (HTTPS, sin SMTP). En Google
+Cloud habilita Gmail API, crea credenciales OAuth para una aplicación web y autoriza una cuenta Gmail dedicada
+con el scope `https://www.googleapis.com/auth/gmail.send`. Registra `https://developers.google.com/oauthplayground`
+como URI de redirección. En OAuth Playground abre el engranaje, activa **Use your own OAuth credentials** e
+ingresa el mismo Client ID y Client Secret; autoriza el scope y canjea el código para obtener el refresh token.
+Configura
+`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` y `GMAIL_SENDER` en `backend/.env` o como secretos
+del servicio Render; `GMAIL_SENDER` debe ser la cuenta autorizada. `FRONTEND_URL` apunta al dominio web donde se
+abrirá el enlace de recuperación. El scope `gmail.send` es sensible y Google puede exigir verificación OAuth para
+publicar la aplicación; si Google rechaza la autorización o el envío, la API devuelve un error.
 
 > El plan gratuito de Render duerme el servicio tras un periodo sin uso; el primer acceso puede tardar. Supabase
 > gratuito pausa el proyecto tras 7 días sin actividad (se reactiva desde su panel).
@@ -159,17 +178,16 @@ Se leen del entorno o de `backend/.env` (plantilla en `backend/.env.example`).
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `localhost` / `5433` / `berserkgym` / `berserk` / `berserk` | PostgreSQL (Supabase: ver `backend/.env.example`) |
 | `DB_SSLMODE` / `DB_SCHEMA` / `DB_POOL_SIZE` | `prefer` / `public` / `2` | Con Supabase: `require` / `berserkgym` / `2` |
 | `JWT_SECRET` | clave de desarrollo | **Obligatorio en producción** (base64, ≥ 256 bits) |
-| `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL` / `QR_TTL` | `PT1H` / `P30D` / `PT5M` | Duración de tokens y del pase QR |
+| `JWT_ACCESS_TTL` / `QR_TTL` | `PT20M` / `PT5M` | Duración del access token y del pase QR |
+| Refresh token | 60 días deslizantes (máximo absoluto 90 días) con “Recuérdame”; 24 horas sin la opción | Se rota en cada renovación; cierre de sesión revoca su familia |
 | `GYM_TIMEZONE` | `America/Bogota` | Define "hoy" para rachas, vencimientos y afluencia |
 | `EXPIRING_THRESHOLD_DAYS` | `5` | Días para considerar un plan "Por vencer" |
 | `DEFAULT_MONTHLY_FEE` | `50000` | Cuota mensual inicial en COP (las tarifas activas se administran desde el panel) |
 | `ADMIN_PHONE` / `ADMIN_PASSWORD` / `ADMIN_NAME` / `ADMIN_NICKNAME` | ver `application.yml` | Primer administrador (solo si no existe ninguno) |
 | `CORS_ORIGINS` | localhost + Capacitor | Orígenes permitidos |
 | `FRONTEND_URL` | `http://localhost:5173` | Enlaces en correos de recuperación |
-| `FCM_CREDENTIALS_PATH` | vacío | JSON de cuenta de servicio de Firebase para push reales |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | vacío / vacío / `mailto:admin@berserkgym.app` | Claves VAPID para notificaciones Web Push; genera el par con `web-push generate-vapid-keys` |
-| `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` | vacío / `587` | SMTP para el código de recuperación por correo |
-| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM` | vacío | Twilio para el código de recuperación por SMS |
+| `FCM_CREDENTIALS_PATH` | vacío | Ruta al JSON de cuenta de servicio Firebase; requerido y validado al iniciar con el perfil `prod` |
+| `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REFRESH_TOKEN` / `GMAIL_SENDER` | vacío | OAuth de Gmail API para enviar recuperación de contraseñas |
 
 Web (`frontend/.env`): `VITE_API_URL`, `VITE_CURRENCY` (`COP`), `VITE_LOCALE` (`es-CO`).
 
@@ -219,7 +237,7 @@ modo esté activo.
 
 | Qué | Estado actual | Qué falta |
 |---|---|---|
-| Notificaciones push (RF-17) | FCM nativo y Web Push se despachan cuando están configurados; si faltan credenciales se registra el fallback en el log | Android: `google-services.json` y `FCM_CREDENTIALS_PATH`; Web: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` |
-| Recuperación de contraseña por SMS/correo (RF-02) | Implementada con SMTP y Twilio; sin credenciales el código se escribe en el log de la API | Variables `MAIL_*` y/o `TWILIO_*` (ver `backend/.env.example`) |
+| Notificaciones push (RF-17) | FCM se envía a dispositivos Android/iOS; vencimiento y renovación son obligatorios, las demás categorías se pueden configurar por usuario. El perfil `prod` no inicia sin credenciales válidas. | Firebase y `FCM_CREDENTIALS_PATH`; las suscripciones Web heredadas se eliminan y no reciben envíos |
+| Recuperación de contraseña por correo (RF-02) | Gmail API implementada; requiere OAuth y Gmail API habilitada | Variables `GMAIL_*` (ver `backend/.env.example`); Google puede exigir verificación OAuth del scope sensible |
 | Fotos del diseño | Las tarjetas usan degradados de marca | Exportar imágenes de Figma a `frontend/public/images/` (`welcome.jpg`) o rellenar `imageUrl` de rutinas, ejercicios y retos |
 | Pagos online | Las renovaciones se registran en recepción (CU-04) | No forma parte del alcance actual |

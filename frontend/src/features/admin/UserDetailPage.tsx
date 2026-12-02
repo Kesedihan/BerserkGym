@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminUser, useMembershipPricing } from '@/api/hooks';
 import { AdminHeader } from '@/components/layout/AppHeader';
-import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Sheet, Spinner, Toggle } from '@/components/ui';
+import { Avatar, Badge, Button, cx, ErrorBox, Field, Input, PageTitle, Segmented, Sheet, SkeletonBlock, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtDateLong, fmtMoney, fmtTime } from '@/lib/format';
 import { MEMBERSHIP_TERM_LABEL, PAYMENT_LABEL, SUB_STATUS_LABEL } from '@/lib/labels';
@@ -103,7 +103,7 @@ export default function UserDetailPage() {
     },
   });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <UserDetailLoadingSkeleton />;
   if (error || !u) return <ErrorBox message={apiError(error).message} />;
 
   const sub = u.subscription;
@@ -369,12 +369,32 @@ export default function UserDetailPage() {
         <div>{u.phone}</div>
         <div className="text-muted">{u.email ?? 'Sin correo'}</div>
         <dl className="mt-4 space-y-2 border-t border-divider pt-4">
-          <div className="flex justify-between"><dt className="text-muted">Último acceso</dt><dd className="font-semibold">{u.lastAccessAt ? `${fmtDate(u.lastAccessAt, { day: 'numeric', month: 'short' })} · ${fmtTime(u.lastAccessAt)} h` : '—'}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Última visita</dt><dd className="font-semibold">{u.lastAccessAt ? `${fmtDate(u.lastAccessAt, { day: 'numeric', month: 'short' })} · ${fmtTime(u.lastAccessAt)} h` : '—'}</dd></div>
           <div className="flex justify-between"><dt className="text-muted">Entrenamientos</dt><dd className="font-semibold">{u.totalWorkouts} · racha {u.currentStreak} días</dd></div>
           <div className="flex justify-between"><dt className="text-muted">Entrenador</dt><dd className="font-semibold">{u.coach ?? '—'}</dd></div>
           <div className="flex justify-between"><dt className="text-muted">Plan de entrenamiento</dt><dd className="font-semibold">{u.trainingPlan ?? '—'}</dd></div>
         </dl>
       </div>
+      <section className="card mt-3 p-5">
+        <h3 className="font-semibold">Historial de visitas</h3>
+        {u.accessHistory.length > 0 ? (
+          <ul className="mt-2 divide-y divide-divider">
+            {u.accessHistory.map((visit) => (
+              <li key={visit.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium">{fmtDate(visit.visitedAt, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {fmtTime(visit.visitedAt)} h · {visit.method === 'MANUAL' ? 'Registro manual' : visit.method === 'SELF_QR' ? 'Pase QR' : 'Código QR'}
+                  </p>
+                </div>
+                <span className="shrink-0 text-right text-xs text-muted">{visit.checkpoint || 'Sede'}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Aún no hay visitas registradas.</p>
+        )}
+      </section>
       {(u.user.role === 'ADMIN' || u.user.role === 'TRAINER') && (
         <Button variant="secondary" block className="mt-4" onClick={() => navigate(`/admin/routines/new?athlete=${u.user.id}`)} icon={<Dumbbell className="size-4" />}>
           Crear y asignar rutina
@@ -431,6 +451,66 @@ export default function UserDetailPage() {
         </dl>
         <ErrorBox message={confirmationError ? apiError(confirmationError).message : null} />
       </Sheet>
+    </div>
+  );
+}
+
+function UserDetailLoadingSkeleton() {
+  return (
+    <div role="status" aria-label="Cargando ficha de socio" aria-busy="true">
+      <AdminHeader action={<SkeletonBlock className="size-11 rounded-2xl" />} back={{ label: 'Volver' }} />
+      <PageTitle title="Ficha de socio." subtitle="Consulta sus datos y acompaña su progreso." />
+
+      <section className="card mt-6 p-4">
+        <div className="flex items-center gap-4">
+          <SkeletonBlock className="size-20 shrink-0 rounded-2xl" />
+          <div className="min-w-0 flex-1 space-y-3">
+            <SkeletonBlock className="h-6 w-2/3" />
+            <SkeletonBlock className="h-4 w-1/2" />
+            <SkeletonBlock className="h-3 w-3/4" />
+          </div>
+        </div>
+        <div className="mt-4 flex gap-2">
+          <SkeletonBlock className="h-6 w-20 rounded-md" />
+          <SkeletonBlock className="h-6 w-24 rounded-md" />
+        </div>
+        <div className="mt-4 border-t border-divider pt-4">
+          <SkeletonBlock className="h-4 w-1/2" />
+          <SkeletonBlock className="mt-3 h-11 w-full rounded-xl" />
+        </div>
+      </section>
+
+      <section className="card mt-4 space-y-4 p-5">
+        <SkeletonBlock className="h-5 w-2/5" />
+        <SkeletonBlock className="h-9 w-3/4" />
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className="flex justify-between gap-4">
+            <SkeletonBlock className="h-4 w-1/3" />
+            <SkeletonBlock className="h-4 w-1/3" />
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-8 space-y-3">
+        <SkeletonBlock className="h-7 w-1/3" />
+        <SkeletonBlock className="h-4 w-3/4" />
+        <div className="grid grid-cols-2 gap-3">
+          <SkeletonBlock className="h-11 rounded-xl" />
+          <SkeletonBlock className="h-11 rounded-xl" />
+        </div>
+        <SkeletonBlock className="h-11 w-full rounded-2xl" />
+        <SkeletonBlock className="h-4 w-2/3" />
+      </section>
+
+      <section className="card mt-6 space-y-4 p-5">
+        <SkeletonBlock className="h-6 w-1/2" />
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="flex justify-between gap-4">
+            <SkeletonBlock className="h-4 w-1/3" />
+            <SkeletonBlock className="h-4 w-1/3" />
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

@@ -292,7 +292,7 @@ public class WorkoutService {
 
     @Transactional(readOnly = true)
     public List<TrainedExercise> trainedExercises(Long userId) {
-        return sets.trainedExercises(userId).stream().map(e -> new TrainedExercise(e.getId(), e.getName()))
+        return sets.trainedExercises(userId).stream().map(e -> new TrainedExercise(e.getId(), e.getName(), e.getMuscleGroup()))
                 .sorted(Comparator.comparing(TrainedExercise::name)).toList();
     }
 

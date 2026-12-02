@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BookmarkPlus, Check, ChevronDown, Clock, ExternalLink, MessageSquare, Pencil, Play, Timer } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useRoutine } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
 import { Badge, Button, cx, ErrorBox, PhotoBackdrop, Spinner } from '@/components/ui';
@@ -17,13 +17,14 @@ export default function RoutineDetailPage() {
   const { data, isLoading, error } = useRoutine(id);
   const me = useAuth((s) => s.user);
   const navigate = useNavigate();
+  const location = useLocation();
   const qc = useQueryClient();
   const [expandedExercise, setExpandedExercise] = useState<number | null>(null);
   const save = useMutation({
     mutationFn: () => api.post<RoutineDetail>(`/routines/${id}/save`).then((r) => r.data),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['routines'] });
-      navigate(`/train/routines/${r.routine.id}`, { replace: true });
+      navigate(`/train/routines/${r.routine.id}`, { replace: true, state: location.state });
     },
   });
 
@@ -36,7 +37,7 @@ export default function RoutineDetailPage() {
 
   return (
     <div className="pb-8">
-      <BackBar label="Rutina" />
+      <BackBar label="Rutina" fallbackTo="/train" />
       <div className="card relative overflow-hidden">
         <div className="relative h-52">
           <PhotoBackdrop url={r.imageUrl} seed={r.id} />
@@ -73,7 +74,7 @@ export default function RoutineDetailPage() {
           Empezar entrenamiento
         </Button>
         {mine ? (
-          <Button variant="secondary" size="md" className="col-span-2" icon={<Pencil className="size-4" />} onClick={() => navigate(`/train/routines/${r.id}/edit`)}>
+          <Button variant="secondary" size="md" className="col-span-2" icon={<Pencil className="size-4" />} onClick={() => navigate(`/train/routines/${r.id}/edit`, { state: location.state })}>
             Editar rutina
           </Button>
         ) : r.kind !== 'ASSIGNED' ? (

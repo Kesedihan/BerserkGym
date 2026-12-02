@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarCheck, ScanLine, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
+import { ArrowRight, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AdminHeader } from '@/components/layout/AppHeader';
 import { Avatar, Badge, Button, cx, PageTitle } from '@/components/ui';
@@ -72,17 +72,12 @@ export default function AccessResultPage() {
       )}
 
       <div className="mt-6 space-y-3">
-        {!r.granted && r.user && (
-          <Button variant="gold" block icon={<CalendarCheck className="size-5" />} onClick={() => navigate(`/admin/users/${r.user!.id}`)}>
-            Procesar renovación ahora
-          </Button>
-        )}
-        <Button block onClick={() => navigate('/admin/access')} icon={<ScanLine className="size-5" />}>
-          Escanear siguiente pase
+        <Button block className="h-16 text-lg" onClick={() => navigate('/admin/access', { replace: true })}>
+          Siguiente
         </Button>
-        {r.user && r.granted && (
+        {r.user && (
           <Button variant="secondary" block onClick={() => navigate(`/admin/users/${r.user!.id}`)} icon={<ArrowRight className="size-4" />}>
-            Ver ficha de {r.user.nickname.split(' ')[0]}
+            Abrir ficha de {r.user.nickname.split(' ')[0]}
           </Button>
         )}
       </div>

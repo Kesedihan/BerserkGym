@@ -10,6 +10,7 @@ import { addDays, fmtDate, toIsoDate } from '@/lib/format';
 import { DAY_LETTER, DAY_LONG, DAYS } from '@/lib/labels';
 import type { DayOfWeek, PlanDto, RoutineDetail, RoutineKind, UserSummary } from '@/types/api';
 import { emptyRoutine, fromDetail, RoutineForm, toPayload, type RoutineFormState } from '../training/RoutineForm';
+import { UnsavedRoutineChangesSheet, useUnsavedRoutineChanges } from '../training/use-unsaved-routine-changes';
 import { AdminMenu } from './AdminMenu';
 
 /** HU-13 / RF-19: "Diseña su próxima victoria" — crear plantillas o rutinas asignadas a un atleta. */
@@ -25,6 +26,7 @@ export default function AdminRoutineEditorPage() {
   const [days, setDays] = useState<DayOfWeek[]>([]);
   const [note, setNote] = useState('');
   const [featured, setFeatured] = useState(false);
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [newPlan, setNewPlan] = useState(false);
   const preselected = useAdminUser(params.get('athlete') ? Number(params.get('athlete')) : undefined);
@@ -38,25 +40,63 @@ export default function AdminRoutineEditorPage() {
 
   useEffect(() => {
     if (!existing) return;
-    setState(fromDetail(existing));
-    setKind(existing.routine.kind === 'PERSONAL' ? 'TEMPLATE' : existing.routine.kind);
+    const loadedState = fromDetail(existing);
+    const loadedKind = existing.routine.kind === 'PERSONAL' ? 'TEMPLATE' : existing.routine.kind;
+    setState(loadedState);
+    setKind(loadedKind);
     setAthlete(existing.routine.assignedTo);
     setPlanId(existing.planId);
     setDays(existing.routine.scheduleDays);
     setNote(existing.coachNote ?? '');
     setFeatured(existing.routine.featured);
+    setInitialSnapshot(JSON.stringify({
+      kind: loadedKind,
+      state: loadedState,
+      athleteId: existing.routine.assignedTo?.id ?? null,
+      planId: existing.planId,
+      days: existing.routine.scheduleDays,
+      note: existing.coachNote ?? '',
+      featured: existing.routine.featured,
+    }));
   }, [existing]);
 
   useEffect(() => {
     if (!planId && plans?.length) setPlanId(plans.find((p) => p.active)?.id ?? null);
   }, [plans, planId]);
 
+  useEffect(() => {
+    if (routineId || existing || preselected.isLoading) return;
+    const initialAthlete = preselected.data?.user ?? null;
+    if (initialAthlete && plans === undefined) return;
+    setInitialSnapshot(JSON.stringify({
+      kind,
+      state: emptyRoutine(),
+      athleteId: initialAthlete?.id ?? null,
+      planId: initialAthlete ? plans?.find((p) => p.active)?.id ?? null : null,
+      days: [],
+      note: '',
+      featured: false,
+    }));
+  }, [existing, kind, plans, preselected.data, preselected.isLoading, routineId]);
+
+  const currentSnapshot = JSON.stringify({
+    kind,
+    state,
+    athleteId: athlete?.id ?? null,
+    planId,
+    days,
+    note,
+    featured,
+  });
+  const isDirty = initialSnapshot !== null && currentSnapshot !== initialSnapshot;
+  const exitGuard = useUnsavedRoutineChanges(isDirty);
+
   const save = useMutation({
-    mutationFn: (draft: boolean) => {
+    mutationFn: (input: { draft: boolean; snapshot: string }) => {
       const body = {
         ...toPayload(state),
         kind,
-        draft,
+        draft: input.draft,
         featured: kind === 'TEMPLATE' && featured,
         assignedToId: kind === 'ASSIGNED' ? athlete?.id : null,
         planId: kind === 'ASSIGNED' ? planId : null,
@@ -65,11 +105,13 @@ export default function AdminRoutineEditorPage() {
       };
       return (routineId ? api.put<RoutineDetail>(`/admin/routines/${routineId}`, body) : api.post<RoutineDetail>('/admin/routines', body)).then((r) => r.data);
     },
-    onSuccess: (r, draft) => {
+    onSuccess: (r, input) => {
       qc.invalidateQueries({ queryKey: ['admin', 'routines'] });
       qc.invalidateQueries({ queryKey: ['routine', r.routine.id] });
-      if (draft) navigate(`/admin/routines/${r.routine.id}/edit`, { replace: true });
-      else navigate('/admin/routines');
+      if (input.draft) {
+        setInitialSnapshot(input.snapshot);
+        navigate(`/admin/routines/${r.routine.id}/edit`, { replace: true });
+      } else navigate('/admin/routines');
     },
   });
 
@@ -79,11 +121,11 @@ export default function AdminRoutineEditorPage() {
 
   return (
     <div className="pb-6">
-      <AdminHeader action={<AdminMenu />} back={{ label: 'Rutinas', to: '/admin/routines' }} />
+      <AdminHeader action={<AdminMenu onBeforeLeave={exitGuard.guard} />} back={{ label: 'Rutinas', onBack: () => exitGuard.guard(() => navigate('/admin/routines')) }} />
       <PageTitle title="Diseña su próxima victoria." subtitle="Crea una sesión y asígnala a su plan personal." />
       <div className="mt-4 flex items-center justify-between">
         <Badge tone="brand">{existing?.routine.draft || !routineId ? 'Borrador' : 'Publicada'}</Badge>
-        <button disabled={!state.name.trim() || !state.items.length || save.isPending} onClick={() => save.mutate(true)} className="text-sm font-semibold text-[#ff6f61] disabled:opacity-40">
+        <button type="button" disabled={!state.name.trim() || !state.items.length || save.isPending} onClick={() => save.mutate({ draft: true, snapshot: currentSnapshot })} className="text-sm font-semibold text-[#ff6f61] disabled:opacity-40">
           Guardar borrador
         </button>
       </div>
@@ -193,12 +235,15 @@ export default function AdminRoutineEditorPage() {
       )}
 
       <ErrorBox message={save.error ? apiError(save.error).message : null} />
-      <Button block className="mt-6" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(false)} icon={<Send className="size-4" />}>
-        {kind === 'ASSIGNED' ? 'Asignar a Entrenador' : 'Publicar plantilla'}
+      <Button block className="mt-6" disabled={!valid} loading={save.isPending} onClick={() => save.mutate({ draft: false, snapshot: currentSnapshot })} icon={<Send className="size-4" />}>
+        {kind === 'ASSIGNED'
+          ? athlete ? `Asignar a ${athlete.fullName.split(' ')[0]}` : 'Asignar rutina al atleta'
+          : 'Publicar plantilla'}
       </Button>
 
       <AthletePicker open={picking} onClose={() => setPicking(false)} onPick={(u) => { setAthlete(u); setPlanId(null); }} />
       {athlete && <NewPlanSheet open={newPlan} athleteId={athlete.id} onClose={() => setNewPlan(false)} onCreated={(p) => setPlanId(p.id)} />}
+      <UnsavedRoutineChangesSheet open={exitGuard.confirmOpen} onContinue={exitGuard.continueEditing} onDiscard={exitGuard.discardAndLeave} />
     </div>
   );
 }

@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Dumbbell, LogOut, Pencil, Plus, QrCode, SlidersHorizontal, TrendingUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dumbbell, LogOut, Plus, QrCode, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe, useProfile, usePublicProfile, useRanks, useStrength, useStreak, useTrainedExercises, useWeight } from '@/api/hooks';
+import { BodyMap } from '@/components/BodyMap';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ImageUploadField } from '@/components/ImageUpload';
 import { RankBadge } from '@/components/RankBadge';
 import { TrendChart } from '@/components/TrendChart';
-import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Select, Sheet, SkeletonBlock } from '@/components/ui';
+import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Segmented, Select, Sheet, SkeletonBlock } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { fmtMonthYear, fmtNumber, pad2, parseDate } from '@/lib/format';
@@ -16,15 +17,22 @@ import type { Me } from '@/types/api';
 import { ProfileConnectionsSheet, ProfileStories } from './ProfileSocial';
 import { ExerciseRanksCard } from './ExerciseRanksCard';
 import { WorkoutHistoryTab } from './WorkoutHistoryTab';
+import { MUSCLE_LABEL } from '@/lib/labels';
+import type { MuscleGroup } from '@/types/api';
+
+const noop = () => {};
 
 /** RF-13 / HU-06: estadísticas personales y evolución. */
 export default function ProfilePage() {
   const { data: profile, isLoading, error } = useProfile();
   const publicProfile = usePublicProfile(profile?.user.id);
   const ranks = useRanks();
+  const { data: me } = useMe();
+  const { data: trainedExercises } = useTrainedExercises();
   const [months, setMonths] = useState(3);
   const [settings, setSettings] = useState(false);
   const [view, setView] = useState<'workouts' | 'stats'>('workouts');
+  const [mapSide, setMapSide] = useState<'front' | 'back'>('front');
   const [connections, setConnections] = useState<'FRIENDS' | 'FOLLOWERS' | 'FOLLOWING' | null>(null);
   const navigate = useNavigate();
   const logout = useLogout();
@@ -34,6 +42,8 @@ export default function ProfilePage() {
 
   const lvl = profile.level;
   const percentileRank = ranks.data?.overallRank;
+  const trainedMuscles = [...new Set((trainedExercises ?? []).map((exercise) => exercise.muscleGroup))]
+    .sort((a, b) => MUSCLE_LABEL[a].localeCompare(MUSCLE_LABEL[b], 'es'));
   return (
     <div>
       <AppHeader
@@ -43,9 +53,9 @@ export default function ProfilePage() {
           </IconButton>
         }
       />
-      <PageTitle title="Tu esfuerzo, visible." subtitle="Cada paso cuenta. Mira hasta dónde has llegado." />
+      <PageTitle title="Mi perfil" />
 
-      <div className="card mt-6 p-5">
+      <div className="card mt-5 p-4">
         <div className="flex items-center gap-4">
           <Avatar initials={profile.user.initials} url={profile.user.avatarUrl} size="xl" />
           <div className="min-w-0 flex-1">
@@ -67,20 +77,13 @@ export default function ProfilePage() {
               </div>
             )}
           </div>
-          <button onClick={() => setSettings(true)} className="self-start text-muted" aria-label="Editar perfil">
-            <Pencil className="size-5" />
-          </button>
         </div>
-        <div className="mt-4 flex justify-between text-xs text-muted">
-          <span>
-            {fmtNumber(lvl.xpToNext)} XP para el nivel {pad2(lvl.level + 1)}
-          </span>
-          <span>
-            {fmtNumber(lvl.xpInLevel)} / {fmtNumber(lvl.xpPerLevel)} XP
-          </span>
+        <div className="mt-3 flex items-center justify-between text-[11px] text-muted">
+          <span>{fmtNumber(lvl.xpToNext)} XP al siguiente nivel</span>
+          <span>{fmtNumber(lvl.xpInLevel)} / {fmtNumber(lvl.xpPerLevel)}</span>
         </div>
-        <ProgressBar className="mt-2" value={(lvl.xpInLevel / lvl.xpPerLevel) * 100} tone="gold" />
-        <div className="mt-5 grid grid-cols-3 gap-2">
+        <ProgressBar className="mt-1.5" value={(lvl.xpInLevel / lvl.xpPerLevel) * 100} tone="gold" />
+        <div className="mt-4 grid grid-cols-3 gap-2">
           {[
             [fmtNumber(profile.totalWorkouts), 'Entrenos totales'],
             [`${profile.streak.current} días`, 'Racha actual'],
@@ -104,21 +107,56 @@ export default function ProfilePage() {
             </button>
           ))}
         </div>
-        <Button
-          variant="danger"
-          size="md"
-          block
-          className="mt-4"
-          icon={<LogOut className="size-4" />}
-          onClick={logout}
-        >
-          Cerrar sesión
-        </Button>
       </div>
 
-      <Button block className="mt-4" icon={<QrCode className="size-5" />} onClick={() => navigate('/pass')}>
-        Pase QR de Ingreso
+      <Button variant="secondary" size="md" block className="mt-3" icon={<QrCode className="size-4" />} onClick={() => navigate('/pass')}>
+        Pase de ingreso
       </Button>
+
+      <section className="card mt-4 p-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="font-semibold">Músculos entrenados</h2>
+          <Segmented
+            size="sm"
+            className="w-36"
+            value={mapSide}
+            onChange={setMapSide}
+            options={[
+              { value: 'front', label: 'Frente' },
+              { value: 'back', label: 'Espalda' },
+            ]}
+          />
+        </div>
+        {trainedExercises ? (
+          <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="mx-auto w-full max-w-[230px]">
+              <BodyMap
+                ranks={ranks.data?.muscles ?? []}
+                side={mapSide}
+                sex={me?.strengthReferenceSex ?? 'M'}
+                activeMuscle={null}
+                onActiveMuscleChange={noop}
+                onMuscleClick={noop}
+                highlightedMuscles={trainedMuscles.filter((muscle): muscle is MuscleGroup => muscle !== 'CARDIO')}
+                compact
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {trainedMuscles.length ? trainedMuscles.map((muscle) => (
+                <span key={muscle} className="flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface-2 px-1.5 py-2 text-center text-[11px] font-medium leading-tight text-muted">
+                  {MUSCLE_LABEL[muscle]}
+                </span>
+              )) : (
+                <p className="col-span-3 py-4 text-center text-xs text-muted">Completa un entrenamiento para ver tus músculos.</p>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2">
+            {Array.from({ length: 6 }, (_, index) => <SkeletonBlock key={index} className="h-10" />)}
+          </div>
+        )}
+      </section>
 
       <div className="mt-5 grid grid-cols-2 rounded-2xl border border-line bg-surface p-1">
         <button
@@ -161,9 +199,11 @@ export default function ProfilePage() {
               ))}
             </div>
           </div>
-          <ExerciseRanksCard lifts={ranks.data?.strengthLifts} isLoading={ranks.isLoading} error={ranks.error} />
-          <WeightCard months={months} />
-          <StrengthCard months={months} />
+          <div className="space-y-4">
+            <ExerciseRanksCard lifts={ranks.data?.strengthLifts} isLoading={ranks.isLoading} error={ranks.error} />
+            <WeightCard months={months} />
+            <StrengthCard months={months} />
+          </div>
 
           <div className="mb-3 mt-8 flex items-end justify-between">
             <h2 className="display text-[26px]">Días en el gimnasio</h2>
@@ -180,7 +220,7 @@ export default function ProfilePage() {
         initialType={connections ?? 'FRIENDS'}
       />
 
-      <SettingsSheet open={settings} onClose={() => setSettings(false)} />
+      <SettingsSheet open={settings} onClose={() => setSettings(false)} onLogout={logout} />
     </div>
   );
 }
@@ -226,10 +266,47 @@ export function WeightCard({ months, profileId }: { months: number; profileId?: 
       </div>
       <Sheet open={adding} onClose={() => setAdding(false)} title="Registrar peso" eyebrow="Hoy">
         <Field label="Peso actual (kg)">
-          <Input type="number" inputMode="decimal" step="0.1" value={value} onChange={(e) => setValue(e.target.value)} placeholder="77.2" autoFocus />
+          <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] gap-2">
+            <button
+              type="button"
+              className="grid h-14 place-items-center rounded-xl bg-surface-2 text-xl"
+              aria-label="Restar 0,5 kg"
+              onClick={() => {
+                const base = value === '' ? data?.currentKg ?? 30 : Number(value);
+                setValue(String(Math.max(30, Math.round((base - 0.5) * 10) / 10)));
+              }}
+            >
+              −
+            </button>
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={30}
+              max={300}
+              step="0.1"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onBlur={(e) => {
+                if (e.target.value !== '') setValue(String(Math.min(300, Math.max(30, Number(e.target.value)))));
+              }}
+              placeholder={data?.currentKg ? String(data.currentKg) : '77.2'}
+              autoFocus
+            />
+            <button
+              type="button"
+              className="grid h-14 place-items-center rounded-xl bg-surface-2 text-xl"
+              aria-label="Sumar 0,5 kg"
+              onClick={() => {
+                const base = value === '' ? data?.currentKg ?? 30 : Number(value);
+                setValue(String(Math.min(300, Math.round((base + 0.5) * 10) / 10)));
+              }}
+            >
+              +
+            </button>
+          </div>
         </Field>
         <ErrorBox message={log.error ? apiError(log.error).message : null} />
-        <Button block className="mt-4" loading={log.isPending} disabled={!(Number(value) >= 30)} onClick={() => log.mutate()}>
+        <Button block className="mt-4" loading={log.isPending} disabled={!(Number(value) >= 30 && Number(value) <= 300)} onClick={() => log.mutate()}>
           Guardar
         </Button>
       </Sheet>
@@ -249,7 +326,7 @@ export function StrengthCard({ months, profileId }: { months: number; profileId?
   const diff = data?.first != null && data?.last != null ? data.last - data.first : null;
 
   return (
-    <div className="card mt-4 p-4">
+    <div className="card p-4">
       <div className="flex items-center justify-between gap-3">
         <span className="shrink-0 font-semibold">Fuerza por ejercicio</span>
         {exercises?.length ? (
@@ -278,7 +355,7 @@ function ProfileLoadingSkeleton() {
   return (
     <div role="status" aria-label="Cargando perfil" aria-busy="true">
       <AppHeader action={<SkeletonBlock className="size-11 rounded-2xl" />} />
-      <PageTitle title="Tu esfuerzo, visible." subtitle="Cada paso cuenta. Mira hasta dónde has llegado." />
+      <PageTitle title="Mi perfil" />
       <div className="card mt-6 p-5">
         <div className="flex items-start gap-4">
           <SkeletonBlock className="size-20 shrink-0 rounded-2xl" />
@@ -378,7 +455,7 @@ function ActivityCalendar() {
   );
 }
 
-function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function SettingsSheet({ open, onClose, onLogout }: { open: boolean; onClose: () => void; onLogout: () => void }) {
   const { data: me } = useMe();
   const { setUser } = useAuth();
   const qc = useQueryClient();
@@ -427,6 +504,11 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
     },
   });
   const changePwd = useMutation({ mutationFn: () => api.post('/me/password', pwd), onSuccess: () => setPwd({ currentPassword: '', newPassword: '' }) });
+  const heightIsValid = !form.heightCm || (Number(form.heightCm) >= 100 && Number(form.heightCm) <= 250);
+  const adjustHeight = (delta: number) => {
+    const base = form.heightCm ? Number(form.heightCm) : me?.heightCm ?? 175;
+    setForm({ ...form, heightCm: String(Math.min(250, Math.max(100, base + delta))) });
+  };
 
   return (
     <Sheet open={open} onClose={onClose} title="Tu cuenta" eyebrow="Ajustes">
@@ -441,7 +523,26 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <Field label="Nombre"><Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
         <Field label="Apodo público"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
         <Field label="Correo (opcional)"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-        <Field label="Altura (cm)"><Input type="number" value={form.heightCm} onChange={(e) => setForm({ ...form, heightCm: e.target.value })} /></Field>
+        <Field label="Altura (cm)" hint="Ajusta en pasos de 1 cm; debe estar entre 100 y 250 cm.">
+          <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] gap-2">
+            <button type="button" className="grid h-14 place-items-center rounded-xl bg-surface-2 text-xl" aria-label="Restar un centímetro" onClick={() => adjustHeight(-1)}>−</button>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={100}
+              max={250}
+              step={1}
+              value={form.heightCm}
+              onChange={(e) => setForm({ ...form, heightCm: e.target.value })}
+              onBlur={(e) => {
+                if (e.target.value !== '') setForm((current) => ({ ...current, heightCm: String(Math.min(250, Math.max(100, Number(e.target.value)))) }));
+              }}
+              placeholder="175"
+            />
+            <button type="button" className="grid h-14 place-items-center rounded-xl bg-surface-2 text-xl" aria-label="Sumar un centímetro" onClick={() => adjustHeight(1)}>+</button>
+          </div>
+          {!heightIsValid && <p className="mt-1 text-xs text-danger">Ingresa una altura entre 100 y 250 cm.</p>}
+        </Field>
         <div className="border-t border-divider pt-4">
           <label className="flex items-start gap-3 text-sm">
             <input
@@ -481,7 +582,7 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
           </div>
         </div>
         <ErrorBox message={save.error ? apiError(save.error).message : null} />
-        <Button block loading={save.isPending} onClick={() => save.mutate()}>Guardar cambios</Button>
+        <Button block loading={save.isPending} disabled={!heightIsValid} onClick={() => save.mutate()}>Guardar cambios</Button>
 
         <div className="border-t border-divider pt-4">
           <div className="mb-3 font-semibold">Cambiar contraseña</div>
@@ -495,7 +596,15 @@ function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }
             </Button>
           </div>
         </div>
-
+        <Button
+          variant="danger"
+          size="md"
+          block
+          icon={<LogOut className="size-4" />}
+          onClick={onLogout}
+        >
+          Cerrar sesión
+        </Button>
       </div>
     </Sheet>
   );

@@ -17,6 +17,13 @@ export function NotificationsButton() {
       qc.invalidateQueries({ queryKey: ['home'] });
     },
   });
+  const readOne = useMutation({
+    mutationFn: (id: number) => api.post(`/notifications/${id}/read`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['home'] });
+    },
+  });
   const clear = useMutation({
     mutationFn: () => api.delete('/notifications'),
     onSuccess: () => {
@@ -32,10 +39,7 @@ export function NotificationsButton() {
       </IconButton>
       <Sheet
         open={open}
-        onClose={() => {
-          setOpen(false);
-          if (data?.unread) readAll.mutate();
-        }}
+        onClose={() => setOpen(false)}
         title="Notificaciones"
         eyebrow="Tu actividad"
       >
@@ -53,16 +57,38 @@ export function NotificationsButton() {
                 <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-brand')} />
                 <div className="min-w-0 flex-1">
                   <div className="flex justify-between gap-2">
-                    <span className="font-semibold">{n.title}</span>
+                    <button
+                      type="button"
+                      className="min-w-0 text-left font-semibold"
+                      aria-label={n.read ? `Notificación: ${n.title}` : `Marcar como leída: ${n.title}`}
+                      onClick={() => {
+                        if (!n.read) readOne.mutate(n.id);
+                      }}
+                    >
+                      {n.title}
+                    </button>
                     <span className="shrink-0 text-xs text-subtle">{timeAgo(n.createdAt)}</span>
                   </div>
-                  {n.body ? <p className="mt-0.5 text-sm text-muted">{n.body}</p> : null}
+                  {n.body ? (
+                    <button
+                      type="button"
+                      className="mt-0.5 w-full text-left text-sm text-muted"
+                      onClick={() => {
+                        if (!n.read) readOne.mutate(n.id);
+                      }}
+                    >
+                      {n.body}
+                    </button>
+                  ) : null}
                   {n.actionUrl ? (
                     <a
                       className="mt-2 inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white"
                       href={n.actionUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => {
+                        if (!n.read) readOne.mutate(n.id);
+                      }}
                     >
                       <img src="/logo.svg" alt="" className="size-4 object-contain" />
                       Abrir WhatsApp
@@ -78,6 +104,8 @@ export function NotificationsButton() {
             Marcar todo como leído
           </Button>
         ) : null}
+        <ErrorBox message={readOne.error ? apiError(readOne.error).message : null} />
+        <ErrorBox message={readAll.error ? apiError(readAll.error).message : null} />
         <ErrorBox message={clear.error ? apiError(clear.error).message : null} />
         {data?.items.length ? (
           <Button

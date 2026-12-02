@@ -10,6 +10,7 @@ import { AuthLayout } from './AuthLayout';
 
 const STEPS = ['Tu identidad', 'Tu cuenta', 'Tu punto de partida'];
 const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -26,6 +27,7 @@ export default function RegisterPage() {
     whatsappOptIn: boolean;
   }>({ fullName: '', nickname: '', phone: '', email: '', password: '', weightKg: 75, heightCm: 175, birthDate: '', strengthReferenceSex: null, whatsappOptIn: false });
   const [show, setShow] = useState(false);
+  const [bodyDataConfirmed, setBodyDataConfirmed] = useState(false);
   const [nickFree, setNickFree] = useState<boolean | null>(null);
   const [phoneAvailability, setPhoneAvailability] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -71,8 +73,9 @@ export default function RegisterPage() {
 
   const canNext = [
     form.fullName.trim().length >= 2 && form.nickname.trim().length >= 3 && nickFree !== false,
-    isValidColombianNationalPhone(form.phone) && phoneAvailability !== 'checking' && phoneAvailability !== 'taken' && PASSWORD_RE.test(form.password),
-    form.strengthReferenceSex !== null && !!form.birthDate && form.birthDate <= maxBirthDate,
+    isValidColombianNationalPhone(form.phone) && phoneAvailability !== 'checking' && phoneAvailability !== 'taken'
+      && EMAIL_RE.test(form.email.trim()) && PASSWORD_RE.test(form.password),
+    form.strengthReferenceSex !== null && !!form.birthDate && form.birthDate <= maxBirthDate && bodyDataConfirmed,
   ][step];
 
   const submit = async (e: FormEvent) => {
@@ -146,7 +149,7 @@ export default function RegisterPage() {
 
         {step === 1 && (
           <div key="s1" className="mt-8 space-y-5">
-            <PageTitle title="Crea tu acceso." subtitle="Tu próximo entrenamiento, a una sesión de distancia." />
+            <PageTitle title="Crea tu acceso." subtitle="Luego podrás iniciar sesión con tu correo o tu teléfono." />
             <Field
               label="Teléfono"
               hint={
@@ -199,8 +202,8 @@ export default function RegisterPage() {
                 </span>
               </span>
             </label>
-            <Field label="Correo electrónico · Opcional" error={fieldErrors.email}>
-              <Input icon={<Mail className="size-5" />} type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="tu@correo.com" autoComplete="email" />
+            <Field label="Correo electrónico · Obligatorio" error={fieldErrors.email}>
+              <Input icon={<Mail className="size-5" />} type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="tu@correo.com" autoComplete="email" required />
             </Field>
             <Field label="Contraseña" hint="Mínimo 8 caracteres, una letra y un número." error={fieldErrors.password}>
               <Input
@@ -247,8 +250,40 @@ export default function RegisterPage() {
                 ))}
               </div>
             </Field>
-            <Stepper label="Peso actual" value={form.weightKg} onChange={(v) => set('weightKg', v)} min={40} max={160} unit="kg" />
-            <Stepper label="Altura" value={form.heightCm} onChange={(v) => set('heightCm', v)} min={120} max={220} unit="cm" />
+            <p className="rounded-xl bg-surface-2 p-3 text-sm text-muted">
+              Los valores iniciales de peso y altura son sugerencias: revísalos y ajústalos para que tu perfil y las comparaciones de fuerza sean útiles.
+            </p>
+            <div className="space-y-2">
+              <Stepper
+                label="Peso corporal · confirma el valor"
+                value={form.weightKg}
+                onChange={(v) => { set('weightKg', v); setBodyDataConfirmed(false); }}
+                min={40}
+                max={160}
+                unit="kg"
+              />
+              <p className="px-1 text-xs text-muted">El peso corporal permite calcular la fuerza relativa y compararte con personas de una categoría similar.</p>
+            </div>
+            <div className="space-y-2">
+              <Stepper
+                label="Altura · confirma el valor"
+                value={form.heightCm}
+                onChange={(v) => { set('heightCm', v); setBodyDataConfirmed(false); }}
+                min={120}
+                max={220}
+                unit="cm"
+              />
+              <p className="px-1 text-xs text-muted">Completa tu perfil corporal; la altura no cambia actualmente el cálculo de tus rangos de fuerza.</p>
+            </div>
+            <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2 p-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 shrink-0 accent-[#d32f2f]"
+                checked={bodyDataConfirmed}
+                onChange={(event) => setBodyDataConfirmed(event.target.checked)}
+              />
+              <span>Confirmo que el peso y la altura indicados son correctos.</span>
+            </label>
             <p className="flex items-center gap-2 text-xs text-subtle">
               <ShieldCheck className="size-4 shrink-0" /> Estos datos son privados. Podrás actualizarlos cuando lo necesites.
             </p>

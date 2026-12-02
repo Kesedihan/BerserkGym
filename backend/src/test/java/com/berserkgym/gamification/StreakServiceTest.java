@@ -97,4 +97,18 @@ class StreakServiceTest {
         assertThat(StreakService.effectiveCurrent(s, D.plusDays(3))).isEqualTo(2); // protegido por congelador
         assertThat(StreakService.effectiveCurrent(s, D.plusDays(4))).isZero();
     }
+
+    @Test
+    void protectedByFreezeIsTrueOnlyWhileTheFreezeIsCoveringAMissedDay() {
+        Streak streak = new Streak(1L);
+        StreakService.advance(streak, D);
+        StreakService yesterday = new StreakService(mock(StreakRepository.class), mock(ActivityDayRepository.class),
+                Clock.fixed(D.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
+        Clock clock = Clock.fixed(D.plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
+        StreakService service = new StreakService(mock(StreakRepository.class), mock(ActivityDayRepository.class), clock);
+
+        assertThat(yesterday.view(streak).protectedByFreeze()).isFalse();
+        assertThat(service.view(streak).protectedByFreeze()).isTrue();
+        assertThat(service.view(streak).freezesAvailable()).isEqualTo(1);
+    }
 }

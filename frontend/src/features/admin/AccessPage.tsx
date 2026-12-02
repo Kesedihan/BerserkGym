@@ -8,7 +8,8 @@ import { AdminHeader } from '@/components/layout/AppHeader';
 import { Avatar, Badge, Button, cx, ErrorBox, Input, PageTitle, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
-import { fmtTime, LOCALE } from '@/lib/format';
+import { fmtDate, fmtTime, LOCALE } from '@/lib/format';
+import { SUB_STATUS_LABEL } from '@/lib/labels';
 import { hapticSuccess } from '@/lib/native';
 import type { AccessResult } from '@/types/api';
 import { AdminMenu } from './AdminMenu';
@@ -97,7 +98,7 @@ export default function AccessPage() {
           )}
         </section>
       ) : (
-        <>
+        <section>
           <QrScanner
             paused={validate.isPending}
             onScan={(text) => {
@@ -109,28 +110,45 @@ export default function AccessPage() {
           {validate.isPending && <Spinner className="py-4" />}
           <ErrorBox message={validate.error ? apiError(validate.error).message : null} />
           <p className="mt-3 text-sm text-muted">El pase permite comprobar la identidad y la vigencia de la suscripción del usuario.</p>
-
-          <h2 className="display mb-3 mt-8 text-[26px]">¿No tiene su QR?</h2>
-          <Input icon={<Search className="size-5" />} placeholder="Buscar por nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
-          {deferred.trim().length >= 2 && (
-            <div className="card mt-3 divide-y divide-divider">
-              {search.data?.items.slice(0, 6).map((u) => (
-                <button key={u.user.id} disabled={manual.isPending} onClick={() => manual.mutate(u.user.id)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-surface-2">
-                  <Avatar initials={u.user.initials} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold">{u.user.fullName}</div>
-                    <div className="text-xs text-muted">
-                      {u.user.memberCode} · {u.phone}
-                    </div>
-                  </div>
-                  <span className={cx('text-xs font-semibold', u.status === 'EXPIRED' ? 'text-danger' : u.status === 'EXPIRING' ? 'text-warn' : 'text-ok')}>Validar</span>
-                </button>
-              ))}
-              {search.data && !search.data.items.length && <div className="p-3 text-sm text-muted">Sin coincidencias.</div>}
-            </div>
-          )}
-        </>
+        </section>
       )}
+
+      <section className="mt-8">
+        <h2 className="display mb-3 text-[26px]">Buscar socio manualmente</h2>
+        <Input icon={<Search className="size-5" />} placeholder="Nombre, teléfono o ID" value={q} onChange={(e) => setQ(e.target.value)} />
+        <ErrorBox message={search.error ? apiError(search.error).message : null} />
+        <ErrorBox message={manual.error ? apiError(manual.error).message : null} />
+        {deferred.trim().length >= 2 && (
+          <div className="card mt-3 divide-y divide-divider">
+            {search.isLoading ? <Spinner className="py-6" /> : search.data?.items.slice(0, 6).map((u) => (
+              <button
+                key={u.user.id}
+                disabled={manual.isPending}
+                onClick={() => manual.mutate(u.user.id)}
+                className="flex w-full items-center gap-3 p-3 text-left hover:bg-surface-2 disabled:opacity-60"
+              >
+                <Avatar initials={u.user.initials} url={u.user.avatarUrl} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{u.user.fullName}</div>
+                  <div className="text-xs text-muted">{u.user.memberCode} · {u.phone}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <Badge tone={u.status === 'EXPIRED' ? 'danger' : u.status === 'EXPIRING' ? 'warn' : 'ok'}>
+                      {SUB_STATUS_LABEL[u.status]}
+                    </Badge>
+                    <span className="text-xs text-muted">
+                      Vence: {u.expiresAt ? fmtDate(u.expiresAt) : 'Sin fecha'}
+                    </span>
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs font-semibold text-brand">
+                  {manual.isPending ? 'Validando…' : 'Validar'}
+                </span>
+              </button>
+            ))}
+            {!search.isLoading && search.data && !search.data.items.length && <div className="p-3 text-sm text-muted">Sin coincidencias.</div>}
+          </div>
+        )}
+      </section>
 
       <div className="mb-3 mt-8 flex items-end justify-between">
         <h2 className="display text-[26px]">Accesos recientes</h2>

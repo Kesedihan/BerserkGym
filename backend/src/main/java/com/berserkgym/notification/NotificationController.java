@@ -1,12 +1,16 @@
 package com.berserkgym.notification;
 
 import com.berserkgym.notification.NotificationService.NotificationList;
-import com.berserkgym.common.AppProperties;
+import com.berserkgym.notification.NotificationService.NotificationPreferenceUpdate;
+import com.berserkgym.notification.NotificationService.NotificationPreferenceView;
 import com.berserkgym.security.AuthUser;
 import com.berserkgym.user.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -17,29 +21,33 @@ public class NotificationController {
 
     private final NotificationService service;
     private final UserRepository users;
-    private final AppProperties properties;
 
-    public NotificationController(NotificationService service, UserRepository users, AppProperties properties) {
+    public NotificationController(NotificationService service, UserRepository users) {
         this.service = service;
         this.users = users;
-        this.properties = properties;
     }
 
-    public record DeviceRequest(String token, @NotBlank @Pattern(regexp = "ANDROID|IOS|WEB") String platform,
+    public record DeviceRequest(String token, @NotBlank @Pattern(regexp = "ANDROID|IOS") String platform,
                                 String endpoint, String p256dh, String auth) {}
-    public record VapidPublicKey(String publicKey) {}
-
+    public record PreferenceUpdate(@NotNull NotificationType type, @NotNull Boolean enabled) {}
+    public record PreferenceRequest(@NotEmpty List<@Valid PreferenceUpdate> preferences) {}
     @GetMapping("/notifications")
     public NotificationList list(@AuthenticationPrincipal AuthUser me, @RequestParam(defaultValue = "30") int limit) {
         return service.list(me.id(), limit);
     }
 
-    @GetMapping("/notifications/vapid-public-key")
-    public VapidPublicKey vapidPublicKey() {
-        var push = properties.push();
-        boolean configured = push != null && push.vapidPublicKey() != null && !push.vapidPublicKey().isBlank()
-                && push.vapidPrivateKey() != null && !push.vapidPrivateKey().isBlank();
-        return new VapidPublicKey(configured ? push.vapidPublicKey() : null);
+    @GetMapping("/notifications/preferences")
+    public List<NotificationPreferenceView> preferences(@AuthenticationPrincipal AuthUser me) {
+        return service.preferences(me.id());
+    }
+
+    @PutMapping("/notifications/preferences")
+    public List<NotificationPreferenceView> updatePreferences(@AuthenticationPrincipal AuthUser me,
+                                                               @Valid @RequestBody PreferenceRequest req) {
+        List<NotificationPreferenceUpdate> updates = req.preferences().stream()
+                .map(item -> new NotificationPreferenceUpdate(item.type(), item.enabled()))
+                .toList();
+        return service.updatePreferences(me.id(), users.getReferenceById(me.id()), updates);
     }
 
     @PostMapping("/notifications/{id}/read")
@@ -64,11 +72,7 @@ public class NotificationController {
     @PostMapping("/devices")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void registerDevice(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody DeviceRequest req) {
-        if ("WEB".equals(req.platform())) {
-            service.registerWebPush(users.getReferenceById(me.id()), req.endpoint(), req.p256dh(), req.auth());
-        } else {
-            service.registerDevice(users.getReferenceById(me.id()), req.token(), req.platform());
-        }
+        service.registerDevice(users.getReferenceById(me.id()), req.token(), req.platform());
     }
 
     @DeleteMapping("/devices/{token}")

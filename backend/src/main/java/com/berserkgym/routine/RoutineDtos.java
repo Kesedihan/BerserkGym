@@ -28,6 +28,14 @@ public final class RoutineDtos {
                     UserSummary.of(r.getAssignedTo()), r.getSaveCount(), r.getLastPerformedAt(),
                     r.scheduleDaysList(), unavailable, r.getCreatedAt());
         }
+
+        public static RoutineSummary publicTemplateOf(Routine r) {
+            RoutineSummary summary = of(r);
+            return new RoutineSummary(summary.id(), summary.name(), summary.description(), summary.objective(),
+                    summary.category(), summary.level(), summary.durationMin(), summary.exerciseCount(),
+                    summary.imageUrl(), summary.kind(), summary.visibility(), summary.featured(), summary.draft(),
+                    null, null, summary.saveCount(), null, List.of(), summary.unavailableCount(), summary.createdAt());
+        }
     }
 
     public record RoutineExerciseDto(Long id, int position, int sets, int reps, Double weightKg, Integer restSec,

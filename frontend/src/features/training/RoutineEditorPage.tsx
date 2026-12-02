@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useRoutine } from '@/api/hooks';
-import { BackBar } from '@/components/layout/AppHeader';
+import { BackBar, getReturnTo } from '@/components/layout/AppHeader';
 import { Button, ErrorBox, PageTitle, Spinner, Toggle } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
-import type { RoutineDetail, Visibility } from '@/types/api';
+import type { RoutineDetail, RoutineRequest, Visibility } from '@/types/api';
 import { emptyRoutine, fromDetail, RoutineForm, toPayload, type RoutineFormState } from './RoutineForm';
+import { UnsavedRoutineChangesSheet, useUnsavedRoutineChanges } from './use-unsaved-routine-changes';
 
 /** RF-07 "Mis Rutinas": crear y editar rutinas propias. */
 export default function RoutineEditorPage() {
@@ -16,25 +17,43 @@ export default function RoutineEditorPage() {
   const { data, isLoading } = useRoutine(routineId);
   const [state, setState] = useState<RoutineFormState>(emptyRoutine());
   const [visibility, setVisibility] = useState<Visibility>('PRIVATE');
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = getReturnTo(location.state, '/train');
   const qc = useQueryClient();
 
   useEffect(() => {
-    if (data) {
-      setState(fromDetail(data));
-      setVisibility(data.routine.visibility);
+    if (!routineId) {
+      setInitialSnapshot(JSON.stringify({ state: emptyRoutine(), visibility: 'PRIVATE' }));
+      return;
     }
-  }, [data]);
+    if (!data) return;
+    const loadedState = fromDetail(data);
+    setState(loadedState);
+    setVisibility(data.routine.visibility);
+    setInitialSnapshot(JSON.stringify({ state: loadedState, visibility: data.routine.visibility }));
+  }, [data, routineId]);
+
+  const currentSnapshot = JSON.stringify({ state, visibility });
+  const isDirty = initialSnapshot !== null && currentSnapshot !== initialSnapshot;
+  const exitGuard = useUnsavedRoutineChanges(isDirty);
 
   const save = useMutation({
-    mutationFn: () => {
-      const body = { ...toPayload(state), visibility };
-      return (routineId ? api.put<RoutineDetail>(`/routines/${routineId}`, body) : api.post<RoutineDetail>('/routines', body)).then((r) => r.data);
+    mutationFn: (input: { draft: boolean; body: RoutineRequest; snapshot: string }) => {
+      return (routineId
+        ? api.put<RoutineDetail>(`/routines/${routineId}`, input.body)
+        : api.post<RoutineDetail>('/routines', input.body)).then((r) => r.data);
     },
-    onSuccess: (r) => {
+    onSuccess: (r, input) => {
       qc.invalidateQueries({ queryKey: ['routines'] });
       qc.invalidateQueries({ queryKey: ['routine', r.routine.id] });
-      navigate(`/train/routines/${r.routine.id}`, { replace: true });
+      if (input.draft) {
+        setInitialSnapshot(input.snapshot);
+        if (!routineId) navigate(`/train/routines/${r.routine.id}/edit`, { replace: true, state: { returnTo } });
+      } else {
+        navigate(`/train/routines/${r.routine.id}`, { replace: true, state: { returnTo } });
+      }
     },
   });
 
@@ -42,7 +61,7 @@ export default function RoutineEditorPage() {
 
   return (
     <div className="pb-8">
-      <BackBar label={routineId ? 'Editar rutina' : 'Nueva rutina'} />
+      <BackBar label={routineId ? 'Editar rutina' : 'Nueva rutina'} onBack={() => exitGuard.guard(() => navigate(-1))} />
       <PageTitle title={routineId ? 'Afina tu plan.' : 'Diseña tu victoria.'} subtitle="Elige ejercicios, series y cargas a tu medida." />
       <div className="mt-6">
         <RoutineForm
@@ -61,10 +80,20 @@ export default function RoutineEditorPage() {
       </div>
       <div className="mt-6 space-y-3">
         <ErrorBox message={save.error ? apiError(save.error).message : null} />
-        <Button block loading={save.isPending} disabled={!state.name.trim() || !state.items.length} onClick={() => save.mutate()} icon={<Save className="size-4" />}>
+        <Button
+          variant="secondary"
+          block
+          loading={save.isPending && save.variables?.draft === true}
+          disabled={!state.name.trim() || !state.items.length || save.isPending}
+          onClick={() => save.mutate({ draft: true, body: { ...toPayload(state), visibility, draft: true }, snapshot: currentSnapshot })}
+        >
+          Guardar borrador
+        </Button>
+        <Button block loading={save.isPending && save.variables?.draft === false} disabled={!state.name.trim() || !state.items.length || save.isPending} onClick={() => save.mutate({ draft: false, body: { ...toPayload(state), visibility, draft: false }, snapshot: currentSnapshot })} icon={<Save className="size-4" />}>
           Guardar rutina
         </Button>
       </div>
+      <UnsavedRoutineChangesSheet open={exitGuard.confirmOpen} onContinue={exitGuard.continueEditing} onDiscard={exitGuard.discardAndLeave} />
     </div>
   );
 }

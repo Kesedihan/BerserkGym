@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, Check, Plus, Timer, Users, Zap } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useChallenges } from '@/api/hooks';
 import { useAuth } from '@/lib/auth-store';
-import { Avatar, cx, EmptyState, ErrorBox, PhotoBackdrop, ProgressBar, Segmented, Spinner } from '@/components/ui';
+import { Avatar, Button, cx, EmptyState, ErrorBox, PhotoBackdrop, ProgressBar, Segmented, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate, fmtNumber, timeLeft } from '@/lib/format';
 import type { ChallengeDto } from '@/types/api';
@@ -13,6 +13,8 @@ import { CreateChallengeSheet } from './CreateChallengeSheet';
 export function ChallengesTab() {
   const { user } = useAuth();
   const canCreateOfficial = user?.role === 'ADMIN' || user?.role === 'TRAINER';
+  const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const [scope, setScope] = useState<'OFFICIAL' | 'COMMUNITY'>('OFFICIAL');
   const [view, setView] = useState<'ACTIVE' | 'HISTORY'>('ACTIVE');
   const { data, isLoading, error } = useChallenges(
@@ -67,11 +69,14 @@ export function ChallengesTab() {
           text={view === 'HISTORY'
             ? 'Cuando termine un reto en el que participaste, encontrarás aquí tu resultado.'
             : scope === 'COMMUNITY' ? 'Sé el primero: crea un reto y despierta a tu comunidad.' : 'Tu gimnasio publicará aquí sus próximos retos.'}
+          action={view === 'HISTORY'
+            ? <Button variant="secondary" onClick={() => setView('ACTIVE')}>Ver retos activos</Button>
+            : undefined}
         />
       ) : (
         <div className="space-y-4">
           {visibleChallenges.map((c) => (
-            <ChallengeCard key={c.id} c={c} />
+            <ChallengeCard key={c.id} c={c} returnTo={returnTo} />
           ))}
         </div>
       )}
@@ -93,7 +98,7 @@ export function ChallengesTab() {
   );
 }
 
-export function ChallengeCard({ c }: { c: ChallengeDto }) {
+export function ChallengeCard({ c, returnTo }: { c: ChallengeDto; returnTo: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const join = useMutation({
@@ -106,7 +111,7 @@ export function ChallengeCard({ c }: { c: ChallengeDto }) {
 
   return (
     <article className="card overflow-hidden">
-      <button onClick={() => navigate(`/community/challenges/${c.id}`)} className="relative block h-44 w-full text-left sm:h-52">
+      <button onClick={() => navigate(`/community/challenges/${c.id}`, { state: { returnTo } })} className="relative block h-44 w-full text-left sm:h-52">
         <PhotoBackdrop url={c.imageUrl} seed={c.id + 1} fit="contain" />
         <div className="relative flex h-full flex-col justify-between p-4">
           <div className="flex justify-between">
