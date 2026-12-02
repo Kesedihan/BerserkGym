@@ -88,6 +88,7 @@ export function BodyMap({
   onMuscleClick,
   compact = false,
   compactTall = false,
+  fillHeight = false,
   highlightedMuscles = [],
 }: {
   ranks: MuscleRank[];
@@ -98,6 +99,7 @@ export function BodyMap({
   onMuscleClick: (muscle: MuscleGroup) => void;
   compact?: boolean;
   compactTall?: boolean;
+  fillHeight?: boolean;
   highlightedMuscles?: MuscleGroup[];
 }) {
   const byMuscle = Object.fromEntries(ranks.map((rank) => [rank.muscle, rank])) as Record<MuscleGroup, MuscleRank | undefined>;
@@ -122,7 +124,9 @@ export function BodyMap({
       }`
     : '';
   const mapSize = compact
-    ? compactTall ? 'h-[220px] w-full min-h-0 min-w-0' : 'h-full w-full min-h-0 min-w-0'
+    ? fillHeight
+      ? 'h-full w-auto min-h-0 min-w-0'
+      : compactTall ? 'h-[220px] w-full min-h-0 min-w-0' : 'h-full w-full min-h-0 min-w-0'
     : 'h-[410px] w-full min-h-[410px]';
 
   return (
@@ -166,7 +170,7 @@ export function BodyMap({
         colors={[...COLORS, ...VOLUME_COLORS]}
         side={side}
         gender={sex === 'F' ? 'female' : 'male'}
-        scale={compact ? 0.68 : 1.12}
+        scale={compact ? fillHeight ? 1 : 0.68 : 1.12}
         border="#3F3F46"
         onBodyPartClick={(part) => {
           if (!part.slug) return;
