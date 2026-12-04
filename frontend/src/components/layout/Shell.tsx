@@ -1,4 +1,4 @@
-import { Award, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, Trophy, User, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { Award, BarChart3, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, Trophy, User, Users, Wrench, type LucideIcon } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-store';
 import { useLogout } from '@/lib/use-logout';
@@ -24,9 +24,8 @@ export const ATHLETE_NAV: NavItem[] = [
 export const ADMIN_NAV: NavItem[] = [
   { to: '/admin', label: 'Panel', icon: LayoutGrid, end: true },
   { to: '/admin/users', label: 'Socios', icon: Users },
-  { to: '/admin/access', label: 'Accesos', icon: ScanLine, center: true },
+  { to: '/admin/overview', label: 'Resumen', icon: BarChart3 },
   { to: '/admin/routines', label: 'Rutinas', icon: Dumbbell },
-  { to: '/admin/equipment', label: 'Equipos', icon: Wrench },
   { to: '/admin/settings', label: 'Ajustes', icon: Settings },
 ];
 
@@ -129,8 +128,10 @@ function BottomNav({ nav }: { nav: NavItem[] }) {
                   <>
                     <span
                       className={cx(
-                        'grid size-10 place-items-center rounded-xl bg-brand text-white shadow-[var(--shadow-glow)] transition group-active:scale-95 sm:size-12 sm:rounded-2xl',
-                        isActive ? 'ring-2 ring-gold' : 'ring-1 ring-gold/60',
+                        'grid size-10 place-items-center rounded-xl transition group-active:scale-95 sm:size-12 sm:rounded-2xl',
+                        isActive
+                          ? 'bg-brand text-white shadow-[var(--shadow-glow)] ring-2 ring-gold'
+                          : 'bg-surface-2 text-subtle ring-1 ring-line',
                       )}
                     >
                       <item.icon className={cx('size-4 sm:size-5', isActive && 'text-gold')} />
