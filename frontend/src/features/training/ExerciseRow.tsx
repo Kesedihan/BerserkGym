@@ -61,7 +61,7 @@ export function ExerciseRow({
         >
           <ExerciseThumb exercise={exercise} />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-semibold">{exercise.name}</div>
+            <div className="whitespace-normal break-words font-semibold">{exercise.name}</div>
             <div className="truncate text-sm text-muted">
               {exercise.equipmentType}
               {exercise.equipmentCode ? ` · ${exercise.equipmentCode.replace(/^Máquina /, 'Máquina ')}` : ''}

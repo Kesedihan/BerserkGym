@@ -193,11 +193,14 @@ export interface ExerciseFilter {
   q?: string;
 }
 
-export const useExercises = (f: ExerciseFilter = {}) =>
+export const useExercises = (
+  f: ExerciseFilter = {},
+  options: { preservePreviousData?: boolean } = {},
+) =>
   useQuery({
     queryKey: ['exercises', f],
     queryFn: () => get<T.Exercise[]>('/exercises', { muscle: f.muscle || undefined, equipmentType: f.equipmentType || undefined, status: f.status ?? 'ALL', q: f.q || undefined }),
-    placeholderData: keepPreviousData,
+    placeholderData: options.preservePreviousData === false ? undefined : keepPreviousData,
     refetchInterval: 60_000, // refleja cambios de mantenimiento casi en tiempo real
   });
 

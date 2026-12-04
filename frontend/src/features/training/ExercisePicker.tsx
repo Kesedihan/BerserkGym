@@ -1,5 +1,5 @@
 import { Plus, Search } from 'lucide-react';
-import { useDeferredValue, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useExercises } from '@/api/hooks';
 import { Button, EmptyState, ErrorBox, Input, Select, Sheet, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
@@ -19,12 +19,11 @@ export function ExercisePicker({
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | ''>('');
   const [limit, setLimit] = useState(50);
-  const deferred = useDeferredValue(q);
-  const { data, isLoading, error } = useExercises({ q: deferred, muscle });
+  const { data, isLoading, error } = useExercises({ q, muscle }, { preservePreviousData: false });
   const available = data?.filter((exercise) => !excludedExerciseIds.includes(exercise.id)) ?? [];
   const visible = available.slice(0, limit);
 
-  useEffect(() => setLimit(50), [deferred, muscle]);
+  useEffect(() => setLimit(50), [q, muscle]);
 
   return (
     <Sheet open={open} onClose={onClose} title={title} eyebrow="Catálogo del gimnasio">

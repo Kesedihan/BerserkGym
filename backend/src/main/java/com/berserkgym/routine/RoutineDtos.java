@@ -56,7 +56,7 @@ public final class RoutineDtos {
         }
     }
 
-    public record RoutineExerciseRequest(@NotNull Long exerciseId, @Min(1) @Max(20) int sets, @Min(1) @Max(100) int reps,
+    public record RoutineExerciseRequest(@NotNull Long exerciseId, @Min(1) @Max(100) int sets, @Min(1) @Max(100) int reps,
                                          @DecimalMin("0") @DecimalMax("1000") Double weightKg,
                                          @Min(0) @Max(900) Integer restSec, @Size(max = 200) String note) {}
 

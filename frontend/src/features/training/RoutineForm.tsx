@@ -162,7 +162,7 @@ export function RoutineForm({ state, onChange, extra }: { state: RoutineFormStat
             <div className="flex items-center gap-3">
               <ExerciseThumb exercise={it.exercise} size="sm" />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{it.exercise.name}</div>
+                <div className="whitespace-normal break-words font-semibold">{it.exercise.name}</div>
                 <div className="truncate text-xs text-muted">
                   {it.exercise.equipmentType}
                   {it.exercise.equipmentCode ? ` · ${it.exercise.equipmentCode}` : ''}
@@ -186,7 +186,7 @@ export function RoutineForm({ state, onChange, extra }: { state: RoutineFormStat
               </button>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <NumBox label="Series" value={it.sets} min={1} max={20} requiredOnBlur onChange={(v) => updateItem(it.key, { sets: v === null ? '' : v })} />
+              <NumBox label="Series" value={it.sets} min={1} max={100} requiredOnBlur onChange={(v) => updateItem(it.key, { sets: v === null ? '' : v })} />
               <NumBox label="Reps" value={it.reps} min={1} max={100} requiredOnBlur onChange={(v) => updateItem(it.key, { reps: v === null ? '' : v })} />
               <NumBox label="Peso · kg" value={it.weightKg} step={0.5} min={0} max={1000} onChange={(v) => updateItem(it.key, { weightKg: v === '' ? null : v })} />
               <NumBox label="Descanso s" value={it.restSec} step={15} min={0} max={900} onChange={(v) => updateItem(it.key, { restSec: v === '' ? null : v })} />
