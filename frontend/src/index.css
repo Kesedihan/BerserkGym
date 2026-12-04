@@ -188,3 +188,87 @@ summary:focus-visible,
     animation: none;
   }
 }
+
+.venue-qr-print-header,
+.venue-qr-print-footer {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 0 !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #venue-qr-print,
+  #venue-qr-print * {
+    visibility: visible !important;
+  }
+
+  #venue-qr-print {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 100vh !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 0 !important;
+    padding: 12mm !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  #venue-qr-print .venue-qr-screen-only {
+    display: none !important;
+  }
+
+  #venue-qr-print .venue-qr-print-header,
+  #venue-qr-print .venue-qr-print-footer {
+    display: block !important;
+    color: #222222 !important;
+  }
+
+  #venue-qr-print .venue-qr-print-header {
+    text-align: center;
+  }
+
+  #venue-qr-print .venue-qr-code {
+    margin: 10mm auto !important;
+    padding: 8mm !important;
+    border: 1px solid #dddddd !important;
+    border-radius: 4mm !important;
+    background: #ffffff !important;
+  }
+
+  #venue-qr-print .venue-qr-code svg {
+    display: block;
+    width: 76mm !important;
+    height: 76mm !important;
+  }
+
+  #venue-qr-print .venue-qr-print-footer {
+    font-size: 10pt;
+    text-align: center;
+  }
+}

@@ -88,7 +88,7 @@ export function VideoUploadField({
           />
         </label>
       )}
-      <p className="text-xs text-subtle">MP4, WebM o QuickTime · Máximo 30 MB · Se permite un solo video.</p>
+      <p className="text-xs text-subtle">MP4, WebM o QuickTime · Máximo 30 MB · Se optimiza automáticamente al guardar; si no reduce el tamaño, se conserva el original.</p>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
   );

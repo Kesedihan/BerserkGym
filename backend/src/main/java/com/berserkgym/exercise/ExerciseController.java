@@ -34,11 +34,14 @@ public class ExerciseController {
     private final ExerciseRepository exercises;
     private final EquipmentRepository equipment;
     private final StoryMediaStorage mediaStorage;
+    private final ExerciseVideoTranscoder videoTranscoder;
 
-    public ExerciseController(ExerciseRepository exercises, EquipmentRepository equipment, StoryMediaStorage mediaStorage) {
+    public ExerciseController(ExerciseRepository exercises, EquipmentRepository equipment, StoryMediaStorage mediaStorage,
+                              ExerciseVideoTranscoder videoTranscoder) {
         this.exercises = exercises;
         this.equipment = equipment;
         this.mediaStorage = mediaStorage;
+        this.videoTranscoder = videoTranscoder;
     }
 
     public enum Availability { ALL, AVAILABLE, UNAVAILABLE }
@@ -147,13 +150,9 @@ public class ExerciseController {
             throw ApiException.badRequest("INVALID_EXERCISE_VIDEO", "El archivo no coincide con el formato de video seleccionado");
         }
 
-        String extension = switch (contentType) {
-            case "video/webm" -> "webm";
-            case "video/quicktime" -> "mov";
-            default -> "mp4";
-        };
-        String path = "exercise-videos/" + UUID.randomUUID() + "." + extension;
-        mediaStorage.upload(path, content, contentType);
+        ExerciseVideoTranscoder.TranscodedVideo optimized = videoTranscoder.compress(content, contentType);
+        String path = "exercise-videos/" + UUID.randomUUID() + "." + optimized.extension();
+        mediaStorage.upload(path, optimized.content(), optimized.contentType());
         String previousPath = exercise.getVideoPath();
         exercise.setVideoPath(path);
         exercise.setVideoUrl(null);

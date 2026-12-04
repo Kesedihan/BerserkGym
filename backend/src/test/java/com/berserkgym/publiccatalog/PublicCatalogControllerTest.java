@@ -8,6 +8,7 @@ import com.berserkgym.exercise.Exercise;
 import com.berserkgym.exercise.ExerciseController;
 import com.berserkgym.exercise.ExerciseDto;
 import com.berserkgym.exercise.ExerciseRepository;
+import com.berserkgym.exercise.ExerciseVideoTranscoder;
 import com.berserkgym.exercise.MuscleGroup;
 import com.berserkgym.exercise.Mechanic;
 import com.berserkgym.equipment.EquipmentRepository;
@@ -36,7 +37,7 @@ class PublicCatalogControllerTest {
         when(exercises.findAllActiveWithEquipment()).thenReturn(List.of(exercise));
 
         ExerciseController controller = new ExerciseController(exercises,
-                mock(EquipmentRepository.class), mock(StoryMediaStorage.class));
+                mock(EquipmentRepository.class), mock(StoryMediaStorage.class), mock(ExerciseVideoTranscoder.class));
 
         List<ExerciseDto> result = controller.list(null, null,
                 ExerciseController.Availability.ALL, null);
@@ -58,7 +59,7 @@ class PublicCatalogControllerTest {
         when(exercises.findById(9L)).thenReturn(Optional.of(exercise));
 
         ExerciseController controller = new ExerciseController(exercises,
-                mock(EquipmentRepository.class), mock(StoryMediaStorage.class));
+                mock(EquipmentRepository.class), mock(StoryMediaStorage.class), mock(ExerciseVideoTranscoder.class));
 
         ExerciseDto result = controller.get(null, 9L);
         assertThat(result.id()).isEqualTo(9L);

@@ -24,7 +24,7 @@ BerserkGym/
 
 ## Arranque local
 
-Requisitos: Java 21 y Node.js 20+ (Docker solo si vas a usar la base de datos local). Maven no hace falta (se usa `mvnw`).
+Requisitos: Java 21 y Node.js 20+ (Docker solo si vas a usar la base de datos local). Maven no hace falta (se usa `mvnw`). Para optimizar videos de ejercicios al subirlos, instala FFmpeg y asegúrate de que `ffmpeg` esté disponible en el `PATH`; la imagen Docker de producción ya lo incluye.
 
 ```powershell
 # Requisitos: Java 21, Node.js 20+ y npm.

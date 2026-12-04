@@ -91,9 +91,11 @@ export function ImageUploadField({
       if (!context) throw new Error('No se pudo preparar el recorte de la imagen.');
       context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((result) => result ? resolve(result) : reject(new Error('No se pudo recortar la imagen.')), 'image/jpeg', 0.92);
+        canvas.toBlob((result) => result?.type === 'image/webp'
+          ? resolve(result)
+          : reject(new Error('Este navegador no permite convertir imágenes a WebP.')), 'image/webp', 0.9);
       });
-      const croppedFile = new File([blob], `${pendingFile.name.replace(/\.[^.]+$/, '')}-recortada.jpg`, { type: 'image/jpeg' });
+      const croppedFile = new File([blob], `${pendingFile.name.replace(/\.[^.]+$/, '')}-recortada.webp`, { type: 'image/webp' });
       onChange(await compressImage(croppedFile, { maxBytes, maxDimension }));
       setError(null);
       setPendingFile(null);
@@ -175,7 +177,7 @@ export function ImageUploadField({
           </div>
         </section>
       )}
-      {!pendingFile && <p className="text-xs text-subtle">JPG, PNG, WebP o HEIC/HEIF. Máximo {Math.round(maxBytes / 1000)} KB; se comprime antes de guardarse.</p>}
+      {!pendingFile && <p className="text-xs text-subtle">JPG, PNG, WebP o HEIC/HEIF. Se convierte a WebP y se comprime antes de guardarse (máximo {Math.round(maxBytes / 1000)} KB).</p>}
       {isProcessing && !pendingFile && <p role="status" className="text-sm font-semibold text-brand">Procesando imagen…</p>}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
@@ -336,7 +338,7 @@ export function ImageGalleryUpload({
           </button>
         </div>
       )}
-      <p className="text-xs text-subtle">Hasta {maxImages} fotos, máximo 2 MB cada una. Se comprimen automáticamente antes de guardarse.</p>
+      <p className="text-xs text-subtle">Hasta {maxImages} fotos, máximo 2 MB cada una. Se convierten a WebP y se comprimen automáticamente.</p>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <Sheet open={cameraOpen} onClose={() => setCameraOpen(false)} title="Tomar foto" eyebrow="Cámara">
         <div className="space-y-4">

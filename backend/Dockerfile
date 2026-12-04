@@ -21,7 +21,10 @@ RUN ./mvnw -q -B -DskipTests package && cp target/berserkgym-api-*.jar app.jar
 # ---- Runtime ----
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --uid 1001 berserk
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 1001 berserk
 COPY --from=backend-build /app/app.jar app.jar
 USER berserk
 EXPOSE 10000

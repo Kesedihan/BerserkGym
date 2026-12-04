@@ -16,6 +16,7 @@ import {
 import { Avatar, Button, ErrorBox, Input, Sheet, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
+import { compressImageFile } from '@/lib/image-upload';
 import type { ProfileConnectionType, StoryCollection, UserSummary } from '@/types/api';
 
 export function ProfileConnectionsSheet({
@@ -139,6 +140,7 @@ export function ProfileStories({
   const [organizeStoryId, setOrganizeStoryId] = useState<number | null>(null);
   const [selectedCollectionIds, setSelectedCollectionIds] = useState<number[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [caption, setCaption] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const selected = stories.data?.find((story) => story.id === viewerId);
@@ -177,7 +179,7 @@ export function ProfileStories({
     }
   };
 
-  const chooseFile = (selectedFile: File | undefined) => {
+  const chooseFile = async (selectedFile: File | undefined) => {
     if (!selectedFile) return;
     if (selectedFile.size > 30 * 1024 * 1024) {
       setFileError('El archivo no puede superar 30 MB.');
@@ -188,8 +190,21 @@ export function ProfileStories({
       setFileError('Usa una foto JPG, PNG o WebP.');
       return;
     }
-    setFileError(null);
-    setFile(selectedFile);
+    setFile(null);
+    setIsProcessingImage(true);
+    try {
+      const webp = await compressImageFile(selectedFile, {
+        maxBytes: 8_000_000,
+        maxDimension: 1920,
+        maxFileBytes: 30_000_000,
+      });
+      setFileError(null);
+      setFile(webp);
+    } catch (cause) {
+      setFileError(cause instanceof Error ? cause.message : 'No se pudo procesar la foto.');
+    } finally {
+      setIsProcessingImage(false);
+    }
   };
 
   const publish = async () => {
@@ -282,17 +297,19 @@ export function ProfileStories({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="sr-only"
+              disabled={isProcessingImage || upload.isPending}
               onChange={(event) => {
-                chooseFile(event.currentTarget.files?.[0]);
+                void chooseFile(event.currentTarget.files?.[0]);
                 event.currentTarget.value = '';
               }}
             />
           </label>
           <Input value={caption} maxLength={300} onChange={(event) => setCaption(event.target.value)} placeholder="Escribe algo (opcional)" />
-          <p className="text-xs text-subtle">Historias permanentes, visibles solo para tus seguidores y amigos. Fotos de hasta 30 MB.</p>
+          <p className="text-xs text-subtle">Historias permanentes, visibles solo para tus seguidores y amigos. La foto se convierte a WebP y se comprime antes de subirla.</p>
+          {isProcessingImage && <p role="status" className="text-sm font-semibold text-brand">Optimizando foto…</p>}
           {fileError && <p role="alert" className="text-sm text-danger">{fileError}</p>}
           <ErrorBox message={upload.error ? apiError(upload.error).message : null} />
-          <Button block loading={upload.isPending} disabled={!file} onClick={() => void publish()}>
+          <Button block loading={upload.isPending} disabled={!file || isProcessingImage} onClick={() => void publish()}>
             Publicar historia
           </Button>
         </div>

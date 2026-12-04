@@ -9,6 +9,7 @@ import com.berserkgym.equipment.EquipmentRepository;
 import com.berserkgym.social.StoryMediaStorage;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
 
 class ExerciseControllerTest {
 
@@ -21,7 +22,8 @@ class ExerciseControllerTest {
             return exercise;
         });
         ExerciseController controller = new ExerciseController(
-                exercises, mock(EquipmentRepository.class), mock(StoryMediaStorage.class));
+                exercises, mock(EquipmentRepository.class), mock(StoryMediaStorage.class),
+                mock(ExerciseVideoTranscoder.class));
         List<String> images = List.of("https://example.test/first.jpg", "https://example.test/second.jpg");
 
         ExerciseDto created = controller.create(new ExerciseController.ExerciseRequest(
@@ -39,12 +41,36 @@ class ExerciseControllerTest {
         ExerciseRepository exercises = mock(ExerciseRepository.class);
         when(exercises.save(any(Exercise.class))).thenAnswer(invocation -> invocation.getArgument(0));
         ExerciseController controller = new ExerciseController(
-                exercises, mock(EquipmentRepository.class), mock(StoryMediaStorage.class));
+                exercises, mock(EquipmentRepository.class), mock(StoryMediaStorage.class),
+                mock(ExerciseVideoTranscoder.class));
 
         ExerciseDto created = controller.create(new ExerciseController.ExerciseRequest(
                 "Press banca", MuscleGroup.CHEST, Mechanic.COMPOUND, "Barra", null, null, null,
                 null, null, upload, List.of(upload), null, true));
 
         assertThat(created.imageUrl()).isEqualTo(upload);
+    }
+
+    @Test
+    void storesTheCompressedVideoReturnedByTheTranscoder() {
+        ExerciseRepository exercises = mock(ExerciseRepository.class);
+        StoryMediaStorage storage = mock(StoryMediaStorage.class);
+        ExerciseVideoTranscoder transcoder = mock(ExerciseVideoTranscoder.class);
+        Exercise exercise = new Exercise();
+        exercise.setId(42L);
+        when(exercises.findById(42L)).thenReturn(java.util.Optional.of(exercise));
+        byte[] source = new byte[] {0, 0, 0, 8, 'f', 't', 'y', 'p'};
+        byte[] optimized = new byte[] {0, 0, 0, 8, 'f', 't', 'y', 'p', 1};
+        when(transcoder.compress(source, "video/quicktime"))
+                .thenReturn(new ExerciseVideoTranscoder.TranscodedVideo(optimized, "video/mp4", "mp4"));
+        ExerciseController controller = new ExerciseController(
+                exercises, mock(EquipmentRepository.class), storage, transcoder);
+        MockMultipartFile video = new MockMultipartFile("video", "clip.mov", "video/quicktime", source);
+
+        controller.uploadVideo(42L, video);
+
+        verify(storage).upload(org.mockito.ArgumentMatchers.matches("exercise-videos/[^/]+\\.mp4"),
+                org.mockito.ArgumentMatchers.eq(optimized), org.mockito.ArgumentMatchers.eq("video/mp4"));
+        verify(exercises).findById(42L);
     }
 }

@@ -9,10 +9,13 @@ import org.junit.jupiter.api.Test;
 class ImageDataUrlsTest {
 
     @Test
-    void acceptsCompressedImageDataUrlsWithinTheUploadLimit() {
-        String image = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(new byte[ImageDataUrls.MAX_UPLOAD_BYTES]);
+    void acceptsWebpAndExistingJpegDataUrlsWithinTheUploadLimit() {
+        String encoded = Base64.getEncoder().encodeToString(new byte[ImageDataUrls.MAX_UPLOAD_BYTES]);
+        String webp = "data:image/webp;base64," + encoded;
+        String jpeg = "data:image/jpeg;base64," + encoded;
 
-        assertThatCode(() -> ImageDataUrls.validateUpload(image)).doesNotThrowAnyException();
+        assertThatCode(() -> ImageDataUrls.validateUpload(webp)).doesNotThrowAnyException();
+        assertThatCode(() -> ImageDataUrls.validateUpload(jpeg)).doesNotThrowAnyException();
     }
 
     @Test
