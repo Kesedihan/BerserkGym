@@ -76,15 +76,13 @@ export default function AccessPage() {
           ) : (
             <>
               <div className="venue-qr-print-header">
-                <p className="text-xs font-bold uppercase tracking-[0.2em]">BerserkGym · Control de acceso</p>
-                <h2 className="mt-3 text-2xl font-bold">Escanea para registrar tu ingreso</h2>
-                <p className="mt-2 text-sm">Abre la cámara o el pase de ingreso de BerserkGym y apunta al código.</p>
+                <img className="venue-qr-print-logo" src="/logoBerserk.jpeg" alt="BerserkGym" />
+                <h2>Escanea para ingresar</h2>
               </div>
               <div className="venue-qr-code mx-auto mt-5 w-fit rounded-2xl bg-white p-4">
                 <QRCodeSVG value={venueQr.data.token} size={320} level="M" marginSize={4} title="Código QR de acceso a BerserkGym" />
               </div>
               <p className="venue-qr-screen-only mt-3 text-xs text-subtle">Versión {venueQr.data.version} · vigente hasta regeneración manual</p>
-              <p className="venue-qr-print-footer">Código fijo de la sede · BerserkGym</p>
               <div className="venue-qr-screen-only mt-5 grid gap-3 print:hidden">
                 <Button variant="secondary" onClick={() => window.print()} icon={<Printer className="size-4" />}>
                   Imprimir QR

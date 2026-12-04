@@ -44,7 +44,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/", "/index.html", "/assets/**", "/icons/**", "/images/**", "/logo.svg", "/logoBerserk.jpeg",
-                                "/favicon.ico", "/manifest.webmanifest", "/sw.js", "/workbox-*.js",
+                                "/favicon.ico", "/apple-touch-icon.png", "/manifest.webmanifest", "/sw.js", "/workbox-*.js",
                                 "/welcome", "/login", "/register", "/forgot-password", "/reset-password",
                                 "/pass", "/train/**", "/ranks", "/community/**", "/profile", "/users/*",
                                 "/admin", "/admin/**")

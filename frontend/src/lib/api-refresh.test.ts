@@ -1,6 +1,7 @@
 import { AxiosError, type AxiosResponse } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
-import { performRefreshRequest } from './api';
+import { api, performRefreshRequest } from './api';
+import { useAuth } from './auth-store';
 import type { AuthResponse } from '@/types/api';
 
 const response: AuthResponse = {
@@ -105,5 +106,42 @@ describe('performRefreshRequest', () => {
 
     expect(result).toBe('access-new');
     expect(setSession).toHaveBeenCalledWith(response, false);
+  });
+});
+
+describe('protected request authorization', () => {
+  it('clears a stale session after a 401 when no refresh token is available', async () => {
+    const previous = useAuth.getState();
+    useAuth.setState({
+      accessToken: 'stale-access',
+      refreshToken: null,
+      user: response.user,
+      rememberMe: true,
+    });
+
+    try {
+      const adapter = vi.fn(async (config) => {
+        const error = new AxiosError('HTTP 401', 'ERR_BAD_REQUEST', config);
+        error.response = {
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: {},
+          config,
+          data: {},
+        } as AxiosResponse;
+        throw error;
+      });
+
+      await expect(api.get('/me', { adapter })).rejects.toMatchObject({ response: { status: 401 } });
+      expect(useAuth.getState().user).toBeNull();
+      expect(useAuth.getState().accessToken).toBeNull();
+    } finally {
+      useAuth.setState({
+        accessToken: previous.accessToken,
+        refreshToken: previous.refreshToken,
+        user: previous.user,
+        rememberMe: previous.rememberMe,
+      });
+    }
   });
 });

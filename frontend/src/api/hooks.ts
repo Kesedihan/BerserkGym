@@ -13,7 +13,14 @@ const get = <R>(url: string, params?: object) => api.get<R>(url, { params }).the
 export const useHome = () =>
   useQuery({ queryKey: ['home'], queryFn: () => get<T.HomeView>('/me/home'), refetchInterval: 60_000 });
 
-export const useMe = (enabled = true) => useQuery({ queryKey: ['me'], queryFn: () => get<T.Me>('/me'), enabled });
+export const useMe = (enabled = true) => {
+  const hasAccessToken = useAuth((state) => Boolean(state.accessToken));
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: () => get<T.Me>('/me'),
+    enabled: enabled && hasAccessToken,
+  });
+};
 
 export const useProfile = () => {
   const userId = useAuth((state) => state.user?.id);

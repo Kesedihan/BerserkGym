@@ -184,7 +184,10 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && original && !original._retry && !isAuthCall) {
       original._retry = true;
       const refreshToken = useAuth.getState().refreshToken;
-      if (!refreshToken) return Promise.reject(error);
+      if (!refreshToken) {
+        useAuth.getState().clear();
+        return Promise.reject(error);
+      }
       refreshing ??= refreshAcrossTabs(refreshToken).finally(() => {
         refreshing = null;
       });
