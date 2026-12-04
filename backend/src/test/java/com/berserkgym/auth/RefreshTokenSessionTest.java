@@ -169,7 +169,7 @@ class RefreshTokenSessionTest {
                 new AppProperties.Jwt("dGVzdC1zZWNyZXQtMzItYnl0ZXMtbG9uZw==", Duration.ofMinutes(20),
                         Duration.ofDays(30), Duration.ofMinutes(5)),
                 new AppProperties.Subscription(5, BigDecimal.valueOf(50_000), "Mensual"),
-                new AppProperties.Admin("+573000000000", "password", "Admin", "admin"));
+                new AppProperties.Admin("+573000000000", "password", "Admin", "admin", null));
         AuthService service = new AuthService(users, mock(BodyWeightLogRepository.class), refreshTokens,
                 resetTokens, encoder, jwt, mock(MessageSender.class), properties,
                 Clock.fixed(NOW, ZoneOffset.UTC), cipher);

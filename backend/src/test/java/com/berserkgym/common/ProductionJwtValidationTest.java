@@ -43,6 +43,6 @@ class ProductionJwtValidationTest {
         return new AppProperties("America/Bogota", "http://localhost", List.of(),
                 new AppProperties.Jwt(secret, Duration.ofMinutes(20), Duration.ofDays(60), Duration.ofMinutes(5)),
                 new AppProperties.Subscription(5, BigDecimal.valueOf(50_000), "Mensual"),
-                new AppProperties.Admin("+573000000000", "password", "Admin", "admin"));
+                new AppProperties.Admin("+573000000000", "password", "Admin", "admin", null));
     }
 }

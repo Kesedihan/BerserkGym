@@ -41,6 +41,6 @@ public record AppProperties(
 
     public record Subscription(int expiringThresholdDays, BigDecimal defaultMonthlyFee, String defaultPlanName) {}
 
-    public record Admin(String phone, String password, String fullName, String nickname) {}
+    public record Admin(String phone, String password, String fullName, String nickname, String email) {}
 
 }
