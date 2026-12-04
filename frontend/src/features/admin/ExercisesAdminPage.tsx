@@ -22,12 +22,29 @@ export default function ExercisesAdminPage() {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | ''>('');
   const [limit, setLimit] = useState(60);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const deferredQ = useDeferredValue(q);
   const { data, isLoading, error } = useExercises({ q: deferredQ, muscle: muscle || undefined });
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState<{ ex: Exercise | null } | null>(null);
   const visible = data?.slice(0, limit) ?? [];
+  const allVisibleSelected = visible.length > 0 && visible.every((exercise) => selectedIds.includes(exercise.id));
+  const removeSelected = useMutation({
+    mutationFn: (exerciseIds: number[]) => api.delete('/admin/exercises', { data: { exerciseIds } }),
+    onSuccess: async () => {
+      setSelectedIds([]);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['exercises'] }),
+        queryClient.invalidateQueries({ queryKey: ['exercise-filters'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'equipment'] }),
+      ]);
+    },
+  });
 
-  useEffect(() => setLimit(60), [deferredQ, muscle]);
+  useEffect(() => {
+    setLimit(60);
+    setSelectedIds([]);
+  }, [deferredQ, muscle]);
 
   return (
     <div>
@@ -50,6 +67,42 @@ export default function ExercisesAdminPage() {
         </button>
       </div>
 
+      {visible.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
+            <input
+              type="checkbox"
+              checked={allVisibleSelected}
+              onChange={() => setSelectedIds((current) => {
+                const next = new Set(current);
+                if (allVisibleSelected) visible.forEach((exercise) => next.delete(exercise.id));
+                else visible.forEach((exercise) => next.add(exercise.id));
+                return [...next];
+              })}
+              className="size-4 accent-[#d32f2f]"
+            />
+            Seleccionar los {visible.length} visibles
+          </label>
+          {selectedIds.length > 0 && (
+            <Button
+              size="sm"
+              variant="danger"
+              loading={removeSelected.isPending}
+              icon={<Trash2 className="size-4" />}
+              onClick={() => {
+                if (window.confirm(`¿Retirar ${selectedIds.length} ejercicios del catálogo? No aparecerán en nuevas rutinas, pero se conservarán en las rutinas e historiales existentes.`)) {
+                  removeSelected.mutate(selectedIds);
+                }
+              }}
+            >
+              Retirar seleccionados · {selectedIds.length}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <ErrorBox message={removeSelected.error ? apiError(removeSelected.error).message : null} />
+
       {isLoading ? (
         <Spinner />
       ) : error ? (
@@ -59,18 +112,29 @@ export default function ExercisesAdminPage() {
       ) : (
         <div className="space-y-2">
           {visible.map((e) => (
-            <button key={e.id} onClick={() => setEditing({ ex: e })} className="card flex w-full items-center gap-3 p-3 text-left">
-              <ExerciseThumb exercise={e} size="sm" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{e.name}</div>
-                <div className="truncate text-xs text-muted">
-                  {MUSCLE_LABEL[e.muscleGroup]} · {MECHANIC_LABEL[e.mechanic]} · {e.equipmentType}
-                  {e.equipmentCode ? ` · ${e.equipmentCode}` : ''}
+            <div key={e.id} className="card flex items-center gap-3 p-3">
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(e.id)}
+                onChange={() => setSelectedIds((current) =>
+                  current.includes(e.id) ? current.filter((id) => id !== e.id) : [...current, e.id],
+                )}
+                aria-label={`Seleccionar ${e.name}`}
+                className="size-4 shrink-0 accent-[#d32f2f]"
+              />
+              <button onClick={() => setEditing({ ex: e })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <ExerciseThumb exercise={e} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{e.name}</div>
+                  <div className="truncate text-xs text-muted">
+                    {MUSCLE_LABEL[e.muscleGroup]} · {MECHANIC_LABEL[e.mechanic]} · {e.equipmentType}
+                    {e.equipmentCode ? ` · ${e.equipmentCode}` : ''}
+                  </div>
                 </div>
-              </div>
-              {!e.available && <Badge tone="warn">No disponible</Badge>}
-              <ChevronRight className="size-5 shrink-0 text-subtle" />
-            </button>
+                {!e.available && <Badge tone="warn">No disponible</Badge>}
+                <ChevronRight className="size-5 shrink-0 text-subtle" />
+              </button>
+            </div>
           ))}
         </div>
       )}

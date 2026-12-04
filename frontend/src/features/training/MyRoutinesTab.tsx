@@ -3,7 +3,7 @@ import { Dumbbell, Footprints, Globe, Lock, MoreVertical, Pencil, Play, Plus, Tr
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMyRoutines } from '@/api/hooks';
-import { Badge, Button, Card, EmptyState, PhotoBackdrop, Sheet, Spinner } from '@/components/ui';
+import { Button, Card, EmptyState, Sheet, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 import type { RoutineSummary } from '@/types/api';
@@ -25,7 +25,6 @@ export function MyRoutinesTab() {
 
   if (isLoading) return <Spinner />;
   if (error && !data) return <div className="card p-4 text-sm text-danger">{apiError(error).message}</div>;
-  const [first, ...rest] = data ?? [];
 
   return (
     <div>
@@ -34,7 +33,7 @@ export function MyRoutinesTab() {
         <span className="pb-1 text-xs text-muted">{data?.length ?? 0} creadas por ti</span>
       </div>
 
-      {!first ? (
+      {!data?.length ? (
         <EmptyState
           icon={<Dumbbell className="size-6" />}
           title="Aún no tienes rutinas"
@@ -46,55 +45,41 @@ export function MyRoutinesTab() {
           }
         />
       ) : (
-        <>
-          <div className="card overflow-hidden">
-            <button onClick={() => navigate(`/train/routines/${first.id}`, { state: { returnTo } })} className="relative block h-40 w-full text-left">
-              <PhotoBackdrop url={first.imageUrl} seed={first.id} />
-              <div className="relative flex h-full flex-col justify-between p-4">
-                <Badge tone="brand">Lista para entrenar</Badge>
-                <div>
-                  <div className="display text-[34px]">{first.name}</div>
-                  <div className="text-sm text-muted">{first.description}</div>
+        <div className="space-y-3">
+          {data.map((r) => (
+            <Card key={r.id} className="flex items-center gap-2 p-3 sm:gap-4 sm:p-4">
+              <button onClick={() => navigate(`/train/routines/${r.id}`, { state: { returnTo } })} className="flex min-w-0 flex-1 items-center gap-3 text-left sm:gap-4">
+                <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface-2 text-muted">
+                  {r.imageUrl ? (
+                    <img src={r.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />
+                  ) : r.category?.toLowerCase().includes('pierna') ? (
+                    <Footprints className="size-5" />
+                  ) : (
+                    <Dumbbell className="size-5" />
+                  )}
                 </div>
-              </div>
-            </button>
-            <div className="p-4">
-              <div className="flex items-center justify-between text-sm text-muted">
-                <span>
-                  {first.exerciseCount} ejercicios · {first.durationMin} min
-                </span>
-                <span className="text-xs">Por ti · {first.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}</span>
-              </div>
-              <Button block className="mt-4" icon={<Play className="size-4" />} onClick={() => navigate(`/train/session?routine=${first.id}`)}>
-                Empezar rutina
-              </Button>
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-3">
-            {rest.map((r) => (
-              <Card key={r.id} className="flex items-center gap-4 p-4">
-                <button onClick={() => navigate(`/train/routines/${r.id}`, { state: { returnTo } })} className="flex min-w-0 flex-1 items-center gap-4 text-left">
-                  <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted">
-                    {r.category?.toLowerCase().includes('pierna') ? <Footprints className="size-5" /> : <Dumbbell className="size-5" />}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{r.name}</div>
+                  <div className="text-sm text-muted">{r.exerciseCount} ejercicios · {r.durationMin ?? '—'} min</div>
+                  <div className="truncate text-xs text-subtle">
+                    {r.lastPerformedAt ? `Última vez: ${fmtDate(r.lastPerformedAt, { day: 'numeric', month: 'short' })}` : 'Sin estrenar'}
+                    {' · '}{r.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}
                   </div>
-                  <div className="min-w-0">
-                    <div className="truncate font-semibold">{r.name}</div>
-                    <div className="text-sm text-muted">
-                      {r.exerciseCount} ejercicios · {r.durationMin} min
-                    </div>
-                    <div className="text-xs text-subtle">
-                      {r.lastPerformedAt ? `Última vez: ${fmtDate(r.lastPerformedAt, { day: 'numeric', month: 'short' })}` : 'Sin estrenar'}
-                    </div>
-                  </div>
-                </button>
-                <button onClick={() => setMenu(r)} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label="Opciones">
-                  <MoreVertical className="size-5" />
-                </button>
-              </Card>
-            ))}
-          </div>
-        </>
+                </div>
+              </button>
+              <button
+                onClick={() => navigate(`/train/session?routine=${r.id}`)}
+                className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white"
+                aria-label={`Empezar ${r.name}`}
+              >
+                <Play className="size-4" />
+              </button>
+              <button onClick={() => setMenu(r)} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label={`Opciones de ${r.name}`}>
+                <MoreVertical className="size-5" />
+              </button>
+            </Card>
+          ))}
+        </div>
       )}
 
       <Button variant="secondary" block className="mt-5" icon={<Plus className="size-4" />} onClick={() => navigate('/train/routines/new')}>

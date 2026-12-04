@@ -8,7 +8,9 @@ import com.berserkgym.security.AuthUser;
 import com.berserkgym.social.StoryMediaStorage;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.net.URI;
@@ -56,6 +58,8 @@ public class ExerciseController {
                                   @Size(max = 3) List<@NotNull @Size(max = ImageDataUrls.MAX_WORKOUT_DATA_URL_CHARS) String> imageUrls,
                                   @Size(max = 2048) String videoUrl,
                                   Boolean rankable) {}
+
+    public record BulkDeactivateRequest(@NotEmpty @Size(max = 5000) List<@NotNull @Positive Long> exerciseIds) {}
 
     @GetMapping("/api/exercises")
     @Transactional(readOnly = true)
@@ -123,6 +127,18 @@ public class ExerciseController {
     @Transactional
     public void deactivate(@PathVariable Long id) {
         exercises.findById(id).orElseThrow(() -> ApiException.notFound("Ejercicio")).setActive(false);
+    }
+
+    @DeleteMapping("/api/admin/exercises")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void deactivateMany(@Valid @RequestBody BulkDeactivateRequest req) {
+        List<Long> ids = req.exerciseIds().stream().distinct().toList();
+        List<Exercise> selected = exercises.findAllById(ids);
+        if (selected.size() != ids.size()) {
+            throw ApiException.badRequest("EXERCISES_NOT_FOUND", "Uno o varios ejercicios seleccionados ya no existen");
+        }
+        selected.forEach(exercise -> exercise.setActive(false));
     }
 
     @PostMapping(path = "/api/admin/exercises/{id}/video", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
