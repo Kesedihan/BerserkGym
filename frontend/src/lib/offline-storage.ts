@@ -12,6 +12,8 @@ export interface WorkoutDraftBlock {
   exercise: Exercise;
   sets: WorkoutDraftSet[];
   restSec?: number | null;
+  sessionOnly?: boolean;
+  replacesExerciseName?: string;
 }
 
 export interface WorkoutDraft {

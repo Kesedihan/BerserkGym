@@ -4,11 +4,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCompleteWorkout, useMe, useRanks, useRoutine, useWorkoutProgression } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
 import { ImageGalleryUpload } from '@/components/ImageUpload';
+import { WeightInput } from '@/components/WeightInput';
 import { Button, cx, ErrorBox, Input, Sheet, Spinner, TextArea } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtKg, fmtNumber, pad2 } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
 import { hapticSuccess } from '@/lib/native';
+import { adjustWeightKg, normalizeWeightKg } from '@/lib/weight-input';
 import { useAuth } from '@/lib/auth-store';
 import {
   deleteActiveWorkoutDraft,
@@ -24,6 +26,7 @@ import type { CompleteWorkoutInput, Exercise, Medal, WorkoutCompleted } from '@/
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseDetailsSheet } from './ExerciseDetailsSheet';
 import { ExerciseThumb } from './ExerciseRow';
+import { exerciseWeightMode, replaceWorkoutBlock } from './workout-session';
 
 function isBodyweight(exercise: Exercise) {
   return exercise.equipmentType.toLowerCase().includes('corporal') || exercise.equipmentType.toLowerCase() === 'body weight';
@@ -96,7 +99,11 @@ export default function WorkoutSessionPage() {
               restSec: e.restSec,
               sets: Array.from({ length: e.sets }, () => ({
                 reps: e.reps,
-                weightKg: e.weightKg ?? (isBodyweight(e.exercise) ? me?.weightKg ?? null : null),
+                weightKg: e.weightKg != null
+                  ? normalizeWeightKg(e.weightKg)
+                  : isBodyweight(e.exercise) && me?.weightKg != null
+                    ? normalizeWeightKg(me.weightKg)
+                    : null,
                 done: false,
               })),
             })),
@@ -174,13 +181,19 @@ export default function WorkoutSessionPage() {
   const toggleSet = (bi: number, si: number) => {
     const block = draft.blocks[bi];
     const set = block.sets[si];
-    if (!set.done && (set.reps === null || set.reps < 1 || set.reps > 100 || set.weightKg === null || set.weightKg < 0 || set.weightKg > 1000)) {
+    const invalidReps = set.reps === null || set.reps < 1 || set.reps > 100;
+    const invalidWeight = set.weightKg === null || set.weightKg < 0 || set.weightKg > 1000;
+    const invalidWeightStep = set.weightKg !== null
+      && Math.abs(set.weightKg * 2 - Math.round(set.weightKg * 2)) > 1e-8;
+    if (!set.done && (invalidReps || invalidWeight || invalidWeightStep)) {
       setSetError({
         blockKey: block.key,
         index: si,
-        message: set.reps === null || set.reps < 1 || set.reps > 100
+        message: invalidReps
           ? 'Registra entre 1 y 100 repeticiones.'
-          : 'El peso debe estar entre 0 y 1000 kg.',
+          : invalidWeight
+            ? 'El peso debe estar entre 0 y 1000 kg.'
+            : 'Usa incrementos de 0,5 kg.',
       });
       return;
     }
@@ -197,21 +210,23 @@ export default function WorkoutSessionPage() {
   const replaceExercise = (blockKey: string, exercise: Exercise, confirmed = false) => {
     const block = draft.blocks.find((item) => item.key === blockKey);
     if (!block) return;
-    const compatible = isBodyweight(block.exercise) === isBodyweight(exercise);
-    if (!compatible && !confirmed) {
+    const resetLoads = exerciseWeightMode(block.exercise) !== exerciseWeightMode(exercise);
+    if (resetLoads && !confirmed) {
       setPendingReplacement({ blockKey, exercise });
       return;
     }
     update((current) => ({
       ...current,
-      blocks: current.blocks.map((item) => item.key !== blockKey ? item : {
-        ...item,
+      blocks: replaceWorkoutBlock(
+        current.blocks,
+        blockKey,
         exercise,
-        sets: compatible
-          ? item.sets
-          : item.sets.map(() => ({ reps: null, weightKg: isBodyweight(exercise) ? me?.weightKg ?? null : null, done: false })),
-      }),
+        resetLoads,
+        isBodyweight(exercise) ? me?.weightKg ?? null : null,
+        `${block.key}:completed:${Date.now()}`,
+      ),
     }));
+    setSetError(null);
     setRestTimer((timer) => timer?.blockKey === blockKey ? null : timer);
     setReplacingBlockKey(null);
     setPendingReplacement(null);
@@ -238,7 +253,7 @@ export default function WorkoutSessionPage() {
     const sets = draft.blocks.flatMap((block) =>
       block.sets.flatMap((set, index) =>
         set.done && (set.reps ?? 0) > 0
-          ? [{ exerciseId: block.exercise.id, setNumber: index + 1, reps: set.reps ?? 0, weightKg: set.weightKg ?? 0 }]
+          ? [{ exerciseId: block.exercise.id, setNumber: index + 1, reps: set.reps ?? 0, weightKg: normalizeWeightKg(set.weightKg ?? 0) }]
           : [],
       ),
     );
@@ -375,6 +390,11 @@ export default function WorkoutSessionPage() {
                 >
                   <Info className="size-3.5" /> Ver detalles y pasos
                 </button>
+                {b.sessionOnly && (
+                  <p className="mt-1 text-[11px] font-semibold text-brand">
+                    Cambio temporal para esta sesión{b.replacesExerciseName ? ` · reemplaza ${b.replacesExerciseName}` : ''}; no modifica la rutina.
+                  </p>
+                )}
                 <button type="button" onClick={() => { setReplacingBlockKey(b.key); setPicker(true); }} className="mt-1 block text-xs font-semibold text-brand">
                   Cambiar ejercicio
                 </button>
@@ -390,12 +410,13 @@ export default function WorkoutSessionPage() {
                   <button
                     type="button"
                     className="flex items-center gap-1 font-semibold"
-                    onClick={() =>
-                      update((d) => {
-                        d.blocks[bi].exercise = { ...b.exercise, id: b.exercise.alternativeId!, name: b.exercise.alternativeName!, available: true, equipmentCode: null };
-                        return d;
-                      })
-                    }
+                    onClick={() => replaceExercise(b.key, {
+                      ...b.exercise,
+                      id: b.exercise.alternativeId!,
+                      name: b.exercise.alternativeName!,
+                      available: true,
+                      equipmentCode: null,
+                    }, true)}
                   >
                     <Repeat className="size-3.5" /> Usar {b.exercise.alternativeName?.toLowerCase()}
                   </button>
@@ -412,22 +433,14 @@ export default function WorkoutSessionPage() {
               <div key={si} className={cx('mt-2 grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2 rounded-xl transition', s.done && 'bg-brand-soft/60')}>
                 <span className="text-center text-sm font-semibold text-muted">{si + 1}</span>
                 <div className="flex min-w-0 items-center gap-0.5">
-                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Restar 0,5 kg a la serie ${si + 1}`} onClick={() => setField(bi, si, { weightKg: adjustNumber(s.weightKg, -0.5, 0, 1000) })}>−</button>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={1000}
-                    step={0.5}
-                    value={s.weightKg ?? ''}
-                    onChange={(e) => setField(bi, si, { weightKg: e.target.value === '' ? null : Number(e.target.value) })}
-                    onBlur={(e) => {
-                      if (e.target.value !== '') setField(bi, si, { weightKg: Math.min(1000, Math.max(0, Number(e.target.value))) });
-                    }}
+                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Restar 0,5 kg a la serie ${si + 1}`} onClick={() => setField(bi, si, { weightKg: adjustWeightKg(s.weightKg, -0.5) })}>−</button>
+                  <WeightInput
+                    value={s.weightKg}
+                    onChange={(weightKg) => setField(bi, si, { weightKg })}
+                    ariaLabel={`Peso de la serie ${si + 1}`}
                     className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center font-semibold outline-none focus:border-brand"
-                    placeholder="0"
                   />
-                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Sumar 0,5 kg a la serie ${si + 1}`} onClick={() => setField(bi, si, { weightKg: adjustNumber(s.weightKg, 0.5, 0, 1000) })}>+</button>
+                  <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Sumar 0,5 kg a la serie ${si + 1}`} onClick={() => setField(bi, si, { weightKg: adjustWeightKg(s.weightKg, 0.5) })}>+</button>
                 </div>
                 <div className="flex min-w-0 items-center gap-0.5">
                   <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Restar una repetición a la serie ${si + 1}`} onClick={() => setField(bi, si, { reps: adjustNumber(s.reps, -1, 1, 100) })}>−</button>
@@ -549,7 +562,11 @@ export default function WorkoutSessionPage() {
               key: `${exercise.id}-${Date.now()}`,
               exercise,
               restSec: 90,
-              sets: [{ reps: 10, weightKg: isBodyweight(exercise) ? me?.weightKg ?? null : null, done: false }],
+              sets: [{
+                reps: 10,
+                weightKg: isBodyweight(exercise) && me?.weightKg != null ? normalizeWeightKg(me.weightKg) : null,
+                done: false,
+              }],
             }],
           }));
         }}
@@ -577,12 +594,12 @@ export default function WorkoutSessionPage() {
         open={pendingReplacement !== null}
         onClose={() => setPendingReplacement(null)}
         title="Cambiar ejercicio"
-        subtitle="El peso tiene un significado distinto en este tipo de ejercicio. Se borrarán el peso, las repeticiones y las marcas de las series actuales."
+        subtitle="El peso se mide de forma distinta. Las series completadas quedarán registradas con el ejercicio original; solo se ajustará la carga de las series pendientes."
       >
         <div className="mt-4 grid grid-cols-2 gap-3">
           <Button variant="secondary" onClick={() => setPendingReplacement(null)}>Cancelar</Button>
           <Button onClick={() => pendingReplacement && replaceExercise(pendingReplacement.blockKey, pendingReplacement.exercise, true)}>
-            Cambiar y limpiar
+            Continuar
           </Button>
         </div>
       </Sheet>

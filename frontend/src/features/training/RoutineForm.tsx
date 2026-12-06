@@ -1,8 +1,10 @@
-import { ArrowDown, ArrowUp, Dumbbell, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Dumbbell, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Button, Field, Input, Select } from '@/components/ui';
 import { LEVEL_LABEL } from '@/lib/labels';
+import { adjustWeightKg, normalizeWeightKg } from '@/lib/weight-input';
 import type { Exercise, Level, RoutineDetail, RoutineExerciseInput } from '@/types/api';
+import { WeightInput } from '@/components/WeightInput';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseThumb } from './ExerciseRow';
 
@@ -57,7 +59,7 @@ export const toPayload = (s: RoutineFormState) => ({
     exerciseId,
     sets: Math.max(1, Number(sets) || 1),
     reps: Math.max(1, Number(reps) || 1),
-    weightKg,
+    weightKg: weightKg === null ? null : normalizeWeightKg(weightKg),
     restSec,
     note,
   })),
@@ -83,33 +85,45 @@ function NumBox({
   const inputId = useId();
   const adjust = (delta: number) => {
     const current = typeof value === 'number' ? value : min;
-    onChange(Math.round(Math.min(max, Math.max(min, current + delta)) * 10) / 10);
+    onChange(step === 0.5
+      ? adjustWeightKg(typeof value === 'number' ? value : null, delta)
+      : Math.round(Math.min(max, Math.max(min, current + delta)) * 10) / 10);
   };
   return (
     <div>
       <label htmlFor={inputId} className="mb-1 block text-[11px] text-subtle">{label}</label>
       <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-1">
         <button type="button" className="grid h-11 place-items-center rounded-lg bg-surface-2 text-lg" aria-label={`Restar ${step} a ${label.toLowerCase()}`} onClick={() => adjust(-step)}>−</button>
-        <input
-          id={inputId}
-          type="number"
-          inputMode={step < 1 ? 'decimal' : 'numeric'}
-          step={step}
-          min={min}
-          max={max}
-          value={value ?? ''}
-          onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
-          onBlur={(e) => {
-            if (e.target.value === '') {
-              if (requiredOnBlur) onChange(min);
-              else onChange(null);
-              return;
-            }
-            const parsed = Number(e.target.value);
-            onChange(Math.round(Math.min(max, Math.max(min, parsed)) * 10) / 10);
-          }}
-          className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center text-sm font-semibold outline-none focus:border-brand"
-        />
+        {step === 0.5 ? (
+          <WeightInput
+            id={inputId}
+            value={typeof value === 'number' ? value : null}
+            onChange={(next) => onChange(next ?? (requiredOnBlur ? min : null))}
+            ariaLabel={label}
+            className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center text-sm font-semibold outline-none focus:border-brand"
+          />
+        ) : (
+          <input
+            id={inputId}
+            type="number"
+            inputMode="numeric"
+            step={step}
+            min={min}
+            max={max}
+            value={value ?? ''}
+            onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
+            onBlur={(e) => {
+              if (e.target.value === '') {
+                if (requiredOnBlur) onChange(min);
+                else onChange(null);
+                return;
+              }
+              const parsed = Number(e.target.value);
+              onChange(Math.round(Math.min(max, Math.max(min, parsed)) * 10) / 10);
+            }}
+            className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface-2 text-center text-sm font-semibold outline-none focus:border-brand"
+          />
+        )}
         <button type="button" className="grid h-11 place-items-center rounded-lg bg-surface-2 text-lg" aria-label={`Sumar ${step} a ${label.toLowerCase()}`} onClick={() => adjust(step)}>+</button>
       </div>
     </div>
@@ -119,14 +133,22 @@ function NumBox({
 /** Formulario de rutina compartido por atleta (Mis Rutinas) y administración (plantillas y asignaciones). */
 export function RoutineForm({ state, onChange, extra }: { state: RoutineFormState; onChange: (s: RoutineFormState) => void; extra?: ReactNode }) {
   const [picker, setPicker] = useState(false);
+  const [draggedKey, setDraggedKey] = useState<string | null>(null);
   const set = <K extends keyof RoutineFormState>(k: K, v: RoutineFormState[K]) => onChange({ ...state, [k]: v });
   const updateItem = (key: string, patch: Partial<RoutineFormItem>) =>
     set('items', state.items.map((i) => (i.key === key ? { ...i, ...patch } : i)));
-  const move = (idx: number, dir: -1 | 1) => {
+  const reorder = (sourceKey: string, targetKey: string) => {
+    const sourceIndex = state.items.findIndex((item) => item.key === sourceKey);
+    const targetIndex = state.items.findIndex((item) => item.key === targetKey);
+    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
     const items = [...state.items];
-    const [it] = items.splice(idx, 1);
-    items.splice(idx + dir, 0, it);
+    const [item] = items.splice(sourceIndex, 1);
+    items.splice(targetIndex, 0, item);
     set('items', items);
+  };
+  const move = (idx: number, dir: -1 | 1) => {
+    const target = state.items[idx + dir];
+    if (target) reorder(state.items[idx].key, target.key);
   };
 
   return (
@@ -155,11 +177,42 @@ export function RoutineForm({ state, onChange, extra }: { state: RoutineFormStat
         <span className="pb-1 text-xs text-[#ff6f61]">{state.items.length} añadidos</span>
       </div>
       <p className="-mt-3 text-xs text-subtle">Peso total en barra y polea; peso por mancuerna en ejercicios de peso libre.</p>
+      <p className="-mt-4 text-xs text-subtle">Arrastra el icono para ordenar; también puedes usar las flechas.</p>
 
       <div className="space-y-3">
         {state.items.map((it, idx) => (
-          <div key={it.key} className="card p-4">
+          <div
+            key={it.key}
+            className={`card p-4 ${draggedKey === it.key ? 'opacity-50' : ''}`}
+            onDragOver={(event) => {
+              if (draggedKey && draggedKey !== it.key) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+              }
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              const sourceKey = event.dataTransfer.getData('text/plain') || draggedKey;
+              if (sourceKey) reorder(sourceKey, it.key);
+              setDraggedKey(null);
+            }}
+          >
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', it.key);
+                  setDraggedKey(it.key);
+                }}
+                onDragEnd={() => setDraggedKey(null)}
+                className="touch-none cursor-grab text-subtle active:cursor-grabbing"
+                aria-label={`Arrastrar ${it.exercise.name} para reordenar`}
+                title="Arrastrar para reordenar"
+              >
+                <GripVertical className="size-5" />
+              </button>
               <ExerciseThumb exercise={it.exercise} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="whitespace-normal break-words font-semibold">{it.exercise.name}</div>
