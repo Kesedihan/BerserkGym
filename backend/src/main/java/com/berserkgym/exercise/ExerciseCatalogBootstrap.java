@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ExerciseCatalogBootstrap implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ExerciseCatalogBootstrap.class);
-    private static final int EXPECTED_COUNT = 72;
+    private static final int EXPECTED_COUNT = 118;
     private static final String INSERT_SQL = """
             INSERT INTO exercises (source_id, name, muscle_group, mechanic, equipment_type, lift_key, target, body_part,
                                    secondary_muscles, instructions_es, image_url, image_urls, rankable, active)
@@ -43,8 +43,12 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             """;
     private static final String UPDATE_MUSCLE_GROUPS_SQL = """
             UPDATE exercises
-            SET muscle_group = ?, rankable = CASE WHEN muscle_group IS DISTINCT FROM ? THEN ? ELSE rankable END
-            WHERE source_id = ? AND muscle_group IS DISTINCT FROM ?
+            SET muscle_group = ?, rankable = CASE
+                WHEN ? THEN FALSE
+                WHEN muscle_group IS DISTINCT FROM ? THEN ?
+                ELSE rankable
+            END
+            WHERE source_id = ? AND (muscle_group IS DISTINCT FROM ? OR (? AND rankable))
             """;
 
     private final JdbcTemplate jdbc;
@@ -88,7 +92,7 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
                 ps.setString(10, String.join("\n", item.instructions()));
                 ps.setString(11, imageUrls.isEmpty() ? null : imageUrls.getFirst());
                 ps.setString(12, imageUrls.isEmpty() ? null : String.join("|", imageUrls));
-                ps.setBoolean(13, group != MuscleGroup.CARDIO);
+                ps.setBoolean(13, group != MuscleGroup.CARDIO && !isCardioCategory(item.category()));
             }
 
             @Override
@@ -156,10 +160,12 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
                 DatasetExercise item = dataset.get(index);
                 String group = ExerciseCatalogMapper.muscleGroupForPrimaryMuscle(item.primaryMuscles().getFirst()).name();
                 ps.setString(1, group);
-                ps.setString(2, group);
-                ps.setBoolean(3, !MuscleGroup.CARDIO.name().equals(group));
-                ps.setString(4, item.sourceId());
-                ps.setString(5, group);
+                ps.setBoolean(2, isCardioCategory(item.category()));
+                ps.setString(3, group);
+                ps.setBoolean(4, !MuscleGroup.CARDIO.name().equals(group));
+                ps.setString(5, item.sourceId());
+                ps.setString(6, group);
+                ps.setBoolean(7, isCardioCategory(item.category()));
             }
 
             @Override
@@ -171,6 +177,10 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
 
     private static List<String> imageUrls(DatasetExercise item) {
         return item.imageUrls() == null ? List.of() : item.imageUrls();
+    }
+
+    private static boolean isCardioCategory(String category) {
+        return "cardio".equalsIgnoreCase(category);
     }
 
     private List<DatasetExercise> readDataset() {

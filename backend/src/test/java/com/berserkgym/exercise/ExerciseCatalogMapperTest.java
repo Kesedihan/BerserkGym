@@ -50,7 +50,7 @@ class ExerciseCatalogMapperTest {
     }
 
     @Test
-    void curatedDatasetHas72UniqueExercisesWithTwoImagesAndARecognizedPrimaryMuscle() throws Exception {
+    void curatedDatasetHas118UniqueExercisesWithTwoImagesAndARecognizedPrimaryMuscle() throws Exception {
         JsonMapper mapper = JsonMapper.builder().build();
         Set<String> sourceIds = new HashSet<>();
         int count = 0;
@@ -72,6 +72,6 @@ class ExerciseCatalogMapperTest {
                 count++;
             }
         }
-        assertThat(count).isEqualTo(72);
+        assertThat(count).isEqualTo(118);
     }
 }
