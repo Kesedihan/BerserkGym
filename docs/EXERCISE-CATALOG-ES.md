@@ -1,6 +1,6 @@
 # Catálogo consolidado de ejercicios
 
-El catálogo activo contiene **118 ejercicios** de la lista consolidada solicitada, con nombres en español, músculos principales y dos imágenes por ejercicio. Los ejercicios fuente que ya no están seleccionados se desactivan para preservar rutinas e historiales.
+El catálogo activo contiene **118 ejercicios** de la lista consolidada solicitada, con nombres en español, músculos principales, dos imágenes, una descripción y cuatro pasos originales de ejecución por ejercicio. Las descripciones y los pasos se sincronizan en cada arranque del backend, incluidos los registros que ya existan en la base de datos. Los ejercicios fuente que ya no están seleccionados se desactivan para preservar rutinas e historiales.
 
 Los metadatos e imágenes están fijados a la revisión `f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5` de `yuhonas/free-exercise-db`. Todos los IDs de la lista existen en esa revisión salvo `Bent_Over_Dumbbell_Rear_Delt_Raise`; para ese movimiento se usa el equivalente disponible `Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench`, manteniendo el nombre en español solicitado. El grupo muscular se deriva del músculo principal del dataset.
 

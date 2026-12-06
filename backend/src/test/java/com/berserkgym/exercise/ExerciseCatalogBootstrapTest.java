@@ -42,8 +42,10 @@ class ExerciseCatalogBootstrapTest {
                 verify(statement).setString(5, "Barra");
                 verify(statement).setString(6, "BENCH");
                 verify(statement).setString(7, "pecho");
-                verify(statement).setString(eq(11), contains("/exercises/Barbell_Bench_Press_-_Medium_Grip/0.jpg"));
-                verify(statement).setString(eq(12), contains("/exercises/Barbell_Bench_Press_-_Medium_Grip/1.jpg"));
+                verify(statement).setString(eq(10), contains("pecho"));
+                verify(statement).setString(eq(11), contains("Ajusta"));
+                verify(statement).setString(eq(12), contains("/exercises/Barbell_Bench_Press_-_Medium_Grip/0.jpg"));
+                verify(statement).setString(eq(13), contains("/exercises/Barbell_Bench_Press_-_Medium_Grip/1.jpg"));
                 assertThat(catalogLiftKeys(batch))
                         .containsEntry("Barbell_Bench_Press_-_Medium_Grip", "BENCH")
                         .containsEntry("Barbell_Squat", "SQUAT")
@@ -60,7 +62,9 @@ class ExerciseCatalogBootstrapTest {
             } else if (sql.contains("SET name =")) {
                 assertThat(batch.getBatchSize()).isEqualTo(118);
                 verify(statement).setString(1, "Press de banca plano con barra");
-                verify(statement).setString(2, "Barbell_Bench_Press_-_Medium_Grip");
+                verify(statement).setString(eq(2), contains("pecho"));
+                verify(statement).setString(eq(3), contains("Ajusta"));
+                verify(statement).setString(4, "Barbell_Bench_Press_-_Medium_Grip");
             } else if (sql.contains("SET muscle_group =")) {
                 assertThat(batch.getBatchSize()).isEqualTo(118);
                 verify(statement).setString(1, "CHEST");
@@ -140,7 +144,7 @@ class ExerciseCatalogBootstrapTest {
             ArgumentCaptor<String> sourceId = ArgumentCaptor.forClass(String.class);
             ArgumentCaptor<Boolean> rankable = ArgumentCaptor.forClass(Boolean.class);
             verify(row).setString(eq(1), sourceId.capture());
-            verify(row).setBoolean(eq(13), rankable.capture());
+            verify(row).setBoolean(eq(14), rankable.capture());
             rankability.put(sourceId.getValue(), rankable.getValue());
         }
         return rankability;

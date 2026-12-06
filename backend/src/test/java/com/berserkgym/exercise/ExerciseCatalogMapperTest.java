@@ -63,6 +63,8 @@ class ExerciseCatalogMapperTest {
                 String sourceId = (String) item.get("sourceId");
                 assertThat(sourceIds.add(sourceId)).isTrue();
                 assertThat(((java.util.List<?>) item.get("imageUrls"))).hasSize(2);
+                assertThat((String) item.get("description")).isNotBlank();
+                assertThat((java.util.List<?>) item.get("instructions")).hasSizeGreaterThanOrEqualTo(3);
                 assertThat(item.get("equipment")).isNotNull();
                 java.util.List<?> primaryMuscles = (java.util.List<?>) item.get("primaryMuscles");
                 assertThat(primaryMuscles).isNotEmpty();

@@ -29,8 +29,8 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
     private static final int EXPECTED_COUNT = 118;
     private static final String INSERT_SQL = """
             INSERT INTO exercises (source_id, name, muscle_group, mechanic, equipment_type, lift_key, target, body_part,
-                                   secondary_muscles, instructions_es, image_url, image_urls, rankable, active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
+                                   secondary_muscles, description, instructions_es, image_url, image_urls, rankable, active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
             ON CONFLICT (source_id) DO NOTHING
             """;
     private static final String UPDATE_IMAGES_SQL = """
@@ -38,8 +38,13 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             WHERE source_id = ? AND (image_url IS NULL OR image_urls IS NULL)
             """;
     private static final String UPDATE_NAMES_SQL = """
-            UPDATE exercises SET name = ?
-            WHERE source_id = ? AND name IS DISTINCT FROM ?
+            UPDATE exercises SET name = ?,
+                                 description = CASE WHEN description IS NULL OR btrim(description) = ''
+                                                    THEN ? ELSE description END,
+                                 instructions_es = CASE WHEN instructions_es IS NULL OR btrim(instructions_es) = ''
+                                                         THEN ? ELSE instructions_es END
+            WHERE source_id = ? AND (name IS DISTINCT FROM ? OR description IS NULL OR btrim(description) = ''
+                                     OR instructions_es IS NULL OR btrim(instructions_es) = '')
             """;
     private static final String UPDATE_MUSCLE_GROUPS_SQL = """
             UPDATE exercises
@@ -89,10 +94,11 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
                 ps.setString(7, ExerciseCatalogMapper.muscle(item.primaryMuscles().getFirst()));
                 ps.setString(8, item.category());
                 ps.setString(9, item.secondaryMuscles().stream().map(ExerciseCatalogMapper::muscle).reduce((a, b) -> a + "|" + b).orElse(""));
-                ps.setString(10, String.join("\n", item.instructions()));
-                ps.setString(11, imageUrls.isEmpty() ? null : imageUrls.getFirst());
-                ps.setString(12, imageUrls.isEmpty() ? null : String.join("|", imageUrls));
-                ps.setBoolean(13, group != MuscleGroup.CARDIO && !isCardioCategory(item.category()));
+                ps.setString(10, item.description());
+                ps.setString(11, String.join("\n", item.instructions()));
+                ps.setString(12, imageUrls.isEmpty() ? null : imageUrls.getFirst());
+                ps.setString(13, imageUrls.isEmpty() ? null : String.join("|", imageUrls));
+                ps.setBoolean(14, group != MuscleGroup.CARDIO && !isCardioCategory(item.category()));
             }
 
             @Override
@@ -142,8 +148,10 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             public void setValues(PreparedStatement ps, int index) throws SQLException {
                 DatasetExercise item = dataset.get(index);
                 ps.setString(1, item.nameEs());
-                ps.setString(2, item.sourceId());
-                ps.setString(3, item.nameEs());
+                ps.setString(2, item.description());
+                ps.setString(3, String.join("\n", item.instructions()));
+                ps.setString(4, item.sourceId());
+                ps.setString(5, item.nameEs());
             }
 
             @Override
@@ -199,6 +207,9 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
                     + dataset.size() + " de " + EXPECTED_COUNT);
         }
         if (dataset.stream().anyMatch(item -> item.nameEs() == null || item.nameEs().isBlank()
+                || item.description() == null || item.description().isBlank()
+                || item.instructions() == null || item.instructions().size() < 3
+                || item.instructions().stream().anyMatch(String::isBlank)
                 || item.primaryMuscles() == null || item.primaryMuscles().isEmpty()
                 || item.imageUrls() == null || item.imageUrls().size() != 2)) {
             throw new IllegalStateException("El catálogo contiene ejercicios incompletos");
@@ -211,5 +222,5 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
 
     private record DatasetExercise(String sourceId, String name, String nameEs, String category, String equipment,
                                    String mechanic, List<String> primaryMuscles, List<String> secondaryMuscles,
-                                   List<String> instructions, List<String> imageUrls) {}
+                                   String description, List<String> instructions, List<String> imageUrls) {}
 }
