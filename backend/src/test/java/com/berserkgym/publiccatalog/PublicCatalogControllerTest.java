@@ -8,6 +8,7 @@ import com.berserkgym.exercise.Exercise;
 import com.berserkgym.exercise.ExerciseController;
 import com.berserkgym.exercise.ExerciseDto;
 import com.berserkgym.exercise.ExerciseRepository;
+import com.berserkgym.exercise.ExerciseSummaryProjection;
 import com.berserkgym.exercise.ExerciseVideoTranscoder;
 import com.berserkgym.exercise.MuscleGroup;
 import com.berserkgym.exercise.Mechanic;
@@ -27,14 +28,13 @@ class PublicCatalogControllerTest {
     @Test
     void exercisesReturnAReadableAnonymousDto() {
         ExerciseRepository exercises = mock(ExerciseRepository.class);
-        Exercise exercise = new Exercise();
-        exercise.setId(9L);
-        exercise.setName("Press banca");
-        exercise.setMuscleGroup(MuscleGroup.CHEST);
-        exercise.setMechanic(Mechanic.COMPOUND);
-        exercise.setEquipmentType("Barra");
-        exercise.setActive(true);
-        when(exercises.findAllActiveWithEquipment()).thenReturn(List.of(exercise));
+        ExerciseSummaryProjection exercise = mock(ExerciseSummaryProjection.class);
+        when(exercise.getId()).thenReturn(9L);
+        when(exercise.getName()).thenReturn("Press banca");
+        when(exercise.getMuscleGroup()).thenReturn(MuscleGroup.CHEST);
+        when(exercise.getMechanic()).thenReturn(Mechanic.COMPOUND);
+        when(exercise.getEquipmentType()).thenReturn("Barra");
+        when(exercises.findActiveSummaries()).thenReturn(List.of(exercise));
 
         ExerciseController controller = new ExerciseController(exercises,
                 mock(EquipmentRepository.class), mock(StoryMediaStorage.class), mock(ExerciseVideoTranscoder.class));

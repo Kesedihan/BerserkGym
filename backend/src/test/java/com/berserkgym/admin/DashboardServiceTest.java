@@ -8,7 +8,9 @@ import static org.mockito.Mockito.when;
 
 import com.berserkgym.access.AccessLogRepository;
 import com.berserkgym.admin.DashboardService.Dashboard;
+import com.berserkgym.common.MonthlyRevenueProjection;
 import com.berserkgym.equipment.EquipmentRepository;
+import com.berserkgym.equipment.MaintenanceCostTotalsProjection;
 import com.berserkgym.equipment.MaintenanceRecordRepository;
 import com.berserkgym.subscription.PaymentRepository;
 import com.berserkgym.subscription.SubscriptionService;
@@ -39,16 +41,16 @@ class DashboardServiceTest {
 
         when(payments.sumBetween(any(Instant.class), any(Instant.class))).thenReturn(new BigDecimal("100.00"));
         when(manualPayments.sumBetween(any(Instant.class), any(Instant.class))).thenReturn(new BigDecimal("25.00"));
-        List<PaymentRepository.RevenueEntry> history = List.of(
-                revenue("2024-01-03T12:00:00Z", "100.25"),
-                revenue("2024-01-28T12:00:00Z", "19.75"),
-                revenue("2026-11-15T12:00:00Z", "85.50"));
-        when(payments.findRevenueHistoryBefore(any(Instant.class))).thenReturn(history);
-        List<ManualPaymentRepository.RevenueEntry> manualHistory = List.of(
-                manualRevenue("2024-01-30T12:00:00Z", "20.00"),
-                manualRevenue("2026-11-25T12:00:00Z", "14.50"));
-        when(manualPayments.findRevenueHistoryBefore(any(Instant.class))).thenReturn(manualHistory);
-        when(maintenance.findStartedBetween(any(Instant.class), any(Instant.class))).thenReturn(List.of());
+        List<MonthlyRevenueProjection> history = List.of(
+                revenue("2024-01", "120.00"), revenue("2026-11", "85.50"));
+        List<MonthlyRevenueProjection> manualHistory = List.of(
+                manualRevenue("2024-01", "20.00"), manualRevenue("2026-11", "14.50"));
+        when(payments.findMonthlyRevenueBefore(any(Instant.class), any())).thenReturn(history);
+        when(manualPayments.findMonthlyRevenueBefore(any(Instant.class), any())).thenReturn(manualHistory);
+        MaintenanceCostTotalsProjection costTotals = mock(MaintenanceCostTotalsProjection.class);
+        when(costTotals.getCost()).thenReturn(BigDecimal.ZERO);
+        when(costTotals.getPaid()).thenReturn(BigDecimal.ZERO);
+        when(maintenance.costTotalsStartedBetween(any(Instant.class), any(Instant.class))).thenReturn(costTotals);
         when(subscriptions.threshold()).thenReturn(7);
         when(users.countByRoleInAndPlanExpiresAtGreaterThanEqual(anyList(), any(LocalDate.class))).thenReturn(0L);
         when(users.countByRoleInAndPlanExpiresAtBetween(anyList(), any(LocalDate.class), any(LocalDate.class))).thenReturn(0L);
@@ -69,16 +71,16 @@ class DashboardServiceTest {
         assertEquals(0.0, dashboard.revenueByMonth().get(35).value(), 0.001);
     }
 
-    private static PaymentRepository.RevenueEntry revenue(String paidAt, String amount) {
-        PaymentRepository.RevenueEntry entry = mock(PaymentRepository.RevenueEntry.class);
-        when(entry.getPaidAt()).thenReturn(Instant.parse(paidAt));
+    private static MonthlyRevenueProjection revenue(String month, String amount) {
+        MonthlyRevenueProjection entry = mock(MonthlyRevenueProjection.class);
+        when(entry.getMonth()).thenReturn(month);
         when(entry.getAmount()).thenReturn(new BigDecimal(amount));
         return entry;
     }
 
-    private static ManualPaymentRepository.RevenueEntry manualRevenue(String paidAt, String amount) {
-        ManualPaymentRepository.RevenueEntry entry = mock(ManualPaymentRepository.RevenueEntry.class);
-        when(entry.getPaidAt()).thenReturn(Instant.parse(paidAt));
+    private static MonthlyRevenueProjection manualRevenue(String month, String amount) {
+        MonthlyRevenueProjection entry = mock(MonthlyRevenueProjection.class);
+        when(entry.getMonth()).thenReturn(month);
         when(entry.getAmount()).thenReturn(new BigDecimal(amount));
         return entry;
     }

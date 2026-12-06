@@ -1,7 +1,10 @@
 package com.berserkgym.exercise;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.berserkgym.equipment.EquipmentStatus;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -30,5 +33,26 @@ class ExerciseDtoTest {
         exercise.setVideoPath("exercise-videos/42.mp4");
 
         assertThat(ExerciseDto.of(exercise).videoUrl()).isEqualTo("exercises/42/video");
+    }
+
+    @Test
+    void mapsTheLightweightCatalogProjectionToTheExistingSummaryShape() {
+        ExerciseSummaryProjection row = mock(ExerciseSummaryProjection.class);
+        when(row.getId()).thenReturn(42L);
+        when(row.getName()).thenReturn("Press banca");
+        when(row.getEquipmentStatus()).thenReturn(EquipmentStatus.AVAILABLE);
+        when(row.getAvailable()).thenReturn(true);
+        when(row.getHasVideoPath()).thenReturn(true);
+        when(row.getImageUrl()).thenReturn("https://example.test/press.jpg");
+        when(row.getImageUrls()).thenReturn("https://example.test/press.jpg|https://example.test/side.jpg");
+
+        ExerciseDto summary = ExerciseDto.summary(row);
+
+        assertThat(summary.id()).isEqualTo(42L);
+        assertThat(summary.instructionsEs()).isNull();
+        assertThat(summary.videoUrl()).isEqualTo("exercises/42/video");
+        assertThat(summary.imageUrls()).containsExactly(
+                "https://example.test/press.jpg", "https://example.test/side.jpg");
+        assertThat(summary.available()).isTrue();
     }
 }

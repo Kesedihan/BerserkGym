@@ -16,6 +16,11 @@ public interface MaintenanceRecordRepository extends JpaRepository<MaintenanceRe
     @Query("select m from MaintenanceRecord m where m.closedAt is null")
     List<MaintenanceRecord> findOpen();
 
-    @Query("select m from MaintenanceRecord m where m.startedAt >= :from and m.startedAt < :to")
-    List<MaintenanceRecord> findStartedBetween(@Param("from") Instant from, @Param("to") Instant to);
+    @Query(value = """
+            select coalesce(sum(coalesce(actual_cost, estimated_cost)), 0) as cost,
+                   coalesce(sum(case when paid then coalesce(actual_cost, estimated_cost) else 0 end), 0) as paid
+            from maintenance_records
+            where started_at >= :from and started_at < :to
+            """, nativeQuery = true)
+    MaintenanceCostTotalsProjection costTotalsStartedBetween(@Param("from") Instant from, @Param("to") Instant to);
 }

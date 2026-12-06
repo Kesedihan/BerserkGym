@@ -67,12 +67,11 @@ public class ExerciseController {
                                   @RequestParam(required = false) String equipmentType,
                                   @RequestParam(defaultValue = "ALL") Availability status,
                                   @RequestParam(required = false) String q) {
-        return exercises.findAllActiveWithEquipment().stream()
+        return exercises.findActiveSummaries().stream()
                 .filter(e -> muscle == null || e.getMuscleGroup() == muscle)
                 .filter(e -> equipmentType == null || equipmentType.isBlank() || e.getEquipmentType().equalsIgnoreCase(equipmentType))
-                .filter(e -> status == Availability.ALL || (status == Availability.AVAILABLE) == e.isAvailable())
-                .filter(e -> FuzzyTextSearch.matches(q, e.getName(), e.getEquipmentType(), e.getTarget(),
-                        e.getEquipment() == null ? null : e.getEquipment().getCode()))
+                .filter(e -> status == Availability.ALL || (status == Availability.AVAILABLE) == e.getAvailable())
+                .filter(e -> FuzzyTextSearch.matches(q, e.getName(), e.getEquipmentType(), e.getTarget(), e.getEquipmentCode()))
                 .map(ExerciseDto::summary)
                 .toList();
     }
@@ -80,9 +79,8 @@ public class ExerciseController {
     @GetMapping("/api/exercises/filters")
     @Transactional(readOnly = true)
     public ExerciseFilters filters() {
-        var all = exercises.findAllActiveWithEquipment();
         return new ExerciseFilters(List.of(MuscleGroup.values()),
-                all.stream().map(Exercise::getEquipmentType).distinct().sorted().toList());
+                exercises.findActiveEquipmentTypes().stream().sorted().toList());
     }
 
     @GetMapping("/api/exercises/{id}")

@@ -3,9 +3,8 @@ package com.berserkgym.admin;
 import com.berserkgym.access.AccessLogRepository;
 import com.berserkgym.equipment.EquipmentRepository;
 import com.berserkgym.equipment.EquipmentStatus;
-import com.berserkgym.equipment.MaintenanceRecord;
+import com.berserkgym.equipment.MaintenanceCostTotalsProjection;
 import com.berserkgym.equipment.MaintenanceRecordRepository;
-import com.berserkgym.admin.ManualPaymentRepository.RevenueEntry;
 import com.berserkgym.subscription.PaymentRepository;
 import com.berserkgym.subscription.SubscriptionService;
 import com.berserkgym.user.Role;
@@ -16,9 +15,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,8 +64,6 @@ public class DashboardService {
                             List<MonthValue> registrationsByMonth, List<MonthValue> revenueByMonth, Heatmap attendance,
                             long equipmentAvailable, long equipmentTotal) {}
 
-    private record RevenuePoint(Instant paidAt, BigDecimal amount) {}
-
     @Transactional(readOnly = true)
     public Dashboard dashboard(YearMonth month, LocalDate weekStart) {
         ZoneId zone = clock.getZone();
@@ -78,10 +73,9 @@ public class DashboardService {
         Instant to = m.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
 
         BigDecimal revenue = payments.sumBetween(from, to).add(manualPayments.sumBetween(from, to));
-        List<MaintenanceRecord> records = maintenance.findStartedBetween(from, to);
-        BigDecimal cost = records.stream().map(MaintenanceRecord::effectiveCost).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal paid = records.stream().filter(MaintenanceRecord::isPaid).map(MaintenanceRecord::effectiveCost)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        MaintenanceCostTotalsProjection maintenanceTotals = maintenance.costTotalsStartedBetween(from, to);
+        BigDecimal cost = maintenanceTotals.getCost();
+        BigDecimal paid = maintenanceTotals.getPaid();
 
         int threshold = subscriptions.threshold();
         List<Role> athleteRoles = List.of(Role.USER, Role.TRAINER);
@@ -101,16 +95,11 @@ public class DashboardService {
             registrations.add(new MonthValue(ym, regs.getOrDefault(ym, 0L)));
         }
         Instant nextMonth = current.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
-        Stream<RevenuePoint> revenueEntries = Stream.concat(
-                payments.findRevenueHistoryBefore(nextMonth).stream()
-                        .map(entry -> new RevenuePoint(entry.getPaidAt(), entry.getAmount())),
-                manualPayments.findRevenueHistoryBefore(nextMonth).stream()
-                        .map(entry -> new RevenuePoint(entry.getPaidAt(), entry.getAmount())));
-        Map<YearMonth, BigDecimal> rev = revenueEntries
-                .collect(Collectors.groupingBy(
-                        entry -> YearMonth.from(entry.paidAt().atZone(zone)),
-                        Collectors.mapping(RevenuePoint::amount,
-                                Collectors.reducing(BigDecimal.ZERO, BigDecimal::add))));
+        Map<YearMonth, BigDecimal> rev = new java.util.TreeMap<>();
+        payments.findMonthlyRevenueBefore(nextMonth, zone.getId()).forEach(entry ->
+                rev.merge(YearMonth.parse(entry.getMonth()), entry.getAmount(), BigDecimal::add));
+        manualPayments.findMonthlyRevenueBefore(nextMonth, zone.getId()).forEach(entry ->
+                rev.merge(YearMonth.parse(entry.getMonth()), entry.getAmount(), BigDecimal::add));
         List<MonthValue> revenueByMonth = new ArrayList<>();
         YearMonth firstRevenueMonth = rev.keySet().stream().min(YearMonth::compareTo).orElse(current);
         for (YearMonth ym = firstRevenueMonth; !ym.isAfter(current); ym = ym.plusMonths(1)) {
@@ -163,7 +152,4 @@ public class DashboardService {
                 peak == 0 ? null : slots.get(peakSlot), peak, total);
     }
 
-    static <T> Function<T, T> id() {
-        return Function.identity();
-    }
 }
