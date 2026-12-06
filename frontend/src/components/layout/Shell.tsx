@@ -1,4 +1,4 @@
-import { Award, BarChart3, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, Trophy, User, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { Award, BarChart3, Dumbbell, Home, LayoutGrid, LogOut, ScanLine, Settings, Shield, Trophy, User, Users, Wallet, Wrench, type LucideIcon } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth-store';
 import { useLogout } from '@/lib/use-logout';
@@ -50,6 +50,7 @@ export const RECEPTION_NAV: NavItem[] = [
 ];
 
 export const RECEPTION_TOOLS: NavItem[] = [
+  { to: '/admin/manual-members', label: 'Ventas sin cuenta', icon: Wallet },
   { to: '/admin/medals', label: 'Medallas', icon: Award },
 ];
 

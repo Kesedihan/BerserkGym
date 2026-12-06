@@ -71,6 +71,9 @@ export default function DashboardPage() {
         <Button block icon={<ScanLine className="size-5" />} onClick={() => navigate('/admin/access')}>
           Control de acceso
         </Button>
+        <Button variant="secondary" block icon={<Wallet className="size-5" />} onClick={() => navigate('/admin/manual-members')}>
+          Ventas sin cuenta
+        </Button>
         {data.expiringSoon > 0 && (
           <Button variant="secondary" block onClick={() => navigate('/admin/users?status=EXPIRING')}>
             Ver {data.expiringSoon} planes por vencer

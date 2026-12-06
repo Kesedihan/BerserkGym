@@ -1,0 +1,2 @@
+ALTER TABLE exercises
+    ALTER COLUMN source_id TYPE VARCHAR(100);

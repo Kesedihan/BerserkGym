@@ -439,6 +439,20 @@ export const useNotes = () => useQuery({ queryKey: ['admin', 'notes'], queryFn: 
 export const useMembershipPricing = (enabled = true) =>
   useQuery({ queryKey: ['admin', 'pricing'], queryFn: () => get<T.MembershipPricing>('/admin/pricing'), enabled });
 
+export const useManualMembers = (q: string, page: number) =>
+  useQuery({
+    queryKey: ['admin', 'manual-members', q, page],
+    queryFn: () => get<T.Page<T.ManualMemberView>>('/admin/manual-members', { q: q || undefined, page, size: 20 }),
+    placeholderData: keepPreviousData,
+  });
+
+export const useManualMemberPayments = (id: number | undefined) =>
+  useQuery({
+    queryKey: ['admin', 'manual-member-payments', id],
+    queryFn: () => get<T.ManualPaymentView[]>(`/admin/manual-members/${id}/payments`),
+    enabled: id !== undefined,
+  });
+
 export const useMotivationalMessages = (page: number, q: string, active?: boolean) =>
   useQuery({
     queryKey: ['admin', 'motivations', page, q, active],

@@ -68,6 +68,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/admin/users/*/renew", "/api/admin/users/*/remind",
                                 "/api/admin/users/remind")
                         .hasAnyRole("ADMIN", "RECEPTION")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/manual-members", "/api/admin/manual-members/**")
+                        .hasAnyRole("ADMIN", "RECEPTION")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/manual-members", "/api/admin/manual-members/*/payments")
+                        .hasAnyRole("ADMIN", "RECEPTION")
                         .requestMatchers(HttpMethod.GET, "/api/admin/whatsapp/reminder-template")
                         .hasAnyRole("ADMIN", "RECEPTION")
                         .requestMatchers(HttpMethod.PUT, "/api/admin/whatsapp/reminder-template")

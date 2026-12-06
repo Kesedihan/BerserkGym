@@ -5,8 +5,8 @@ import com.berserkgym.equipment.EquipmentRepository;
 import com.berserkgym.equipment.EquipmentStatus;
 import com.berserkgym.equipment.MaintenanceRecord;
 import com.berserkgym.equipment.MaintenanceRecordRepository;
+import com.berserkgym.admin.ManualPaymentRepository.RevenueEntry;
 import com.berserkgym.subscription.PaymentRepository;
-import com.berserkgym.subscription.PaymentRepository.RevenueEntry;
 import com.berserkgym.subscription.SubscriptionService;
 import com.berserkgym.user.Role;
 import com.berserkgym.user.UserRepository;
@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +32,8 @@ public class DashboardService {
     public static final int SLOTS = 8;
 
     private final PaymentRepository payments;
+    private final ManualPaymentRepository manualPayments;
+    private final ManualMemberRepository manualMembers;
     private final MaintenanceRecordRepository maintenance;
     private final UserRepository users;
     private final AccessLogRepository accessLogs;
@@ -38,10 +41,13 @@ public class DashboardService {
     private final SubscriptionService subscriptions;
     private final Clock clock;
 
-    public DashboardService(PaymentRepository payments, MaintenanceRecordRepository maintenance, UserRepository users,
-                            AccessLogRepository accessLogs, EquipmentRepository equipment, SubscriptionService subscriptions,
-                            Clock clock) {
+    public DashboardService(PaymentRepository payments, ManualPaymentRepository manualPayments,
+                            ManualMemberRepository manualMembers, MaintenanceRecordRepository maintenance,
+                            UserRepository users, AccessLogRepository accessLogs, EquipmentRepository equipment,
+                            SubscriptionService subscriptions, Clock clock) {
         this.payments = payments;
+        this.manualPayments = manualPayments;
+        this.manualMembers = manualMembers;
         this.maintenance = maintenance;
         this.users = users;
         this.accessLogs = accessLogs;
@@ -61,6 +67,8 @@ public class DashboardService {
                             List<MonthValue> registrationsByMonth, List<MonthValue> revenueByMonth, Heatmap attendance,
                             long equipmentAvailable, long equipmentTotal) {}
 
+    private record RevenuePoint(Instant paidAt, BigDecimal amount) {}
+
     @Transactional(readOnly = true)
     public Dashboard dashboard(YearMonth month, LocalDate weekStart) {
         ZoneId zone = clock.getZone();
@@ -69,7 +77,7 @@ public class DashboardService {
         Instant from = m.atDay(1).atStartOfDay(zone).toInstant();
         Instant to = m.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
 
-        BigDecimal revenue = payments.sumBetween(from, to);
+        BigDecimal revenue = payments.sumBetween(from, to).add(manualPayments.sumBetween(from, to));
         List<MaintenanceRecord> records = maintenance.findStartedBetween(from, to);
         BigDecimal cost = records.stream().map(MaintenanceRecord::effectiveCost).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal paid = records.stream().filter(MaintenanceRecord::isPaid).map(MaintenanceRecord::effectiveCost)
@@ -77,8 +85,10 @@ public class DashboardService {
 
         int threshold = subscriptions.threshold();
         List<Role> athleteRoles = List.of(Role.USER, Role.TRAINER);
-        long upToDate = users.countByRoleInAndPlanExpiresAtGreaterThanEqual(athleteRoles, today);
-        long expiring = users.countByRoleInAndPlanExpiresAtBetween(athleteRoles, today, today.plusDays(threshold));
+        long upToDate = users.countByRoleInAndPlanExpiresAtGreaterThanEqual(athleteRoles, today)
+                + manualMembers.countByPlanExpiresAtGreaterThanEqual(today);
+        long expiring = users.countByRoleInAndPlanExpiresAtBetween(athleteRoles, today, today.plusDays(threshold))
+                + manualMembers.countByPlanExpiresAtBetween(today, today.plusDays(threshold));
 
         // Altas por mes (últimos 12 meses) e ingresos de todo el histórico.
         YearMonth current = YearMonth.from(today);
@@ -91,10 +101,15 @@ public class DashboardService {
             registrations.add(new MonthValue(ym, regs.getOrDefault(ym, 0L)));
         }
         Instant nextMonth = current.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
-        Map<YearMonth, BigDecimal> rev = payments.findRevenueHistoryBefore(nextMonth).stream()
+        Stream<RevenuePoint> revenueEntries = Stream.concat(
+                payments.findRevenueHistoryBefore(nextMonth).stream()
+                        .map(entry -> new RevenuePoint(entry.getPaidAt(), entry.getAmount())),
+                manualPayments.findRevenueHistoryBefore(nextMonth).stream()
+                        .map(entry -> new RevenuePoint(entry.getPaidAt(), entry.getAmount())));
+        Map<YearMonth, BigDecimal> rev = revenueEntries
                 .collect(Collectors.groupingBy(
-                        entry -> YearMonth.from(entry.getPaidAt().atZone(zone)),
-                        Collectors.mapping(RevenueEntry::getAmount,
+                        entry -> YearMonth.from(entry.paidAt().atZone(zone)),
+                        Collectors.mapping(RevenuePoint::amount,
                                 Collectors.reducing(BigDecimal.ZERO, BigDecimal::add))));
         List<MonthValue> revenueByMonth = new ArrayList<>();
         YearMonth firstRevenueMonth = rev.keySet().stream().min(YearMonth::compareTo).orElse(current);

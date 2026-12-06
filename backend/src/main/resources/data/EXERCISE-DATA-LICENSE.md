@@ -37,14 +37,15 @@ by `NOTICE.md` in this repository — NOT by the MIT license above. Cloning this
 repository does not grant you any license to the media; obtain your own from
 Gym visual.
 
-## Supplementary photos from Free Exercise DB
+## Exercise metadata and photos from Free Exercise DB
 
-For exact-name matches only, the catalog references photos from
+The curated exercise IDs, English names, equipment, mechanics, primary and
+secondary muscle metadata, and image paths are based on
 [`yuhonas/free-exercise-db`](https://github.com/yuhonas/free-exercise-db) at
 revision `f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5`. The repository's
 [`LICENSE.md`](https://github.com/yuhonas/free-exercise-db/blob/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/LICENSE.md)
-dedicates its contents to the public domain under the Unlicense, and its README
-explicitly permits using the JSON and images locally or via GitHub-hosted URLs.
-Only the image paths are used; its English exercise instructions are not
-imported. Images are loaded from the pinned GitHub revision and are not
-redistributed in this repository.
+dedicates its contents to the public domain under the Unlicense. The Spanish
+display names are from the project catalog selection. The English exercise
+instructions are not imported. Images are loaded from the pinned GitHub
+revision and are referenced remotely rather than redistributed in this
+repository.

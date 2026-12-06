@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ExerciseCatalogBootstrap implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ExerciseCatalogBootstrap.class);
-    private static final int EXPECTED_COUNT = 1324;
+    private static final int EXPECTED_COUNT = 72;
     private static final String INSERT_SQL = """
             INSERT INTO exercises (source_id, name, muscle_group, mechanic, equipment_type, lift_key, target, body_part,
                                    secondary_muscles, instructions_es, image_url, image_urls, rankable, active)
@@ -46,12 +47,10 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             WHERE source_id = ? AND muscle_group IS DISTINCT FROM ?
             """;
 
-    private final ExerciseRepository exercises;
     private final JdbcTemplate jdbc;
     private final JsonMapper objectMapper;
 
-    public ExerciseCatalogBootstrap(ExerciseRepository exercises, JdbcTemplate jdbc, JsonMapper objectMapper) {
-        this.exercises = exercises;
+    public ExerciseCatalogBootstrap(JdbcTemplate jdbc, JsonMapper objectMapper) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
     }
@@ -59,21 +58,14 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        long imported = exercises.countBySourceIdIsNotNull();
         List<DatasetExercise> dataset = readDataset();
-        if (imported < EXPECTED_COUNT) {
-            importExercises(dataset);
-            long total = exercises.countBySourceIdIsNotNull();
-            if (total < EXPECTED_COUNT) {
-                throw new IllegalStateException("El catálogo quedó incompleto: " + total + " de " + EXPECTED_COUNT);
-            }
-            log.info("Catálogo de ejercicios disponible desde exercises-dataset: {} ejercicios", total);
-        } else {
-            log.info("Catálogo externo ya presente: {} ejercicios", imported);
-        }
+        deactivateRemovedExercises(dataset);
+        importExercises(dataset);
         updateNames(dataset);
         updateMuscleGroups(dataset);
         updateMissingImages(dataset);
+        activateSelectedExercises(dataset);
+        log.info("Catálogo de ejercicios disponible desde free-exercise-db: {} ejercicios", dataset.size());
     }
 
     private void importExercises(List<DatasetExercise> dataset) {
@@ -81,16 +73,16 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             @Override
             public void setValues(PreparedStatement ps, int index) throws SQLException {
                 DatasetExercise item = dataset.get(index);
-                MuscleGroup group = ExerciseCatalogMapper.muscleGroup(item.category(), item.target());
+                MuscleGroup group = ExerciseCatalogMapper.muscleGroupForPrimaryMuscle(item.primaryMuscles().getFirst());
                 List<String> imageUrls = imageUrls(item);
                 ps.setString(1, item.sourceId());
                 ps.setString(2, item.nameEs());
                 ps.setString(3, group.name());
-                ps.setString(4, Mechanic.UNKNOWN.name());
-                ps.setString(5, ExerciseCatalogMapper.equipment(item.equipment()));
+                ps.setString(4, ExerciseCatalogMapper.mechanic(item.mechanic()).name());
+                ps.setString(5, ExerciseCatalogMapper.equipment(item.equipment(), item.sourceId()));
                 var liftKey = ExerciseCatalogMapper.liftKey(item.sourceId());
                 ps.setString(6, liftKey == null ? null : liftKey.name());
-                ps.setString(7, ExerciseCatalogMapper.muscle(item.target()));
+                ps.setString(7, ExerciseCatalogMapper.muscle(item.primaryMuscles().getFirst()));
                 ps.setString(8, item.category());
                 ps.setString(9, item.secondaryMuscles().stream().map(ExerciseCatalogMapper::muscle).reduce((a, b) -> a + "|" + b).orElse(""));
                 ps.setString(10, String.join("\n", item.instructions()));
@@ -104,6 +96,19 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
                 return dataset.size();
             }
         });
+    }
+
+    private void deactivateRemovedExercises(List<DatasetExercise> dataset) {
+        Object[] sourceIds = dataset.stream().map(DatasetExercise::sourceId).toArray();
+        String placeholders = String.join(",", Collections.nCopies(sourceIds.length, "?"));
+        jdbc.update("UPDATE exercises SET active = FALSE WHERE source_id IS NOT NULL AND source_id NOT IN ("
+                + placeholders + ")", sourceIds);
+    }
+
+    private void activateSelectedExercises(List<DatasetExercise> dataset) {
+        Object[] sourceIds = dataset.stream().map(DatasetExercise::sourceId).toArray();
+        String placeholders = String.join(",", Collections.nCopies(sourceIds.length, "?"));
+        jdbc.update("UPDATE exercises SET active = TRUE WHERE source_id IN (" + placeholders + ")", sourceIds);
     }
 
     private void updateMissingImages(List<DatasetExercise> dataset) {
@@ -149,7 +154,7 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             @Override
             public void setValues(PreparedStatement ps, int index) throws SQLException {
                 DatasetExercise item = dataset.get(index);
-                String group = ExerciseCatalogMapper.muscleGroup(item.category(), item.target()).name();
+                String group = ExerciseCatalogMapper.muscleGroupForPrimaryMuscle(item.primaryMuscles().getFirst()).name();
                 ps.setString(1, group);
                 ps.setString(2, group);
                 ps.setBoolean(3, !MuscleGroup.CARDIO.name().equals(group));
@@ -183,12 +188,18 @@ public class ExerciseCatalogBootstrap implements ApplicationRunner {
             throw new IllegalStateException("El catálogo de ejercicios está incompleto: "
                     + dataset.size() + " de " + EXPECTED_COUNT);
         }
-        if (dataset.stream().anyMatch(item -> item.nameEs() == null || item.nameEs().isBlank())) {
-            throw new IllegalStateException("El catálogo contiene ejercicios sin nombre en español");
+        if (dataset.stream().anyMatch(item -> item.nameEs() == null || item.nameEs().isBlank()
+                || item.primaryMuscles() == null || item.primaryMuscles().isEmpty()
+                || item.imageUrls() == null || item.imageUrls().size() != 2)) {
+            throw new IllegalStateException("El catálogo contiene ejercicios incompletos");
+        }
+        if (dataset.stream().map(DatasetExercise::sourceId).distinct().count() != EXPECTED_COUNT) {
+            throw new IllegalStateException("El catálogo contiene identificadores duplicados");
         }
         return dataset;
     }
 
-    private record DatasetExercise(String sourceId, String name, String nameEs, String category, String equipment, String target,
-                                   List<String> secondaryMuscles, List<String> instructions, List<String> imageUrls) {}
+    private record DatasetExercise(String sourceId, String name, String nameEs, String category, String equipment,
+                                   String mechanic, List<String> primaryMuscles, List<String> secondaryMuscles,
+                                   List<String> instructions, List<String> imageUrls) {}
 }

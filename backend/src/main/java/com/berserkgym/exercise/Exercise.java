@@ -55,7 +55,7 @@ public class Exercise {
     @Column(name = "image_urls", columnDefinition = "TEXT")
     private String imageUrls;
 
-    @Column(name = "source_id", length = 20)
+    @Column(name = "source_id", length = 100)
     private String sourceId;
 
     @Column(name = "body_part", length = 80)

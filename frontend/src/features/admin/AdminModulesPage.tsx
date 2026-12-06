@@ -1,4 +1,4 @@
-import { Award, BarChart3, Dumbbell, ScanLine, Settings, Trophy, Users, Wrench } from 'lucide-react';
+import { Award, BarChart3, Dumbbell, ScanLine, Settings, Trophy, Users, Wallet, Wrench } from 'lucide-react';
 import { AdminHeader } from '@/components/layout/AppHeader';
 import { Card, PageTitle } from '@/components/ui';
 import { AdminMenu } from './AdminMenu';
@@ -8,6 +8,7 @@ const MODULES = [
     title: 'Operación del gimnasio',
     items: [
       { title: 'Socios', description: 'Usuarios, perfiles y membresías.', path: '/admin/users', Icon: Users },
+      { title: 'Ventas sin cuenta', description: 'Registrar socios presenciales, planes y pagos.', path: '/admin/manual-members', Icon: Wallet },
       { title: 'Accesos', description: 'Validar entradas y consultar actividad.', path: '/admin/access', Icon: ScanLine },
       { title: 'Equipos', description: 'Inventario y mantenimiento.', path: '/admin/equipment', Icon: Wrench },
     ],

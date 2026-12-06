@@ -14,6 +14,7 @@ export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDA
 export type GoalType = 'VOLUME_KG' | 'DAYS_TRAINED' | 'ONE_RM' | 'CONSECUTIVE_ATTENDANCE';
 export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER';
 export type MembershipTerm = 'DAY' | 'WEEK' | 'FORTNIGHT' | 'MONTH' | 'CUSTOM';
+export type SaleOrigin = 'WALK_IN' | 'REFERRAL' | 'WHATSAPP' | 'SOCIAL_MEDIA' | 'OTHER';
 export type AccessMode = 'STATIC_VENUE' | 'PERSONAL_USER';
 
 export interface AccessConfig {
@@ -650,6 +651,50 @@ export interface Dashboard {
   attendance: Heatmap;
   equipmentAvailable: number;
   equipmentTotal: number;
+}
+
+export interface ManualMemberView {
+  id: number;
+  fullName: string;
+  phone: string;
+  planName: string;
+  fee: number;
+  term: MembershipTerm;
+  expiresAt: string;
+  daysLeft: number;
+  status: SubscriptionStatus;
+  updatedAt: string;
+}
+
+export interface ManualPaymentView {
+  id: number;
+  planName: string;
+  amount: number;
+  term: MembershipTerm;
+  method: PaymentMethod;
+  origin: SaleOrigin;
+  reference: string;
+  previousExpiry: string | null;
+  periodStart: string;
+  periodEnd: string;
+  registeredBy: string | null;
+  paidAt: string;
+}
+
+export interface ManualSaleResult {
+  member: ManualMemberView;
+  payment: ManualPaymentView;
+}
+
+export interface ManualSaleInput {
+  fullName?: string;
+  phone?: string;
+  term: MembershipTerm;
+  planName?: string;
+  price?: number;
+  durationDays?: number;
+  method: PaymentMethod;
+  origin: SaleOrigin;
 }
 
 export interface Page<T> {

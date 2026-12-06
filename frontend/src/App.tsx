@@ -36,6 +36,7 @@ const PublicProfilePage = lazy(() => import('./features/profile/PublicProfilePag
 // Administración
 const DashboardPage = lazy(() => import('./features/admin/DashboardPage'));
 const UsersPage = lazy(() => import('./features/admin/UsersPage'));
+const ManualMembersPage = lazy(() => import('./features/admin/ManualMembersPage'));
 const UserDetailPage = lazy(() => import('./features/admin/UserDetailPage'));
 const RenewalSuccessPage = lazy(() => import('./features/admin/RenewalSuccessPage'));
 const AccessPage = lazy(() => import('./features/admin/AccessPage'));
@@ -184,6 +185,7 @@ export function App() {
           <Route path="admin" element={<RequireRoles roles={['ADMIN', 'TRAINER', 'RECEPTION']}><StaffShell /></RequireRoles>}>
             <Route index element={<StaffLanding />} />
             <Route path="users" element={<UsersPage />} />
+            <Route path="manual-members" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><ManualMembersPage /></RequireRoles>} />
               <Route path="users/new" element={<RequireRoles roles={['ADMIN']}><RegisterPage adminMode /></RequireRoles>} />
             <Route path="users/:id" element={<UserDetailPage />} />
             <Route path="users/:id/renewed" element={<RequireRoles roles={['ADMIN', 'RECEPTION']}><RenewalSuccessPage /></RequireRoles>} />
