@@ -16,7 +16,7 @@ import {
 import { Avatar, Button, ErrorBox, Input, Sheet, Spinner } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
-import { compressImageFile } from '@/lib/image-upload';
+import { compressImageFile, IMAGE_FILE_ACCEPT, isSupportedImageFile } from '@/lib/image-upload';
 import type { ProfileConnectionType, StoryCollection, UserSummary } from '@/types/api';
 
 export function ProfileConnectionsSheet({
@@ -181,25 +181,19 @@ export function ProfileStories({
 
   const chooseFile = async (selectedFile: File | undefined) => {
     if (!selectedFile) return;
-    if (selectedFile.size > 30 * 1024 * 1024) {
-      setFileError('El archivo no puede superar 30 MB.');
-      return;
-    }
-    const supported = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!supported.includes(selectedFile.type)) {
-      setFileError('Usa una foto JPG, PNG o WebP.');
+    if (!isSupportedImageFile(selectedFile)) {
+      setFileError('Usa una foto JPG, PNG, WebP, HEIF o RAW compatible.');
       return;
     }
     setFile(null);
     setIsProcessingImage(true);
     try {
-      const webp = await compressImageFile(selectedFile, {
+      const optimizedFile = await compressImageFile(selectedFile, {
         maxBytes: 8_000_000,
         maxDimension: 1920,
-        maxFileBytes: 30_000_000,
       });
       setFileError(null);
-      setFile(webp);
+      setFile(optimizedFile);
     } catch (cause) {
       setFileError(cause instanceof Error ? cause.message : 'No se pudo procesar la foto.');
     } finally {
@@ -295,7 +289,7 @@ export function ProfileStories({
             {file?.name ?? 'Elegir foto'}
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={IMAGE_FILE_ACCEPT}
               className="sr-only"
               disabled={isProcessingImage || upload.isPending}
               onChange={(event) => {
@@ -305,7 +299,7 @@ export function ProfileStories({
             />
           </label>
           <Input value={caption} maxLength={300} onChange={(event) => setCaption(event.target.value)} placeholder="Escribe algo (opcional)" />
-          <p className="text-xs text-subtle">Historias permanentes, visibles solo para tus seguidores y amigos. La foto se convierte a WebP y se comprime antes de subirla.</p>
+          <p className="text-xs text-subtle">Historias permanentes, visibles solo para tus seguidores y amigos. Se aceptan fotos HEIF y RAW compatibles, que se optimizan antes de subirlas.</p>
           {isProcessingImage && <p role="status" className="text-sm font-semibold text-brand">Optimizando foto…</p>}
           {fileError && <p role="alert" className="text-sm text-danger">{fileError}</p>}
           <ErrorBox message={upload.error ? apiError(upload.error).message : null} />

@@ -7,12 +7,12 @@ import java.util.regex.Pattern;
 
 public final class ImageDataUrls {
 
-    public static final int MAX_UPLOAD_BYTES = 450_000;
-    public static final int MAX_DATA_URL_CHARS = 600_100;
-    public static final int MAX_WORKOUT_UPLOAD_BYTES = 2_000_000;
+    public static final int MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
+    public static final int MAX_DATA_URL_CHARS = ((MAX_UPLOAD_BYTES + 2) / 3 * 4) + 128;
+    public static final int MAX_WORKOUT_UPLOAD_BYTES = MAX_UPLOAD_BYTES;
     public static final int MAX_WORKOUT_DATA_URL_CHARS = ((MAX_WORKOUT_UPLOAD_BYTES + 2) / 3 * 4) + 128;
-    public static final int MAX_AVATAR_UPLOAD_BYTES = 100_000;
-    public static final int MAX_AVATAR_DATA_URL_CHARS = 133_359;
+    public static final int MAX_AVATAR_UPLOAD_BYTES = MAX_UPLOAD_BYTES;
+    public static final int MAX_AVATAR_DATA_URL_CHARS = MAX_DATA_URL_CHARS;
 
     private static final Pattern DATA_URL = Pattern.compile(
             "^data:image/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$");
