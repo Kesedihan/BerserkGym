@@ -4,7 +4,7 @@ import { Button, ErrorBox, Sheet, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { apiError } from '@/lib/api';
 import { MECHANIC_LABEL, MUSCLE_LABEL } from '@/lib/labels';
-import { ExerciseThumb, MaintenanceNotice } from './ExerciseRow';
+import { exerciseImageUrl, ExerciseThumb, MaintenanceNotice } from './ExerciseRow';
 
 function getVideoSource(videoUrl: string) {
   if (videoUrl.startsWith('exercises/')) return { kind: 'file' as const, url: api.getUri({ url: videoUrl }) };
@@ -69,7 +69,7 @@ export function ExerciseDetailsSheet({
               {images.map((url, index) => (
                 <img
                   key={url}
-                  src={url}
+                  src={exerciseImageUrl(url)}
                   alt={`${exercise.name}, posición ${index + 1}`}
                   loading="lazy"
                   referrerPolicy="no-referrer"

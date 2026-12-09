@@ -51,5 +51,5 @@ revision and are referenced remotely rather than redistributed in this
 repository.
 
 The Pendulum Squat is not present in that source dataset. Its two locally
-authored SVG diagrams are served from `frontend/public/exercises/` and are not
-Free Exercise DB or Gym visual media.
+authored SVG diagrams are served from `backend/src/main/resources/static/exercises/`
+and are not Free Exercise DB or Gym visual media.
