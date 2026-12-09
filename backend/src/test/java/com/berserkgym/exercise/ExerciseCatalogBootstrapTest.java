@@ -34,7 +34,7 @@ class ExerciseCatalogBootstrapTest {
             batch.setValues(statement, 0);
 
             if (sql.startsWith("INSERT")) {
-                assertThat(batch.getBatchSize()).isEqualTo(118);
+                assertThat(batch.getBatchSize()).isEqualTo(119);
                 verify(statement).setString(1, "Barbell_Bench_Press_-_Medium_Grip");
                 verify(statement).setString(2, "Press de banca plano con barra");
                 verify(statement).setString(3, "CHEST");
@@ -57,16 +57,26 @@ class ExerciseCatalogBootstrapTest {
                 assertThat(catalogRankability(batch)).containsEntry("Running_Treadmill", false);
                 assertThat(catalogNames(batch))
                         .containsEntry("Barbell_Bench_Press_-_Medium_Grip", "Press de banca plano con barra")
+                        .containsEntry("Pendulum_Squat_BerserkGym", "Sentadilla péndulo en máquina")
                         .containsEntry("Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench",
                                 "Pájaros inclinados con mancuernas");
+                PreparedStatement pendulum = mock(PreparedStatement.class);
+                batch.setValues(pendulum, catalogIndex(batch, 1, "Pendulum_Squat_BerserkGym"));
+                verify(pendulum).setString(1, "Pendulum_Squat_BerserkGym");
+                verify(pendulum).setString(3, "QUADRICEPS");
+                verify(pendulum).setString(5, "Máquina");
+                verify(pendulum).setString(eq(11), contains("Suelta el seguro"));
+                verify(pendulum).setString(12, "/exercises/pendulum-squat-start.svg");
+                verify(pendulum).setString(eq(13), contains("/exercises/pendulum-squat-bottom.svg"));
+                verify(pendulum).setBoolean(14, true);
             } else if (sql.contains("SET name =")) {
-                assertThat(batch.getBatchSize()).isEqualTo(118);
+                assertThat(batch.getBatchSize()).isEqualTo(119);
                 verify(statement).setString(1, "Press de banca plano con barra");
                 verify(statement).setString(eq(2), contains("pecho"));
                 verify(statement).setString(eq(3), contains("Ajusta"));
                 verify(statement).setString(4, "Barbell_Bench_Press_-_Medium_Grip");
             } else if (sql.contains("SET muscle_group =")) {
-                assertThat(batch.getBatchSize()).isEqualTo(118);
+                assertThat(batch.getBatchSize()).isEqualTo(119);
                 verify(statement).setString(1, "CHEST");
                 verify(statement).setBoolean(2, false);
                 verify(statement).setString(3, "CHEST");
@@ -75,12 +85,12 @@ class ExerciseCatalogBootstrapTest {
                 verify(statement).setString(6, "CHEST");
                 verify(statement).setBoolean(7, false);
                 PreparedStatement cardioStatement = mock(PreparedStatement.class);
-                batch.setValues(cardioStatement, 113);
+                batch.setValues(cardioStatement, catalogIndex(batch, 5, "Running_Treadmill"));
                 verify(cardioStatement).setString(5, "Running_Treadmill");
                 verify(cardioStatement).setBoolean(2, true);
                 verify(cardioStatement).setBoolean(7, true);
             } else {
-                assertThat(batch.getBatchSize()).isEqualTo(118);
+                assertThat(batch.getBatchSize()).isEqualTo(119);
                 verify(statement).setString(eq(1), contains("/exercises/Barbell_Bench_Press_-_Medium_Grip/0.jpg"));
                 verify(statement).setString(3, "Barbell_Bench_Press_-_Medium_Grip");
             }
@@ -92,6 +102,18 @@ class ExerciseCatalogBootstrapTest {
         verify(jdbc, times(4)).batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
         verify(jdbc).update(contains("source_id NOT IN"), any(Object[].class));
         verify(jdbc).update(contains("source_id IN"), any(Object[].class));
+    }
+
+    private static int catalogIndex(BatchPreparedStatementSetter batch, int sourceIdParameter,
+                                    String expectedSourceId) throws Exception {
+        for (int i = 0; i < batch.getBatchSize(); i++) {
+            PreparedStatement row = mock(PreparedStatement.class);
+            batch.setValues(row, i);
+            ArgumentCaptor<String> sourceId = ArgumentCaptor.forClass(String.class);
+            verify(row).setString(eq(sourceIdParameter), sourceId.capture());
+            if (expectedSourceId.equals(sourceId.getValue())) return i;
+        }
+        throw new AssertionError("Exercise not found in catalog: " + expectedSourceId);
     }
 
     private static Map<String, String> catalogLiftKeys(BatchPreparedStatementSetter batch) throws Exception {

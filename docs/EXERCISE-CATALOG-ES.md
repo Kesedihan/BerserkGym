@@ -1,8 +1,8 @@
 # Catálogo consolidado de ejercicios
 
-El catálogo activo contiene **118 ejercicios** de la lista consolidada solicitada, con nombres en español, músculos principales, dos imágenes, una descripción y cuatro pasos originales de ejecución por ejercicio. Las descripciones y los pasos se sincronizan en cada arranque del backend, incluidos los registros que ya existan en la base de datos. Los ejercicios fuente que ya no están seleccionados se desactivan para preservar rutinas e historiales.
+El catálogo activo contiene **119 ejercicios**: 118 movimientos de la lista consolidada y la sentadilla péndulo en máquina, agregada como ejercicio propio porque no existe en la fuente fijada. Cada ejercicio tiene nombre en español, músculos principales, imágenes, descripción e instrucciones. Las descripciones y los pasos se sincronizan en cada arranque del backend, incluidos los registros que ya existan en la base de datos. Los ejercicios fuente que ya no están seleccionados se desactivan para preservar rutinas e historiales.
 
-Los metadatos e imágenes están fijados a la revisión `f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5` de `yuhonas/free-exercise-db`. Todos los IDs de la lista existen en esa revisión salvo `Bent_Over_Dumbbell_Rear_Delt_Raise`; para ese movimiento se usa el equivalente disponible `Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench`, manteniendo el nombre en español solicitado. El grupo muscular se deriva del músculo principal del dataset.
+Los metadatos e imágenes de los 118 ejercicios de origen están fijados a la revisión `f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5` de `yuhonas/free-exercise-db`. Todos sus IDs existen en esa revisión salvo `Bent_Over_Dumbbell_Rear_Delt_Raise`; para ese movimiento se usa el equivalente disponible `Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench`, manteniendo el nombre en español solicitado. La sentadilla péndulo usa el ID local `Pendulum_Squat_BerserkGym` y esquemas propios. El grupo muscular se deriva del músculo principal del dataset o se define para el ejercicio propio.
 
 ## Resumen
 
@@ -10,7 +10,7 @@ Los metadatos e imágenes están fijados a la revisión `f00c92c7dcf1216a928a52c
 |---|---:|
 | 1. Pecho (Chest) | 16 |
 | 2. Espalda (Back) | 17 |
-| 3. Piernas y Glúteos (Legs & Glutes) | 29 |
+| 3. Piernas y Glúteos (Legs & Glutes) | 30 |
 | 4. Hombros y Trapecio (Shoulders & Traps) | 18 |
 | 5. Bíceps (Biceps) | 12 |
 | 6. Tríceps (Triceps) | 9 |
@@ -62,7 +62,7 @@ Los metadatos e imágenes están fijados a la revisión `f00c92c7dcf1216a928a52c
 | 32 | Remo invertido (Australian Pull-up) | Inverted Row | `Inverted_Row` | espalda media |
 | 33 | Hiperextensiones lumbares | Hyperextensions (Back Extensions) | `Hyperextensions_Back_Extensions` | zona lumbar |
 
-### 3. Piernas y Glúteos (Legs & Glutes) (29)
+### 3. Piernas y Glúteos (Legs & Glutes) (30)
 
 | # | Nombre en español | Nombre de origen | ID de origen | Músculo principal |
 |---:|---|---|---|---|
@@ -95,6 +95,7 @@ Los metadatos e imágenes están fijados a la revisión `f00c92c7dcf1216a928a52c
 | 60 | Elevación de talones de pie | Standing Calf Raises | `Standing_Calf_Raises` | gemelos |
 | 61 | Elevación de talones sentado | Seated Calf Raise | `Seated_Calf_Raise` | gemelos |
 | 62 | Elevación de talones en prensa | Calf Press On The Leg Press Machine | `Calf_Press_On_The_Leg_Press_Machine` | gemelos |
+| 119 | Sentadilla péndulo en máquina | Pendulum Squat | `Pendulum_Squat_BerserkGym` | cuádriceps |
 
 ### 4. Hombros y Trapecio (Shoulders & Traps) (18)
 

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-labelledby="title desc">
+  <title id="title">Sentadilla péndulo: posición inicial</title>
+  <desc id="desc">Vista lateral esquemática de una persona erguida, apoyada en la máquina péndulo con los pies en la plataforma.</desc>
+  <rect width="480" height="360" rx="24" fill="#f3f0e9"/>
+  <text x="28" y="38" fill="#27313b" font-family="Arial, sans-serif" font-size="16" font-weight="700">SENTADILLA PÉNDULO · INICIO</text>
+  <path d="M75 310H415" fill="none" stroke="#64717d" stroke-linecap="round" stroke-width="8"/>
+  <path d="M136 106L172 136L210 229M136 106L128 296M128 296H214" fill="none" stroke="#4b5964" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"/>
+  <path d="M128 296H214" fill="none" stroke="#28343d" stroke-linecap="round" stroke-width="16"/>
+  <circle cx="266" cy="72" r="15" fill="#e1a72e" stroke="#28343d" stroke-width="7"/>
+  <path d="M266 72L204 125L187 145" fill="none" stroke="#596771" stroke-linecap="round" stroke-width="12"/>
+  <path d="M165 137H211" fill="none" stroke="#e1a72e" stroke-linecap="round" stroke-width="14"/>
+  <path d="M179 145L193 177L223 215L263 269" fill="none" stroke="#27313b" stroke-linecap="round" stroke-linejoin="round" stroke-width="18"/>
+  <circle cx="181" cy="111" r="16" fill="#d68c61" stroke="#27313b" stroke-width="5"/>
+  <path d="M180 144L165 174L181 205" fill="none" stroke="#27313b" stroke-linecap="round" stroke-width="11"/>
+  <path d="M223 215L264 269L311 269" fill="none" stroke="#27313b" stroke-linecap="round" stroke-linejoin="round" stroke-width="15"/>
+  <circle cx="223" cy="215" r="7" fill="#d68c61"/>
+  <path d="M286 278H352L365 296H278Z" fill="#9aa5ac" stroke="#4b5964" stroke-linejoin="round" stroke-width="5"/>
+  <path d="M308 270L314 283" fill="none" stroke="#27313b" stroke-linecap="round" stroke-width="8"/>
+  <path d="M244 105A104 104 0 0 1 314 139" fill="none" stroke="#d68c61" stroke-dasharray="6 8" stroke-linecap="round" stroke-width="4"/>
+  <path d="M310 132L318 142L305 145" fill="none" stroke="#d68c61" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <text x="28" y="337" fill="#596771" font-family="Arial, sans-serif" font-size="13">Espalda apoyada · pies firmes · seguro listo</text>
+</svg>

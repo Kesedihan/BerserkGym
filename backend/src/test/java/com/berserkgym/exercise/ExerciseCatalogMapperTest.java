@@ -74,6 +74,6 @@ class ExerciseCatalogMapperTest {
                 count++;
             }
         }
-        assertThat(count).isEqualTo(118);
+        assertThat(count).isEqualTo(119);
     }
 }

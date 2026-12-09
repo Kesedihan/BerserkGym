@@ -135,7 +135,7 @@ export function ExercisesTab() {
       )}
       <ErrorBox message={save.error ? apiError(save.error).message : null} />
       <p className="mt-6 text-center text-[11px] text-subtle">
-        Catálogo basado en <a className="underline" href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noreferrer">exercises-dataset</a> · Fotos coincidentes de <a className="underline" href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noreferrer">Free Exercise DB</a> (dominio público).
+        Catálogo basado en <a className="underline" href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noreferrer">exercises-dataset</a> · Imágenes de referencia de <a className="underline" href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noreferrer">Free Exercise DB</a> (dominio público); la sentadilla péndulo usa esquemas propios.
       </p>
 
       <ExerciseDetailsSheet exerciseId={detailId} onClose={() => setDetailId(null)} />

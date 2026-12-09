@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ExerciseCatalogBootstrap implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ExerciseCatalogBootstrap.class);
-    private static final int EXPECTED_COUNT = 118;
+    private static final int EXPECTED_COUNT = 119;
     private static final String INSERT_SQL = """
             INSERT INTO exercises (source_id, name, muscle_group, mechanic, equipment_type, lift_key, target, body_part,
                                    secondary_muscles, description, instructions_es, image_url, image_urls, rankable, active)

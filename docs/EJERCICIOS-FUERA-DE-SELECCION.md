@@ -1,6 +1,6 @@
 # Ejercicios fuera de la seleccion principal
 
-La revision fijada de `yuhonas/free-exercise-db` contiene **876 ejercicios**. El catalogo de BerserkGym selecciona **118**; este documento enumera los **758 restantes** que no se importan como parte de esa seleccion.
+La revision fijada de `yuhonas/free-exercise-db` contiene **876 ejercicios**. El catalogo de BerserkGym selecciona **118** de esa fuente y agrega la sentadilla péndulo como ejercicio propio; este documento enumera los **758 restantes** que no se importan como parte de esa seleccion.
 
 > "Fuera de seleccion" no significa que el ejercicio sea malo, inutil o que no tenga imagenes. Esta lista conserva los demas movimientos del dataset como referencia; tres ejercicios de la revision no tienen rutas de imagen registradas.
 
