@@ -34,6 +34,10 @@ public class WorkoutSet {
     @Column(name = "weight_kg", nullable = false)
     private double weightKg;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "set_type", nullable = false, length = 20)
+    private SetType setType = SetType.NORMAL;
+
     public double volume() {
         return reps * weightKg;
     }

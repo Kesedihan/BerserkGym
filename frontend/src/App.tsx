@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { useQueryClient } from '@tanstack/react-query';
 import { ADMIN_NAV, ADMIN_TOOLS, ATHLETE_NAV, RECEPTION_NAV, RECEPTION_TOOLS, Shell, TRAINER_NAV } from './components/layout/Shell';
 import { ErrorBox, Spinner } from './components/ui';
-import { ProfileSetupGate } from './components/ProfileSetupGate';
 import { useAuth } from './lib/auth-store';
 import {
   deleteUserReadCache,
@@ -70,7 +69,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
 }
 
 function AthleteShell() {
-  return <ProfileSetupGate><Shell nav={ATHLETE_NAV} /></ProfileSetupGate>;
+  return <Shell nav={ATHLETE_NAV} />;
 }
 
 function StaffShell() {
@@ -80,11 +79,7 @@ function StaffShell() {
     tools={role === 'RECEPTION' ? RECEPTION_TOOLS : role === 'ADMIN' ? ADMIN_TOOLS : undefined}
   />;
   if (role === 'RECEPTION') return shell;
-  return (
-    <ProfileSetupGate>
-      {shell}
-    </ProfileSetupGate>
-  );
+  return shell;
 }
 
 function StaffLanding() {

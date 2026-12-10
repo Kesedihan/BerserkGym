@@ -9,6 +9,10 @@ export function exerciseWeightMode(exercise: Exercise): 'bodyweight' | 'per-hand
   return 'external';
 }
 
+export function dropsetWeightKg(weightKg: number | null): number | null {
+  return weightKg === null ? null : normalizeWeightKg(weightKg * 0.8);
+}
+
 function resetPendingLoads(
   sets: WorkoutDraftSet[],
   bodyweightKg: number | null,
@@ -39,6 +43,7 @@ export function replaceWorkoutBlock(
       reps: 10,
       weightKg: bodyweightKg === null ? null : normalizeWeightKg(bodyweightKg),
       done: false,
+      setType: 'NORMAL',
     }],
     sessionOnly: true,
     replacesExerciseName: block.replacesExerciseName ?? block.exercise.name,

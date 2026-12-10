@@ -1,4 +1,4 @@
-import { Award, Check, Flame, Info, Pause, Play, Plus, Repeat, Sparkles, Trophy, X } from 'lucide-react';
+import { Award, Check, Flame, Info, Pause, Play, Plus, Repeat, Sparkles, Trash2, Trophy, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCompleteWorkout, useMe, useRanks, useRoutine, useWorkoutProgression } from '@/api/hooks';
@@ -23,10 +23,11 @@ import {
 } from '@/lib/offline-storage';
 import { requestWorkoutBackgroundSync } from '@/lib/offline-sync';
 import type { CompleteWorkoutInput, Exercise, Medal, WorkoutCompleted } from '@/types/api';
+import { SET_TYPE_OPTIONS, shortSetType } from './set-types';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseDetailsSheet } from './ExerciseDetailsSheet';
 import { ExerciseThumb } from './ExerciseRow';
-import { exerciseWeightMode, replaceWorkoutBlock } from './workout-session';
+import { dropsetWeightKg, exerciseWeightMode, replaceWorkoutBlock } from './workout-session';
 
 function isBodyweight(exercise: Exercise) {
   return exercise.equipmentType.toLowerCase().includes('corporal') || exercise.equipmentType.toLowerCase() === 'body weight';
@@ -81,7 +82,13 @@ export default function WorkoutSessionPage() {
       .then((saved) => {
         if (cancelled) return;
         if (saved) {
-          setDraft(saved.draft);
+          setDraft({
+            ...saved.draft,
+            blocks: saved.draft.blocks.map((block) => ({
+              ...block,
+              sets: block.sets.map((set) => ({ ...set, setType: set.setType ?? 'NORMAL' })),
+            })),
+          });
           setNote(saved.note);
           setPhotos(saved.photos);
         } else if (routineId && !routine) {
@@ -97,15 +104,18 @@ export default function WorkoutSessionPage() {
               key: `${e.id}`,
               exercise: e.exercise,
               restSec: e.restSec,
-              sets: Array.from({ length: e.sets }, () => ({
-                reps: e.reps,
-                weightKg: e.weightKg != null
-                  ? normalizeWeightKg(e.weightKg)
-                  : isBodyweight(e.exercise) && me?.weightKg != null
-                    ? normalizeWeightKg(me.weightKg)
-                    : null,
-                done: false,
-              })),
+              sets: Array.from({ length: e.sets }, (_, index) => {
+                const setType = e.setTypes?.[index] ?? 'NORMAL';
+                const initialWeight = e.weightKg ?? (isBodyweight(e.exercise) ? me?.weightKg ?? null : null);
+                return {
+                  reps: e.reps,
+                  weightKg: initialWeight == null
+                    ? null
+                    : setType === 'DROPSET' ? dropsetWeightKg(initialWeight) : normalizeWeightKg(initialWeight),
+                  done: false,
+                  setType,
+                };
+              }),
             })),
           });
         }
@@ -253,7 +263,7 @@ export default function WorkoutSessionPage() {
     const sets = draft.blocks.flatMap((block) =>
       block.sets.flatMap((set, index) =>
         set.done && (set.reps ?? 0) > 0
-          ? [{ exerciseId: block.exercise.id, setNumber: index + 1, reps: set.reps ?? 0, weightKg: normalizeWeightKg(set.weightKg ?? 0) }]
+          ? [{ exerciseId: block.exercise.id, setNumber: index + 1, reps: set.reps ?? 0, weightKg: normalizeWeightKg(set.weightKg ?? 0), setType: set.setType ?? 'NORMAL' }]
           : [],
       ),
     );
@@ -423,15 +433,27 @@ export default function WorkoutSessionPage() {
                 )}
               </div>
             )}
-            <div className="mt-3 grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2 text-[11px] text-subtle">
+            <div className="mt-3 grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)_44px_32px] items-center gap-2 text-[11px] text-subtle">
               <span>Serie</span>
               <span className="text-center">{isBodyweight(b.exercise) ? 'Kg efectivos' : 'Kg'}</span>
               <span className="text-center">Reps</span>
               <span />
+              <span />
             </div>
             {b.sets.map((s, si) => (
-              <div key={si} className={cx('mt-2 grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2 rounded-xl transition', s.done && 'bg-brand-soft/60')}>
-                <span className="text-center text-sm font-semibold text-muted">{si + 1}</span>
+              <div key={si} className={cx('mt-2 grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)_44px_32px] items-center gap-2 rounded-xl transition', s.done && 'bg-brand-soft/60')}>
+                <label className="relative grid h-11 grid-cols-[1fr_24px] items-center rounded-lg bg-surface-3 text-center text-sm font-semibold text-muted">
+                  <span>{si + 1}</span>
+                  <span className="text-xs text-brand">{shortSetType(s.setType)}</span>
+                  <select
+                    value={s.setType ?? 'NORMAL'}
+                    onChange={(event) => setField(bi, si, { setType: event.target.value as WorkoutDraftSet['setType'] })}
+                    aria-label={`Tipo de la serie ${si + 1}`}
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  >
+                    {SET_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
                 <div className="flex min-w-0 items-center gap-0.5">
                   <button type="button" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-3" aria-label={`Restar 0,5 kg a la serie ${si + 1}`} onClick={() => setField(bi, si, { weightKg: adjustWeightKg(s.weightKg, -0.5) })}>−</button>
                   <WeightInput
@@ -469,7 +491,22 @@ export default function WorkoutSessionPage() {
                 >
                   <Check className="size-5" strokeWidth={3} />
                 </button>
-                {setError?.blockKey === b.key && setError.index === si && <p className="col-span-4 text-xs text-danger">{setError.message}</p>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    update((d) => {
+                      d.blocks[bi].sets.splice(si, 1);
+                      return d;
+                    });
+                    setSetError(null);
+                    setRestTimer((timer) => timer?.blockKey === b.key ? null : timer);
+                  }}
+                  className="grid size-8 place-items-center rounded-lg text-subtle hover:text-danger"
+                  aria-label={`Eliminar serie ${si + 1}`}
+                >
+                  <Trash2 className="size-4" />
+                </button>
+                {setError?.blockKey === b.key && setError.index === si && <p className="col-span-5 text-xs text-danger">{setError.message}</p>}
               </div>
             ))}
             {isBodyweight(b.exercise) && (
@@ -502,19 +539,35 @@ export default function WorkoutSessionPage() {
                 </div>
               </details>
             )}
-            <button
-              type="button"
-              onClick={() =>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() =>
                 update((d) => {
                   const last = d.blocks[bi].sets.at(-1);
-                  d.blocks[bi].sets.push({ reps: last?.reps ?? 10, weightKg: last?.weightKg ?? null, done: false });
+                  d.blocks[bi].sets.push({ reps: last?.reps ?? 10, weightKg: last?.weightKg ?? null, done: false, setType: 'NORMAL' });
                   return d;
                 })
-              }
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold text-[#ff6f61] hover:bg-surface-2"
-            >
-              <Plus className="size-4" /> Añadir serie
-            </button>
+                }
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-2 py-2 text-sm font-semibold text-[#ff6f61]"
+              >
+                <Plus className="size-4" /> Añadir serie
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  update((d) => {
+                    const last = d.blocks[bi].sets.at(-1);
+                    const reducedWeight = dropsetWeightKg(last?.weightKg ?? null);
+                    d.blocks[bi].sets.push({ reps: last?.reps ?? 10, weightKg: reducedWeight, done: false, setType: 'DROPSET' });
+                    return d;
+                  })
+                }
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-2 py-2 text-sm font-semibold text-brand"
+              >
+                <Plus className="size-4" /> + Dropset
+              </button>
+            </div>
           </div>
           );
         })}
@@ -566,6 +619,7 @@ export default function WorkoutSessionPage() {
                 reps: 10,
                 weightKg: isBodyweight(exercise) && me?.weightKg != null ? normalizeWeightKg(me.weightKg) : null,
                 done: false,
+                setType: 'NORMAL',
               }],
             }],
           }));

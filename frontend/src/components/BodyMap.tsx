@@ -1,5 +1,6 @@
 import Body, { type Slug } from '@mjcdev/react-body-highlighter';
 import type { MuscleGroup, MuscleRank } from '@/types/api';
+import { MUSCLE_STRENGTH_LEVEL_COLORS } from '@/features/ranks/muscle-strength-levels';
 
 type BodySide = 'front' | 'back';
 
@@ -17,6 +18,7 @@ const RANK_COLORS = [
 ];
 const COLORS = [BASE_COLOR, ...RANK_COLORS];
 const VOLUME_COLORS = ['#155E75', '#0E7490', '#0891B2', '#0284C7', '#2563EB', '#4F46E5', '#7C3AED', '#A21CAF', '#DB2777', '#E11D48'];
+const WORKOUT_COLOR = '#FAFAFA';
 const RANK_NAMES = ['Hierro', 'Bronce', 'Plata', 'Oro', 'Rubí', 'Esmeralda', 'Diamante', 'Campeón', 'Simétrico'];
 const SUBLEVELS = ['I', 'II', 'III'];
 export const MUSCLE_RANK_LEGEND = RANK_NAMES.flatMap((name, rankIndex) =>
@@ -65,6 +67,25 @@ const MUSCLE_SLUGS: Record<BodySide, Partial<Record<MuscleGroup, readonly Slug[]
   },
 };
 
+const MUSCLE_FOR_BODY_SLUG: Partial<Record<Slug, MuscleGroup>> = {
+  abs: 'CORE',
+  adductors: 'ADDUCTORS',
+  biceps: 'BICEPS',
+  calves: 'CALVES',
+  chest: 'CHEST',
+  deltoids: 'SHOULDERS',
+  forearm: 'FOREARMS',
+  gluteal: 'GLUTES',
+  hamstring: 'HAMSTRINGS',
+  'lower-back': 'BACK',
+  neck: 'NECK',
+  obliques: 'CORE',
+  quadriceps: 'QUADRICEPS',
+  trapezius: 'BACK',
+  triceps: 'TRICEPS',
+  'upper-back': 'BACK',
+};
+
 export function muscleVisibleOnSide(muscle: MuscleGroup, side: BodySide) {
   return !!MUSCLE_SLUGS[side][muscle]?.length;
 }
@@ -90,6 +111,7 @@ export function BodyMap({
   compactTall = false,
   fillHeight = false,
   highlightedMuscles = [],
+  personalLevels,
 }: {
   ranks: MuscleRank[];
   side: BodySide;
@@ -101,20 +123,34 @@ export function BodyMap({
   compactTall?: boolean;
   fillHeight?: boolean;
   highlightedMuscles?: MuscleGroup[];
+  personalLevels?: Partial<Record<MuscleGroup, number>>;
 }) {
   const byMuscle = Object.fromEntries(ranks.map((rank) => [rank.muscle, rank])) as Record<MuscleGroup, MuscleRank | undefined>;
+  const colors = [...COLORS, ...VOLUME_COLORS, ...MUSCLE_STRENGTH_LEVEL_COLORS, WORKOUT_COLOR];
   const slugToMuscles = Object.entries(MUSCLE_SLUGS[side]).reduce<Partial<Record<Slug, MuscleGroup[]>>>((map, [muscle, slugs]) => {
     for (const slug of slugs ?? []) {
       map[slug] = [...(map[slug] ?? []), muscle as MuscleGroup];
     }
     return map;
   }, {});
-  const muscleForSlug = (slug: Slug) => slugToMuscles[slug]?.find((muscle) => byMuscle[muscle]) ?? slugToMuscles[slug]?.[0];
+  const muscleForSlug = (slug: Slug) => {
+    const bodyMuscle = MUSCLE_FOR_BODY_SLUG[slug];
+    if (bodyMuscle && (personalLevels?.[bodyMuscle] != null || byMuscle[bodyMuscle])) return bodyMuscle;
+    return slugToMuscles[slug]?.find((muscle) => personalLevels?.[muscle] != null)
+    ?? slugToMuscles[slug]?.find((muscle) => byMuscle[muscle])
+    ?? slugToMuscles[slug]?.[0];
+  };
   const data = BODY_PARTS.map((slug) => {
     const muscles = slugToMuscles[slug] ?? [];
     const muscle = muscles.find((candidate) => byMuscle[candidate]);
     const isWorkoutMuscle = muscles.some((candidate) => highlightedMuscles.includes(candidate));
-    const intensity = isWorkoutMuscle ? COLORS.length + 1 + 4 : percentileIntensity(muscle ? byMuscle[muscle] : undefined);
+    const mappedMuscle = MUSCLE_FOR_BODY_SLUG[slug];
+    const personalLevel = mappedMuscle ? personalLevels?.[mappedMuscle] : undefined;
+    const intensity = isWorkoutMuscle
+      ? colors.length
+      : personalLevel != null
+        ? COLORS.length + VOLUME_COLORS.length + 1 + Math.max(0, Math.min(MUSCLE_STRENGTH_LEVEL_COLORS.length - 1, personalLevel - 1))
+        : percentileIntensity(muscle ? byMuscle[muscle] : undefined);
     return { slug, leftSideIntensity: intensity, rightSideIntensity: intensity };
   });
   const activeSlugs = activeMuscle ? MUSCLE_SLUGS[side][activeMuscle] ?? [] : [];
@@ -167,7 +203,7 @@ export function BodyMap({
       `}</style>
       <Body
         data={data}
-        colors={[...COLORS, ...VOLUME_COLORS]}
+        colors={colors}
         side={side}
         gender={sex === 'F' ? 'female' : 'male'}
         scale={compact ? fillHeight ? 1 : 0.68 : 1.12}

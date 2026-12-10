@@ -67,9 +67,7 @@ public class ProfileService {
     @Transactional(readOnly = true)
     public PublicRanksView ranks(Long profileId) {
         User user = athlete(profileId);
-        RankService.RankProfile profile = ranks.rankProfile(user);
-        return new PublicRanksView(LevelInfo.of(user.getXp()), profile.muscles(), profile.overall(),
-                ranks.strengthLifts(user));
+        return new PublicRanksView(LevelInfo.of(user.getXp()), ranks.ranks(user));
     }
 
     @Transactional(readOnly = true)
@@ -94,7 +92,5 @@ public class ProfileService {
                                     StrengthReferenceSex strengthReferenceSex,
                                     boolean followedByMe, boolean friendsWithMe) {}
 
-    public record PublicRanksView(LevelInfo level, List<RankService.MuscleRank> muscles,
-                                  RankService.OverallRank overallRank,
-                                  List<RankService.StrengthLiftRank> strengthLifts) {}
+    public record PublicRanksView(LevelInfo level, List<RankService.MuscleRank> muscles) {}
 }

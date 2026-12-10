@@ -13,6 +13,17 @@ afterEach(async () => {
 });
 
 describe('offline query cache namespaces', () => {
+  it('persists personal muscle ranks under the account namespace for offline hydration', async () => {
+    const ranksKey = ['ranks', 17] as const;
+    expect(queryCacheNamespace(ranksKey, 17)).toBe('user:17');
+
+    await persistQuerySnapshot('user:17', ranksKey, { muscles: [{ muscle: 'CHEST', bestOneRm: 60 }] }, 13);
+
+    expect(await getPersistedQuerySnapshots('user:17')).toMatchObject([
+      { queryKey: ranksKey, data: { muscles: [{ muscle: 'CHEST', bestOneRm: 60 }] } },
+    ]);
+  });
+
   it('isolates private snapshots by account and clears only that account', async () => {
     const userQueryKey = ['profile', 17] as const;
     const otherUserQueryKey = ['profile', 29] as const;

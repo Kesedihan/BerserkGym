@@ -1,11 +1,18 @@
 import { Bookmark, ChevronRight, Dumbbell, Wrench } from 'lucide-react';
 import { cx } from '@/components/ui';
-import { API_URL } from '@/lib/api';
+import { resolveExerciseImageUrl, useCachedExerciseImageUrl } from '@/lib/exercise-image-cache';
 import { EQUIPMENT_STATUS_LABEL, MUSCLE_LABEL } from '@/lib/labels';
 import type { Exercise } from '@/types/api';
 
-export function exerciseImageUrl(url: string) {
-  return url.startsWith('/exercises/') ? `${API_URL}${url}` : url;
+export const exerciseImageUrl = resolveExerciseImageUrl;
+
+export function ExerciseImage({
+  url,
+  ...props
+}: { url: string } & Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'>) {
+  const resolvedUrl = exerciseImageUrl(url);
+  const cachedUrl = useCachedExerciseImageUrl(resolvedUrl);
+  return <img {...props} src={cachedUrl ?? resolvedUrl} />;
 }
 
 export function ExerciseThumb({ exercise, size = 'md' }: { exercise: Exercise; size?: 'sm' | 'md' }) {
@@ -19,7 +26,7 @@ export function ExerciseThumb({ exercise, size = 'md' }: { exercise: Exercise; s
         exercise.available ? 'bg-[radial-gradient(circle_at_30%_20%,#3a2224,#1d1d20)]' : 'bg-[radial-gradient(circle_at_30%_20%,#3a2a1a,#1d1d20)]',
       )}
     >
-      {imageUrl ? <img src={exerciseImageUrl(imageUrl)} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" /> : <Dumbbell className="size-6" />}
+      {imageUrl ? <ExerciseImage url={imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" /> : <Dumbbell className="size-6" />}
     </div>
   );
 }

@@ -8,7 +8,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.berserkgym.gamification.RankService;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
 import com.berserkgym.routine.RoutineRepository;
@@ -34,7 +33,6 @@ class SocialServiceTest {
     void friendsOverviewLoadsCurrentStreaksInOneBatch() {
         FriendshipRepository friendships = mock(FriendshipRepository.class);
         StreakService streaks = mock(StreakService.class);
-        RankService ranks = mock(RankService.class);
         User me = athlete(1L, "Yo");
         User friend = athlete(2L, "Amigo");
         Friendship friendship = new Friendship();
@@ -47,21 +45,16 @@ class SocialServiceTest {
         when(friendships.incoming(1L)).thenReturn(List.of());
         when(friendships.outgoing(1L)).thenReturn(List.of());
         when(streaks.currentStreaks(List.of(2L))).thenReturn(Map.of(2L, 5));
-        RankService.OverallRank overallRank = new RankService.OverallRank(
-                "Plata", "I", 70.0, 30.0, 25, 50, "AVAILABLE", "70-80 kg", "Open");
-        when(ranks.overallRanks(List.of(friend))).thenReturn(Map.of(2L, overallRank));
         SocialService service = new SocialService(friendships, mock(FollowRepository.class), mock(UserRepository.class),
                 mock(WorkoutSessionRepository.class), mock(WorkoutSetRepository.class), mock(RoutineRepository.class),
-                mock(WorkoutLikeRepository.class), mock(WorkoutCommentRepository.class), streaks, ranks,
+                mock(WorkoutLikeRepository.class), mock(WorkoutCommentRepository.class), streaks,
                 mock(NotificationService.class), Clock.systemUTC());
 
         var result = service.overview(1L);
 
         assertThat(result.friends()).extracting(SocialDtos.FriendDto::currentStreak).containsExactly(5);
-        assertThat(result.friends()).extracting(SocialDtos.FriendDto::overallRank).containsExactly(overallRank);
         verify(streaks).currentStreaks(List.of(2L));
         verify(streaks, never()).view(anyLong());
-        verify(ranks).overallRanks(List.of(friend));
     }
 
     @Test
@@ -79,7 +72,7 @@ class SocialServiceTest {
         SocialService service = new SocialService(friendships, mock(FollowRepository.class), mock(UserRepository.class),
                 mock(WorkoutSessionRepository.class), mock(WorkoutSetRepository.class), mock(RoutineRepository.class),
                 mock(WorkoutLikeRepository.class), mock(WorkoutCommentRepository.class), mock(StreakService.class),
-                mock(RankService.class), mock(NotificationService.class), Clock.systemUTC());
+                mock(NotificationService.class), Clock.systemUTC());
 
         var result = service.connections(1L, SocialService.ConnectionType.FRIENDS, 1, 1);
 
@@ -102,7 +95,7 @@ class SocialServiceTest {
         when(users.findEnabledAthletes()).thenReturn(List.of(john));
         SocialService service = new SocialService(friendships, follows, users, mock(WorkoutSessionRepository.class),
                 mock(WorkoutSetRepository.class), mock(RoutineRepository.class), mock(WorkoutLikeRepository.class),
-                mock(WorkoutCommentRepository.class), mock(StreakService.class), mock(RankService.class), mock(NotificationService.class),
+                mock(WorkoutCommentRepository.class), mock(StreakService.class), mock(NotificationService.class),
                 Clock.systemUTC());
 
         var result = service.search(1L, "jhon perez");
@@ -120,7 +113,7 @@ class SocialServiceTest {
         when(sessions.findFeed(anyCollection(), any())).thenReturn(List.of());
         SocialService service = new SocialService(friendships, follows, mock(UserRepository.class), sessions,
                 mock(WorkoutSetRepository.class), mock(RoutineRepository.class), mock(WorkoutLikeRepository.class), mock(WorkoutCommentRepository.class),
-                mock(StreakService.class), mock(RankService.class), mock(NotificationService.class), Clock.systemUTC());
+                mock(StreakService.class), mock(NotificationService.class), Clock.systemUTC());
 
         assertThat(service.feed(1L, 0, 20)).isEmpty();
 
@@ -161,7 +154,7 @@ class SocialServiceTest {
         when(comments.findBySessions(anyCollection())).thenReturn(List.of());
         SocialService service = new SocialService(friendships, follows, mock(UserRepository.class), sessions,
                 sets, mock(RoutineRepository.class), likes, comments, mock(StreakService.class),
-                mock(RankService.class), mock(NotificationService.class), Clock.systemUTC());
+                mock(NotificationService.class), Clock.systemUTC());
 
         var feed = service.feed(1L, 0, 20);
         assertThat(feed).hasSize(1);

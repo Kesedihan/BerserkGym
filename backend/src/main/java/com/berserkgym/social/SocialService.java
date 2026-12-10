@@ -2,7 +2,6 @@ package com.berserkgym.social;
 
 import com.berserkgym.common.ApiException;
 import com.berserkgym.common.FuzzyTextSearch;
-import com.berserkgym.gamification.RankService;
 import com.berserkgym.gamification.XpService;
 import com.berserkgym.gamification.StreakService;
 import com.berserkgym.notification.NotificationService;
@@ -39,14 +38,13 @@ public class SocialService {
     private final WorkoutLikeRepository likes;
     private final WorkoutCommentRepository comments;
     private final StreakService streaks;
-    private final RankService ranks;
     private final NotificationService notifications;
     private final Clock clock;
 
     public SocialService(FriendshipRepository friendships, FollowRepository follows, UserRepository users,
                          WorkoutSessionRepository sessions, WorkoutSetRepository sets, RoutineRepository routines,
                          WorkoutLikeRepository likes, WorkoutCommentRepository comments, StreakService streaks,
-                         RankService ranks, NotificationService notifications, Clock clock) {
+                         NotificationService notifications, Clock clock) {
         this.friendships = friendships;
         this.follows = follows;
         this.users = users;
@@ -56,7 +54,6 @@ public class SocialService {
         this.likes = likes;
         this.comments = comments;
         this.streaks = streaks;
-        this.ranks = ranks;
         this.notifications = notifications;
         this.clock = clock;
     }
@@ -99,11 +96,10 @@ public class SocialService {
         List<User> friendUsers = accepted.stream().map(friendship -> friendship.other(me)).toList();
         List<Long> friendIds = friendUsers.stream().map(User::getId).toList();
         Map<Long, Integer> currentStreaks = streaks.currentStreaks(friendIds);
-        Map<Long, RankService.OverallRank> overallRanks = ranks.overallRanks(friendUsers);
         List<FriendDto> friends = accepted.stream().map(f -> {
             User other = f.other(me);
             return new FriendDto(f.getId(), UserSummary.of(other), currentStreaks.getOrDefault(other.getId(), 0),
-                    f.getRespondedAt(), overallRanks.get(other.getId()));
+                    f.getRespondedAt());
         }).toList();
         List<FriendRequestDto> incoming = friendships.incoming(me).stream()
                 .map(f -> new FriendRequestDto(f.getId(), UserSummary.of(f.getRequester()), f.getCreatedAt())).toList();

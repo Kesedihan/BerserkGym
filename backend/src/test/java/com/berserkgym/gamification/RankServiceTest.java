@@ -80,6 +80,23 @@ class RankServiceTest {
     }
 
     @Test
+    void returnsPersonalMuscleMaximaWithoutCohortBenchmarks() {
+        User user = new User();
+        user.setId(5L);
+        when(progress.findByUserId(5L)).thenReturn(List.of());
+        when(workoutSets.muscleStatsByUserId(5L))
+                .thenReturn(List.<Object[]>of(new Object[]{MuscleGroup.CHEST, 1_000.0, 100.0}));
+
+        var chest = ranks.ranks(user).stream()
+                .filter(rank -> rank.muscle() == MuscleGroup.CHEST)
+                .findFirst().orElseThrow();
+
+        assertThat(chest.bestOneRm()).isEqualTo(100.0);
+        assertThat(chest.percentile()).isNull();
+        verifyNoInteractions(strengthStandards, users);
+    }
+
+    @Test
     void gluteVolumeAdvancesTheGluteRankIndependentlyFromLegs() {
         User user = new User();
         user.setId(5L);

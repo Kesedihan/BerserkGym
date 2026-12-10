@@ -335,6 +335,13 @@ public class RoutineService {
             re.setWeightKg(x.weightKg());
             re.setRestSec(x.restSec());
             re.setNote(x.note());
+            List<com.berserkgym.workout.SetType> setTypes = x.setTypes();
+            if (setTypes == null) {
+                setTypes = java.util.Collections.nCopies(x.sets(), com.berserkgym.workout.SetType.NORMAL);
+            } else if (setTypes.isEmpty() || setTypes.size() != x.sets()) {
+                throw ApiException.badRequest("INVALID_SET_TYPES", "El tipo de cada serie debe coincidir con la cantidad de series");
+            }
+            re.replaceSetTypes(setTypes);
             return re;
         }).toList();
         r.replaceExercises(items);

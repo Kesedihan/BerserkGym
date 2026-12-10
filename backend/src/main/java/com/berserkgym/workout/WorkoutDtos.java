@@ -15,7 +15,12 @@ public final class WorkoutDtos {
     private WorkoutDtos() {}
 
     public record SetRequest(@NotNull Long exerciseId, @Min(1) @Max(50) Integer setNumber,
-                             @Min(0) @Max(200) int reps, @DecimalMin("0") @DecimalMax("1000") double weightKg) {}
+                             @Min(0) @Max(200) int reps, @DecimalMin("0") @DecimalMax("1000") double weightKg,
+                             SetType setType) {
+        public SetRequest(Long exerciseId, Integer setNumber, int reps, double weightKg) {
+            this(exerciseId, setNumber, reps, weightKg, SetType.NORMAL);
+        }
+    }
 
     /** RF-08 / CU-02: el cliente envía todas las series al pulsar "Completar entrenamiento". */
     public record CompleteWorkoutRequest(Long routineId, @Size(max = 100) String title, @Size(max = 300) String note,
@@ -40,7 +45,11 @@ public final class WorkoutDtos {
         }
     }
 
-    public record SetDto(int setNumber, int reps, double weightKg) {}
+    public record SetDto(int setNumber, int reps, double weightKg, SetType setType) {
+        public SetDto(int setNumber, int reps, double weightKg) {
+            this(setNumber, reps, weightKg, SetType.NORMAL);
+        }
+    }
 
     public record ExerciseLog(Long exerciseId, String name, MuscleGroup muscleGroup, List<SetDto> sets) {}
 

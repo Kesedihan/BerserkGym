@@ -9,6 +9,7 @@ import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { fmtKg } from '@/lib/format';
 import { DAY_LETTER, LEVEL_LABEL, MUSCLE_LABEL } from '@/lib/labels';
+import { shortSetType } from './set-types';
 import type { RoutineDetail } from '@/types/api';
 import { ExerciseThumb, MaintenanceNotice } from './ExerciseRow';
 
@@ -103,6 +104,7 @@ export default function RoutineDetailPage() {
                   {e.sets} × {e.reps}
                 </div>
                 <div className="text-xs text-muted">{e.weightKg ? fmtKg(e.weightKg, 1) : 'Peso corporal'}</div>
+                <div className="text-[10px] text-subtle">{(e.setTypes ?? Array.from({ length: e.sets }, () => 'NORMAL' as const)).map(shortSetType).join(' · ')}</div>
               </div>
             </div>
             {e.restSec ? (

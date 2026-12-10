@@ -13,7 +13,7 @@ import type { AdminUserDetail, MembershipTerm, PaymentMethod, RenewalResult, Rol
 import { AdminMenu } from './AdminMenu';
 import { STATUS_TONE } from './UsersPage';
 import { WeightCard, StrengthCard } from '../profile/ProfilePage';
-import { ExerciseRanksCard } from '../profile/ExerciseRanksCard';
+import { MuscleStrengthLevelsCard } from '../ranks/MuscleStrengthLevelsCard';
 import { WorkoutHistoryTab } from '../profile/WorkoutHistoryTab';
 
 function expiryForTerm(base: Date, term: MembershipTerm) {
@@ -418,8 +418,9 @@ export default function UserDetailPage() {
             </div>
           )}
           <WeightCard months={6} profileId={u.user.id} />
-          <ExerciseRanksCard
-            lifts={progressRanks.data?.strengthLifts}
+          <MuscleStrengthLevelsCard
+            muscleRanks={progressRanks.data?.muscles}
+            bodyWeightKg={progressProfile.data?.weightKg}
             isLoading={progressRanks.isLoading}
             error={progressRanks.error}
           />

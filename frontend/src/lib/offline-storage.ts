@@ -1,10 +1,11 @@
 import Dexie, { type Table } from 'dexie';
-import type { CompleteWorkoutInput, Exercise, RoutineDetail } from '@/types/api';
+import type { CompleteWorkoutInput, Exercise, RoutineDetail, SetType } from '@/types/api';
 
 export interface WorkoutDraftSet {
   reps: number | null;
   weightKg: number | null;
   done: boolean;
+  setType: SetType;
 }
 
 export interface WorkoutDraftBlock {
@@ -80,6 +81,20 @@ class BerserkGymOfflineDatabase extends Dexie {
       active_workout_draft: 'key, userId, routineId, updatedAt',
       pending_workouts_queue: 'clientMutationId, userId, status, createdAt',
       persisted_queries: '&[namespace+key], namespace, updatedAt',
+    });
+    this.version(3).stores({
+      cached_routines: '&[userId+routineId], userId, kind, cachedAt',
+      active_workout_draft: 'key, userId, routineId, updatedAt',
+      pending_workouts_queue: 'clientMutationId, userId, status, createdAt',
+      persisted_queries: '&[namespace+key], namespace, updatedAt',
+    }).upgrade(async (transaction) => {
+      await transaction.table('active_workout_draft').toCollection().modify((record: ActiveWorkoutDraftRecord) => {
+        record.draft.blocks.forEach((block) => {
+          block.sets.forEach((set) => {
+            if (!set.setType) set.setType = 'NORMAL';
+          });
+        });
+      });
     });
     this.cachedRoutines = this.table('cached_routines');
     this.activeWorkoutDrafts = this.table('active_workout_draft');

@@ -1,7 +1,10 @@
 package com.berserkgym.routine;
 
 import com.berserkgym.exercise.Exercise;
+import com.berserkgym.workout.SetType;
 import jakarta.persistence.*;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -43,6 +46,30 @@ public class RoutineExercise {
 
     private String note;
 
+    @OneToMany(mappedBy = "routineExercise", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC")
+    private List<RoutineExerciseSet> exerciseSets = new ArrayList<>();
+
+    public List<SetType> setTypes() {
+        if (exerciseSets.isEmpty()) {
+            return java.util.Collections.nCopies(sets, SetType.NORMAL);
+        }
+        return exerciseSets.stream().map(RoutineExerciseSet::getSetType).toList();
+    }
+
+    public void replaceSetTypes(List<SetType> setTypes) {
+        exerciseSets.clear();
+        int position = 1;
+        for (SetType setType : setTypes) {
+            RoutineExerciseSet item = new RoutineExerciseSet();
+            item.setRoutineExercise(this);
+            item.setPosition(position++);
+            item.setSetType(setType == null ? SetType.NORMAL : setType);
+            exerciseSets.add(item);
+        }
+        sets = setTypes.size();
+    }
+
     public RoutineExercise copy() {
         RoutineExercise c = new RoutineExercise();
         c.setExercise(exercise);
@@ -51,6 +78,7 @@ public class RoutineExercise {
         c.setWeightKg(weightKg);
         c.setRestSec(restSec);
         c.setNote(note);
+        c.replaceSetTypes(setTypes());
         return c;
     }
 }

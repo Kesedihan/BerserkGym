@@ -90,8 +90,12 @@ class WorkoutServiceTest {
         WorkoutService service = new WorkoutService(sessions, sets, exercises, mock(RoutineRepository.class), users,
                 ranks, streaks, xp, challenges, clock, objectMapper());
         service.complete(7L, new CompleteWorkoutRequest(null, null, null, finished.minusSeconds(1800), finished,
-                30, List.of(new SetRequest(99L, 1, 10, 100)), null, null));
+                30, List.of(new SetRequest(99L, 1, 10, 100, SetType.DROPSET)), null, null));
 
+        org.mockito.ArgumentCaptor<WorkoutSession> saved = org.mockito.ArgumentCaptor.forClass(WorkoutSession.class);
+        verify(sessions, atLeastOnce()).saveAndFlush(saved.capture());
+        org.assertj.core.api.Assertions.assertThat(saved.getAllValues().getFirst().getSets().getFirst().getSetType())
+                .isEqualTo(SetType.DROPSET);
         verify(sets).maxWeightsByExercises(eq(7L), eq(java.util.Set.of(99L)));
         verify(sets, never()).maxWeight(any(), any());
         verify(challenges).onWorkout(eq(user), eq(LocalDate.of(2026, 11, 23)), anyDouble(),

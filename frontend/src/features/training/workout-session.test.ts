@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise } from '@/types/api';
 import type { WorkoutDraftBlock } from '@/lib/offline-storage';
-import { exerciseWeightMode, replaceWorkoutBlock } from './workout-session';
+import { dropsetWeightKg, exerciseWeightMode, replaceWorkoutBlock } from './workout-session';
 
 const exercise = (id: number, equipmentType: string): Exercise => ({
   id,
@@ -33,12 +33,17 @@ const block = (): WorkoutDraftBlock => ({
   exercise: exercise(1, 'Mancuerna'),
   restSec: 90,
   sets: [
-    { reps: 10, weightKg: 12.5, done: true },
-    { reps: 10, weightKg: 12.5, done: false },
+    { reps: 10, weightKg: 12.5, done: true, setType: 'WARMUP' },
+    { reps: 10, weightKg: 12.5, done: false, setType: 'DROPSET' },
   ],
 });
 
 describe('temporary workout exercise replacement', () => {
+  it('preloads dropsets with less weight and preserves empty loads', () => {
+    expect(dropsetWeightKg(12.5)).toBe(10);
+    expect(dropsetWeightKg(null)).toBeNull();
+  });
+
   it('distinguishes per-hand dumbbell loads from total external loads', () => {
     expect(exerciseWeightMode(exercise(1, 'Mancuerna'))).toBe('per-hand');
     expect(exerciseWeightMode(exercise(2, 'Barra'))).toBe('external');
@@ -54,7 +59,7 @@ describe('temporary workout exercise replacement', () => {
     expect(updated[0].exercise.id).toBe(original.exercise.id);
     expect(updated[0].sets).toEqual([original.sets[0]]);
     expect(updated[1].exercise.id).toBe(replacement.id);
-    expect(updated[1].sets).toEqual([{ reps: 10, weightKg: null, done: false }]);
+    expect(updated[1].sets).toEqual([{ reps: 10, weightKg: null, done: false, setType: 'DROPSET' }]);
     expect(updated[1].sessionOnly).toBe(true);
     expect(original.exercise.id).toBe(1);
   });
@@ -76,6 +81,6 @@ describe('temporary workout exercise replacement', () => {
     const updated = replaceWorkoutBlock([original], original.key, replacement, true, null, 'completed-old');
 
     expect(updated[0].sets).toEqual(original.sets);
-    expect(updated[1].sets).toEqual([{ reps: 10, weightKg: null, done: false }]);
+    expect(updated[1].sets).toEqual([{ reps: 10, weightKg: null, done: false, setType: 'NORMAL' }]);
   });
 });

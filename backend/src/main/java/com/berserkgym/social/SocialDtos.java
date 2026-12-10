@@ -2,7 +2,6 @@ package com.berserkgym.social;
 
 import com.berserkgym.exercise.MuscleGroup;
 import com.berserkgym.user.UserSummary;
-import com.berserkgym.gamification.RankService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -16,8 +15,7 @@ public final class SocialDtos {
 
     public record AthleteResult(UserSummary user, Relation relation, Long friendshipId) {}
 
-    public record FriendDto(Long friendshipId, UserSummary user, int currentStreak, Instant since,
-                            RankService.OverallRank overallRank) {}
+    public record FriendDto(Long friendshipId, UserSummary user, int currentStreak, Instant since) {}
 
     public record FriendRequestDto(Long id, UserSummary user, Instant createdAt) {}
 

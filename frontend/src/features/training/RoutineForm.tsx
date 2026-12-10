@@ -3,16 +3,17 @@ import { useId, useState, type ReactNode } from 'react';
 import { Button, Field, Input, Select } from '@/components/ui';
 import { LEVEL_LABEL } from '@/lib/labels';
 import { adjustWeightKg, normalizeWeightKg } from '@/lib/weight-input';
-import type { Exercise, Level, RoutineDetail, RoutineExerciseInput } from '@/types/api';
+import type { Exercise, Level, RoutineDetail, RoutineExerciseInput, SetType } from '@/types/api';
 import { WeightInput } from '@/components/WeightInput';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseThumb } from './ExerciseRow';
+import { SET_TYPE_OPTIONS, shortSetType } from './set-types';
 
 export interface RoutineFormItem extends Omit<RoutineExerciseInput, 'sets' | 'reps'> {
   key: string;
   exercise: Exercise;
-  sets: number | '';
   reps: number | '';
+  setTypes: SetType[];
 }
 
 export interface RoutineFormState {
@@ -39,8 +40,8 @@ export function fromDetail(d: RoutineDetail): RoutineFormState {
       key: `${e.id}`,
       exercise: e.exercise,
       exerciseId: e.exercise.id,
-      sets: e.sets,
       reps: e.reps,
+      setTypes: Array.from({ length: e.sets }, (_, index) => e.setTypes?.[index] ?? 'NORMAL'),
       weightKg: e.weightKg,
       restSec: e.restSec,
       note: e.note,
@@ -55,9 +56,10 @@ export const toPayload = (s: RoutineFormState) => ({
   category: s.category || null,
   level: s.level,
   durationMin: s.durationMin === '' ? null : Number(s.durationMin),
-  exercises: s.items.map(({ exerciseId, sets, reps, weightKg, restSec, note }) => ({
+  exercises: s.items.map(({ exerciseId, setTypes, reps, weightKg, restSec, note }) => ({
     exerciseId,
-    sets: Math.max(1, Number(sets) || 1),
+    sets: setTypes.length,
+    setTypes,
     reps: Math.max(1, Number(reps) || 1),
     weightKg: weightKg === null ? null : normalizeWeightKg(weightKg),
     restSec,
@@ -238,8 +240,58 @@ export function RoutineForm({ state, onChange, extra }: { state: RoutineFormStat
                 <Trash2 className="size-4" />
               </button>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <NumBox label="Series" value={it.sets} min={1} max={100} requiredOnBlur onChange={(v) => updateItem(it.key, { sets: v === null ? '' : v })} />
+            <div className="mt-3">
+              <div className="mb-2 text-[11px] text-subtle">Series · toca el tipo para cambiarlo</div>
+              <p className="mb-2 text-[11px] text-subtle">Las dropsets se precargan con un 20 % menos de peso al iniciar el entrenamiento.</p>
+              <div className="flex flex-wrap gap-2">
+                {it.setTypes.map((setType, setIndex) => (
+                  <div key={setIndex} className="flex h-11 items-center gap-1 rounded-xl bg-surface-2 px-2">
+                    <span className="text-sm font-semibold text-muted">{setIndex + 1}</span>
+                    <label className="relative grid size-9 place-items-center rounded-lg border border-line bg-surface-3 text-sm font-bold text-brand">
+                      {shortSetType(setType)}
+                      <select
+                        value={setType}
+                        onChange={(event) => {
+                          const setTypes = [...it.setTypes];
+                          setTypes[setIndex] = event.target.value as SetType;
+                          updateItem(it.key, { setTypes });
+                        }}
+                        aria-label={`Tipo de la serie ${setIndex + 1} de ${it.exercise.name}`}
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      >
+                        {SET_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={it.setTypes.length <= 1}
+                      onClick={() => updateItem(it.key, { setTypes: it.setTypes.filter((_, index) => index !== setIndex) })}
+                      className="grid size-8 place-items-center rounded-lg text-subtle hover:text-danger disabled:opacity-30"
+                      aria-label={`Eliminar serie ${setIndex + 1} de ${it.exercise.name}`}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  disabled={it.setTypes.length >= 100}
+                  onClick={() => updateItem(it.key, { setTypes: [...it.setTypes, 'NORMAL'] })}
+                  className="flex h-11 items-center gap-1 rounded-xl bg-surface-2 px-3 text-sm font-semibold text-muted"
+                >
+                  <Plus className="size-4" /> Serie
+                </button>
+                <button
+                  type="button"
+                  disabled={it.setTypes.length >= 100}
+                  onClick={() => updateItem(it.key, { setTypes: [...it.setTypes, 'DROPSET'] })}
+                  className="flex h-11 items-center gap-1 rounded-xl bg-brand-soft px-3 text-sm font-semibold text-brand disabled:opacity-40"
+                >
+                  <Plus className="size-4" /> Dropset
+                </button>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
               <NumBox label="Reps" value={it.reps} min={1} max={100} requiredOnBlur onChange={(v) => updateItem(it.key, { reps: v === null ? '' : v })} />
               <NumBox label="Peso · kg" value={it.weightKg} step={0.5} min={0} max={1000} onChange={(v) => updateItem(it.key, { weightKg: v === '' ? null : v })} />
               <NumBox label="Descanso s" value={it.restSec} step={15} min={0} max={900} onChange={(v) => updateItem(it.key, { restSec: v === '' ? null : v })} />
@@ -263,7 +315,7 @@ export function RoutineForm({ state, onChange, extra }: { state: RoutineFormStat
         onPick={(e) =>
           set('items', [
             ...state.items,
-            { key: `${e.id}-${Date.now()}`, exercise: e, exerciseId: e.id, sets: 3, reps: 10, weightKg: null, restSec: 90 },
+            { key: `${e.id}-${Date.now()}`, exercise: e, exerciseId: e.id, setTypes: ['NORMAL', 'NORMAL', 'NORMAL'], reps: 10, weightKg: null, restSec: 90 },
           ])
         }
       />

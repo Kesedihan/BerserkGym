@@ -102,7 +102,7 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     @Query("""
             select e.muscleGroup, sum(s.weightKg * s.reps),
-                   max(case when s.reps between 1 and 10 and s.weightKg > 0
+                   max(case when s.reps > 0 and s.weightKg > 0
                        then s.weightKg * (1.0 + s.reps / 30.0) else 0.0 end)
             from WorkoutSet s join s.session ws join s.exercise e
             where ws.user.id = :userId and e.rankable = true
@@ -128,11 +128,12 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
         Integer getSetNumber();
         Integer getReps();
         Double getWeightKg();
+        SetType getSetType();
     }
 
     @Query("""
             select e.id as exerciseId, e.name as exerciseName, ws.finishedAt as finishedAt,
-                   s.setNumber as setNumber, s.reps as reps, s.weightKg as weightKg
+                   s.setNumber as setNumber, s.reps as reps, s.weightKg as weightKg, s.setType as setType
             from WorkoutSet s join s.session ws join s.exercise e
             where ws.user.id = :userId and e.id in :exerciseIds
               and ws.finishedAt = (

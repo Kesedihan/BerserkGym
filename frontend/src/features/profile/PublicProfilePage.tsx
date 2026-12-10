@@ -10,7 +10,7 @@ import { useAuth } from '@/lib/auth-store';
 import type { ProfileConnectionType } from '@/types/api';
 import { ProfileConnectionsSheet, ProfileStories } from './ProfileSocial';
 import { StrengthCard, WeightCard } from './ProfilePage';
-import { ExerciseRanksCard } from './ExerciseRanksCard';
+import { MuscleStrengthLevelsCard } from '@/features/ranks/MuscleStrengthLevelsCard';
 import { WorkoutHistoryTab } from './WorkoutHistoryTab';
 
 export default function PublicProfilePage() {
@@ -111,7 +111,12 @@ export default function PublicProfilePage() {
         </section>
       ) : (
         <section className="mt-5 space-y-4">
-          <ExerciseRanksCard lifts={ranks.data?.strengthLifts} isLoading={ranks.isLoading} error={ranks.error} />
+          <MuscleStrengthLevelsCard
+            muscleRanks={ranks.data?.muscles}
+            bodyWeightKg={profile.weightKg}
+            isLoading={ranks.isLoading}
+            error={ranks.error}
+          />
 
           <WeightCard months={3} profileId={profile.user.id} />
           <StrengthCard key={profile.user.id} months={3} profileId={profile.user.id} />

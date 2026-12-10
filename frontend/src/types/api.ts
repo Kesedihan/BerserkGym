@@ -8,6 +8,7 @@ export type MuscleGroup =
 export type Mechanic = 'COMPOUND' | 'ISOLATION' | 'GUIDED' | 'UNKNOWN';
 export type EquipmentStatus = 'AVAILABLE' | 'MAINTENANCE' | 'OUT_OF_SERVICE';
 export type Level = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'ALL';
+export type SetType = 'NORMAL' | 'WARMUP' | 'DROPSET' | 'FAILURE';
 export type RoutineKind = 'PERSONAL' | 'TEMPLATE' | 'ASSIGNED';
 export type Visibility = 'PRIVATE' | 'PUBLIC';
 export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
@@ -174,15 +175,13 @@ export interface WorkoutDetail {
     exerciseId: number;
     name: string;
     muscleGroup: MuscleGroup;
-    sets: { setNumber: number; reps: number; weightKg: number }[];
+    sets: { setNumber: number; reps: number; weightKg: number; setType: SetType }[];
   }[];
 }
 
 export interface PublicRanksView {
   level: LevelInfo;
   muscles: MuscleRank[];
-  overallRank: OverallRank;
-  strengthLifts: StrengthLiftRank[];
 }
 
 export interface Story {
@@ -270,6 +269,7 @@ export interface RoutineExercise {
   id: number;
   position: number;
   sets: number;
+  setTypes: SetType[];
   reps: number;
   weightKg: number | null;
   restSec: number | null;
@@ -288,6 +288,7 @@ export interface RoutineDetail {
 export interface RoutineExerciseInput {
   exerciseId: number;
   sets: number;
+  setTypes?: SetType[];
   reps: number;
   weightKg: number | null;
   restSec: number | null;
@@ -349,7 +350,7 @@ export interface ProgressionAdvice {
   exerciseId: number;
   exerciseName: string;
   previousAt: string;
-  previousSets: { setNumber: number; reps: number; weightKg: number }[];
+  previousSets: { setNumber: number; reps: number; weightKg: number; setType: SetType }[];
   suggestedWeightKg: number;
   suggestedReps: number;
   recommendation: string;
@@ -374,7 +375,7 @@ export interface CompleteWorkoutInput {
   note: string | null;
   startedAt: string;
   finishedAt: string;
-  sets: { exerciseId: number; setNumber: number; reps: number; weightKg: number }[];
+  sets: { exerciseId: number; setNumber: number; reps: number; weightKg: number; setType: SetType }[];
   images: string[];
   clientMutationId: string;
 }
@@ -426,18 +427,6 @@ export interface MuscleExercise {
   bestEstimatedOneRmKg: number;
 }
 
-export interface OverallRank {
-  name: string | null;
-  sublevel: string | null;
-  percentile: number | null;
-  topPercent: number | null;
-  cohortSize: number;
-  progressPct: number;
-  status: 'AVAILABLE' | 'MISSING_REFERENCE_PROFILE' | 'NO_COHORT' | 'NO_RANK_DATA';
-  weightBand: string | null;
-  category: string | null;
-}
-
 export interface StrengthLiftRank {
   lift: 'BENCH' | 'SQUAT' | 'DEADLIFT';
   name: string;
@@ -485,17 +474,8 @@ export interface MedalDefinition {
 export interface RanksView {
   level: LevelInfo;
   muscles: MuscleRank[];
-  overallRank: OverallRank;
-  strengthLifts: StrengthLiftRank[];
   medals: Medal[];
   medalsEarned: number;
-}
-
-export interface RankComparison {
-  mine: OverallRank;
-  friend: OverallRank;
-  myMuscles: MuscleRank[];
-  friendMuscles: MuscleRank[];
 }
 
 export interface StreakPage {
@@ -519,7 +499,6 @@ export interface FriendsOverview {
     user: UserSummary;
     currentStreak: number;
     since: string;
-    overallRank: OverallRank;
   }[];
   incoming: { id: number; user: UserSummary; createdAt: string }[];
   outgoing: { id: number; user: UserSummary; createdAt: string }[];

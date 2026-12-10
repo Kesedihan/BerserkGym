@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import axios from 'axios';
 import { useCallback } from 'react';
 import { api } from '@/lib/api';
+import { cacheExerciseImages } from '@/lib/exercise-image-cache';
 import { useAuth } from '@/lib/auth-store';
 import { cacheRoutine, getCachedRoutine, getCachedRoutines } from '@/lib/offline-storage';
 import type * as T from '@/types/api';
@@ -71,13 +72,6 @@ export const useRanks = () => {
   const userId = useAuth((state) => state.user?.id);
   return useQuery({ queryKey: ['ranks', userId], queryFn: () => get<T.RanksView>('/ranks/me'), enabled: !!userId });
 };
-
-export const useFriendRankComparison = (friendId: number | null) =>
-  useQuery({
-    queryKey: ['rank-comparison', friendId],
-    queryFn: () => get<T.RankComparison>(`/ranks/friends/${friendId}`),
-    enabled: friendId !== null,
-  });
 
 export const useStreak = (month?: string) => {
   const userId = useAuth((state) => state.user?.id);
@@ -199,7 +193,15 @@ export const useExercises = (
 ) =>
   useQuery({
     queryKey: ['exercises', f],
-    queryFn: () => get<T.Exercise[]>('/exercises', { muscle: f.muscle || undefined, equipmentType: f.equipmentType || undefined, status: f.status ?? 'ALL', q: f.q || undefined }),
+    queryFn: async () => {
+      const exercises = await get<T.Exercise[]>('/exercises', { muscle: f.muscle || undefined, equipmentType: f.equipmentType || undefined, status: f.status ?? 'ALL', q: f.q || undefined });
+      if (!f.muscle && !f.equipmentType && (!f.status || f.status === 'ALL') && !f.q) {
+        void cacheExerciseImages(exercises).catch((error: unknown) => {
+          console.warn('No se pudieron preparar las imágenes del catálogo para uso offline.', error);
+        });
+      }
+      return exercises;
+    },
     placeholderData: options.preservePreviousData === false ? undefined : keepPreviousData,
     refetchInterval: 60_000, // refleja cambios de mantenimiento casi en tiempo real
   });

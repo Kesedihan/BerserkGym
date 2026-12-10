@@ -6,6 +6,7 @@ import { Button, EmptyState, ErrorBox, Spinner, cx } from '@/components/ui';
 import { apiError } from '@/lib/api';
 import { fmtDate, fmtKg } from '@/lib/format';
 import { MUSCLE_LABEL } from '@/lib/labels';
+import { shortSetType } from '@/features/training/set-types';
 import type { WorkoutSummary } from '@/types/api';
 
 const noop = () => {};
@@ -179,15 +180,17 @@ function WorkoutHistoryCard({
                             <table className="w-full text-xs tabular-nums">
                               <thead className="text-[10px] text-subtle">
                                 <tr>
-                                  <th className="w-1/3 py-1 text-left font-medium">Serie</th>
-                                  <th className="w-1/3 py-1 text-right font-medium">Reps</th>
-                                  <th className="w-1/3 py-1 text-right font-medium">Kg</th>
+                                  <th className="w-1/4 py-1 text-left font-medium">Serie</th>
+                                  <th className="w-1/4 py-1 text-center font-medium">Tipo</th>
+                                  <th className="w-1/4 py-1 text-right font-medium">Reps</th>
+                                  <th className="w-1/4 py-1 text-right font-medium">Kg</th>
                                 </tr>
                               </thead>
                               <tbody className="text-muted">
                                 {exercise.sets.map((set) => (
                                   <tr key={set.setNumber}>
                                     <td className="py-0.5 text-left">{set.setNumber}</td>
+                                    <td className="py-0.5 text-center">{shortSetType(set.setType)}</td>
                                     <td className="py-0.5 text-right">{set.reps}</td>
                                     <td className="py-0.5 text-right">{fmtKg(set.weightKg)}</td>
                                   </tr>

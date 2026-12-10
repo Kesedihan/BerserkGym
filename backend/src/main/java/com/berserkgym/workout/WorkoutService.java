@@ -140,6 +140,7 @@ public class WorkoutService {
             ws.setExercise(e);
             ws.setSetNumber(number);
             ws.setReps(s.reps());
+            ws.setSetType(s.setType() == null ? SetType.NORMAL : s.setType());
             double weightKg = s.weightKg();
             if (weightKg == 0 && e.isBodyweight() && user.getWeightKg() != null) {
                 weightKg = user.getWeightKg();
@@ -243,7 +244,7 @@ public class WorkoutService {
         return previousByExercise.entrySet().stream().map(entry -> {
             List<WorkoutSetRepository.PreviousExerciseSet> rows = entry.getValue();
             List<SetDto> previousSets = rows.stream()
-                    .map(row -> new SetDto(row.getSetNumber(), row.getReps(), row.getWeightKg())).toList();
+                    .map(row -> new SetDto(row.getSetNumber(), row.getReps(), row.getWeightKg(), row.getSetType())).toList();
             SetDto lastSet = previousSets.getLast();
             ProgressionRules.Goal goal = ProgressionRules.next(lastSet);
             WorkoutSetRepository.PreviousExerciseSet first = rows.getFirst();
@@ -275,7 +276,7 @@ public class WorkoutService {
                 .collect(Collectors.groupingBy(WorkoutSet::getExercise, LinkedHashMap::new, Collectors.toList()));
         List<ExerciseLog> logs = grouped.entrySet().stream().map(en -> new ExerciseLog(en.getKey().getId(),
                 en.getKey().getName(), en.getKey().getMuscleGroup(),
-                en.getValue().stream().map(x -> new SetDto(x.getSetNumber(), x.getReps(), x.getWeightKg())).toList())).toList();
+                en.getValue().stream().map(x -> new SetDto(x.getSetNumber(), x.getReps(), x.getWeightKg(), x.getSetType())).toList())).toList();
         return new WorkoutDetail(WorkoutSummary.of(s), logs);
     }
 

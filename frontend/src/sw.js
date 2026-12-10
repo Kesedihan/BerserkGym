@@ -1,10 +1,23 @@
 import { clientsClaim } from 'workbox-core';
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { CacheFirst } from 'workbox-strategies';
 
+const EXERCISE_IMAGE_CACHE = 'exercise-images-v1';
 clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
+registerRoute(
+  ({ request, url }) => request.destination === 'image' && /\/exercises\/[^/]+\/[01]\.jpg$/i.test(url.pathname),
+  new CacheFirst({
+    cacheName: EXERCISE_IMAGE_CACHE,
+    matchOptions: { ignoreVary: true },
+    plugins: [{
+      cacheWillUpdate: async ({ response }) =>
+        response.status === 200 || response.type === 'opaque' ? response : null,
+    }],
+  }),
+);
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), {
   denylist: [/^\/api\//],
 }));

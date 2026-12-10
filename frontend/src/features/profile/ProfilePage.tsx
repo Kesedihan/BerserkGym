@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Dumbbell, LogOut, Plus, QrCode, SlidersHorizontal, TrendingUp } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Dumbbell, LogOut, Plus, QrCode, SlidersHorizontal, TrendingUp } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe, useProfile, usePublicProfile, useRanks, useStrength, useStreak, useTrainedExercises, useWeight } from '@/api/hooks';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -9,12 +9,14 @@ import { RankBadge } from '@/components/RankBadge';
 import { TrendChart } from '@/components/TrendChart';
 import { Avatar, Button, cx, ErrorBox, Field, IconButton, Input, PageTitle, ProgressBar, Select, Sheet, SkeletonBlock } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
+import { cacheExerciseImages, useExerciseImageCacheProgress } from '@/lib/exercise-image-cache';
 import { useAuth } from '@/lib/auth-store';
 import { fmtMonthYear, fmtNumber, pad2, parseDate } from '@/lib/format';
 import { useLogout } from '@/lib/use-logout';
-import type { Me } from '@/types/api';
+import type { Exercise, Me } from '@/types/api';
+import { calculateAverageMuscleStrengthLevel, MUSCLE_STRENGTH_LEVELS } from '@/features/ranks/muscle-strength-levels';
 import { ProfileConnectionsSheet, ProfileStories } from './ProfileSocial';
-import { ExerciseRanksCard } from './ExerciseRanksCard';
+import { MuscleStrengthLevelsCard } from '@/features/ranks/MuscleStrengthLevelsCard';
 import { WorkoutHistoryTab } from './WorkoutHistoryTab';
 
 /** RF-13 / HU-06: estadísticas personales y evolución. */
@@ -22,6 +24,10 @@ export default function ProfilePage() {
   const { data: profile, isLoading, error } = useProfile();
   const publicProfile = usePublicProfile(profile?.user.id);
   const ranks = useRanks();
+  const muscleAverage = useMemo(
+    () => calculateAverageMuscleStrengthLevel(ranks.data?.muscles ?? [], profile?.weightKg),
+    [ranks.data?.muscles, profile?.weightKg],
+  );
   const [months, setMonths] = useState(3);
   const [settings, setSettings] = useState(false);
   const [view, setView] = useState<'workouts' | 'stats'>('workouts');
@@ -29,11 +35,10 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const logout = useLogout();
 
-  if (isLoading) return <ProfileLoadingSkeleton />;
-  if (error || !profile) return <ErrorBox message={apiError(error).message} />;
+  if (isLoading && !profile) return <ProfileLoadingSkeleton />;
+  if (!profile) return <ErrorBox message={apiError(error).message} />;
 
   const lvl = profile.level;
-  const percentileRank = ranks.data?.overallRank;
   return (
     <div>
       <AppHeader
@@ -54,18 +59,6 @@ export default function ProfilePage() {
             <div className="mt-1 text-sm font-bold uppercase text-gold">
               {lvl.title} · Nivel {pad2(lvl.level)}
             </div>
-            {percentileRank?.status === 'AVAILABLE' && percentileRank.name && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-surface-2 p-2">
-                <RankBadge rank={percentileRank.name} size={36} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] text-muted">Rango percentil</div>
-                  <div className="truncate text-sm font-semibold">{percentileRank.name}</div>
-                </div>
-                <div className="text-right text-xs font-semibold">
-                  {percentileRank.topPercent != null ? `Top ${fmtNumber(percentileRank.topPercent, 1)}%` : '—'}
-                </div>
-              </div>
-            )}
           </div>
         </div>
         <div className="mt-3 flex items-center justify-between text-[11px] text-muted">
@@ -73,6 +66,28 @@ export default function ProfilePage() {
           <span>{fmtNumber(lvl.xpInLevel)} / {fmtNumber(lvl.xpPerLevel)}</span>
         </div>
         <ProgressBar className="mt-1.5" value={(lvl.xpInLevel / lvl.xpPerLevel) * 100} tone="gold" />
+        {ranks.data ? (
+          <div className="mt-3 flex items-center gap-2 border-t border-divider pt-3">
+            {muscleAverage ? (
+              <>
+                <RankBadge rank={muscleAverage.badge} size={38} />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">Rango muscular promedio</div>
+                  <div className="break-words text-sm font-bold" style={{ color: muscleAverage.color }}>
+                    {muscleAverage.levelTitle}
+                  </div>
+                  <div className="text-[10px] text-subtle">
+                    Promedio {fmtNumber(muscleAverage.averageLevel, 1)} / {MUSCLE_STRENGTH_LEVELS.length} · {muscleAverage.groupCount} {muscleAverage.groupCount === 1 ? 'grupo' : 'grupos'} con registros
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="text-xs text-muted">Registra ejercicios para calcular tu rango muscular promedio.</div>
+            )}
+          </div>
+        ) : ranks.isError ? (
+          <div className="mt-3"><ErrorBox message={apiError(ranks.error).message} /></div>
+        ) : null}
         <div className="mt-4 grid grid-cols-3 gap-2">
           {[
             [fmtNumber(profile.totalWorkouts), 'Entrenos totales'],
@@ -144,7 +159,12 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="space-y-4">
-            <ExerciseRanksCard lifts={ranks.data?.strengthLifts} isLoading={ranks.isLoading} error={ranks.error} />
+            <MuscleStrengthLevelsCard
+              muscleRanks={ranks.data?.muscles}
+              bodyWeightKg={profile.weightKg}
+              isLoading={ranks.isLoading}
+              error={ranks.error}
+            />
             <WeightCard months={months} />
             <StrengthCard months={months} />
           </div>
@@ -407,6 +427,9 @@ function SettingsSheet({ open, onClose, onLogout }: { open: boolean; onClose: ()
     fullName: '', nickname: '', email: '', heightCm: '', birthYear: '', strengthReferenceSex: '', avatarUrl: '',
   });
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '' });
+  const [imageDownloadError, setImageDownloadError] = useState<string | null>(null);
+  const [catalogRequestPending, setCatalogRequestPending] = useState(false);
+  const imageCacheProgress = useExerciseImageCacheProgress();
 
   useEffect(() => {
     if (me) setForm({
@@ -448,6 +471,21 @@ function SettingsSheet({ open, onClose, onLogout }: { open: boolean; onClose: ()
     },
   });
   const changePwd = useMutation({ mutationFn: () => api.post('/me/password', pwd), onSuccess: () => setPwd({ currentPassword: '', newPassword: '' }) });
+  const downloadExerciseCatalog = async () => {
+    setImageDownloadError(null);
+    setCatalogRequestPending(true);
+    try {
+      const { data: exercises } = await api.get<Exercise[]>('/exercises');
+      const result = await cacheExerciseImages(exercises);
+      if (result.failed) {
+        setImageDownloadError(`No se pudieron guardar ${result.failed} de ${result.total} imágenes. Revisa la conexión y vuelve a intentarlo.`);
+      }
+    } catch (downloadError) {
+      setImageDownloadError(apiError(downloadError).message);
+    } finally {
+      setCatalogRequestPending(false);
+    }
+  };
   const heightIsValid = !form.heightCm || (Number(form.heightCm) >= 100 && Number(form.heightCm) <= 250);
   const adjustHeight = (delta: number) => {
     const base = form.heightCm ? Number(form.heightCm) : me?.heightCm ?? 175;
@@ -464,6 +502,36 @@ function SettingsSheet({ open, onClose, onLogout }: { open: boolean; onClose: ()
           maxBytes={100_000}
           maxDimension={512}
         />
+        <section className="rounded-xl border border-line bg-surface-2 p-3">
+          <div className="font-semibold">Catálogo de ejercicios</div>
+          <p className="mt-1 text-xs text-muted">Guarda las imágenes en este dispositivo para consultarlas sin conexión.</p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            block
+            className="mt-3"
+            loading={catalogRequestPending || imageCacheProgress.status === 'downloading'}
+            disabled={catalogRequestPending || imageCacheProgress.status === 'downloading'}
+            icon={<Download className="size-4" />}
+            onClick={() => void downloadExerciseCatalog()}
+          >
+            {catalogRequestPending ? 'Preparando catálogo…' : imageCacheProgress.status === 'downloading' ? 'Descargando imágenes…' : 'Descargar catálogo offline'}
+          </Button>
+          {imageCacheProgress.status !== 'idle' && (
+            <div className="mt-3" role="status" aria-live="polite">
+              <p className="mb-2 text-xs text-muted">
+                {imageCacheProgress.status === 'downloading'
+                  ? `Progreso: ${imageCacheProgress.completed} de ${imageCacheProgress.total} imágenes`
+                  : imageCacheProgress.failed
+                    ? `${imageCacheProgress.downloaded} descargadas · ${imageCacheProgress.cached} ya guardadas · ${imageCacheProgress.failed} con error`
+                    : `Catálogo disponible offline · ${imageCacheProgress.total} imágenes`}
+              </p>
+              <ProgressBar value={imageCacheProgress.total ? imageCacheProgress.completed / imageCacheProgress.total * 100 : 100} />
+            </div>
+          )}
+          <ErrorBox message={imageDownloadError} />
+        </section>
         <Field label="Nombre"><Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
         <Field label="Apodo público"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
         <Field label="Correo (opcional)"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>

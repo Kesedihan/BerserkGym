@@ -97,7 +97,12 @@ public class RankService {
 
     @Transactional(readOnly = true)
     public List<MuscleRank> ranks(User user) {
-        return rankProfile(user).muscles();
+        Map<MuscleGroup, MuscleProgress> ownProgress = progress.findByUserId(user.getId()).stream()
+                .collect(Collectors.toMap(MuscleProgress::getMuscleGroup, Function.identity()));
+        Map<MuscleGroup, MuscleStats> ownStats = muscleStats(workoutSets.muscleStatsByUserId(user.getId()));
+        return MuscleGroup.rankableGroups().stream()
+                .map(muscle -> muscleRank(muscle, ownProgress.get(muscle), ownStats.get(muscle), null, 0, "NONE"))
+                .toList();
     }
 
     @Transactional(readOnly = true)

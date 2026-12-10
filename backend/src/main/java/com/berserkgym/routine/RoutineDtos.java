@@ -2,6 +2,7 @@ package com.berserkgym.routine;
 
 import com.berserkgym.exercise.ExerciseDto;
 import com.berserkgym.user.UserSummary;
+import com.berserkgym.workout.SetType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.DayOfWeek;
@@ -39,10 +40,10 @@ public final class RoutineDtos {
     }
 
     public record RoutineExerciseDto(Long id, int position, int sets, int reps, Double weightKg, Integer restSec,
-                                     String note, ExerciseDto exercise) {
+                                     String note, List<SetType> setTypes, ExerciseDto exercise) {
         public static RoutineExerciseDto of(RoutineExercise re) {
             return new RoutineExerciseDto(re.getId(), re.getPosition(), re.getSets(), re.getReps(), re.getWeightKg(),
-                    re.getRestSec(), re.getNote(), ExerciseDto.of(re.getExercise()));
+                    re.getRestSec(), re.getNote(), re.setTypes(), ExerciseDto.of(re.getExercise()));
         }
     }
 
@@ -58,7 +59,8 @@ public final class RoutineDtos {
 
     public record RoutineExerciseRequest(@NotNull Long exerciseId, @Min(1) @Max(100) int sets, @Min(1) @Max(100) int reps,
                                          @DecimalMin("0") @DecimalMax("1000") Double weightKg,
-                                         @Min(0) @Max(900) Integer restSec, @Size(max = 200) String note) {}
+                                         @Min(0) @Max(900) Integer restSec, @Size(max = 200) String note,
+                                         @Size(max = 100) List<SetType> setTypes) {}
 
     /** Petición común para atletas y administración. Los campos de administración se ignoran para atletas. */
     public record RoutineRequest(
