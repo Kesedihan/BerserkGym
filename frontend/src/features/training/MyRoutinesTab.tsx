@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Dumbbell, Footprints, Globe, Lock, MoreVertical, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, Dumbbell, Footprints, Globe, Lock, MoreVertical, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMyRoutines } from '@/api/hooks';
-import { Button, Card, EmptyState, Sheet, Spinner } from '@/components/ui';
+import { Button, Card, cx, EmptyState, ErrorBox, Sheet, Spinner } from '@/components/ui';
 import { api, apiError } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
-import type { RoutineSummary } from '@/types/api';
+import { DAYS, DAY_SHORT } from '@/lib/labels';
+import type { DayOfWeek, RoutineDetail, RoutineSummary } from '@/types/api';
 
 export function MyRoutinesTab() {
   const { data, isLoading, error } = useMyRoutines();
@@ -14,6 +15,7 @@ export function MyRoutinesTab() {
   const location = useLocation();
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const [menu, setMenu] = useState<RoutineSummary | null>(null);
+  const [scheduleRoutine, setScheduleRoutine] = useState<RoutineSummary | null>(null);
   const qc = useQueryClient();
   const remove = useMutation({
     mutationFn: (id: number) => api.delete(`/routines/${id}`),
@@ -22,6 +24,25 @@ export function MyRoutinesTab() {
       qc.invalidateQueries({ queryKey: ['routines'] });
     },
   });
+  const schedule = useMutation({
+    mutationFn: ({ id, scheduleDays }: { id: number; scheduleDays: DayOfWeek[] }) =>
+      api.patch<RoutineDetail>(`/routines/${id}/schedule`, { scheduleDays }).then((r) => r.data),
+    onSuccess: (_, variables) => {
+      setScheduleRoutine(null);
+      qc.invalidateQueries({ queryKey: ['routines'] });
+      qc.invalidateQueries({ queryKey: ['routine', variables.id] });
+    },
+  });
+
+  const toggleScheduleDay = (day: DayOfWeek) => {
+    setScheduleRoutine((current) => {
+      if (!current) return current;
+      const selected = new Set(current.scheduleDays);
+      if (selected.has(day)) selected.delete(day);
+      else selected.add(day);
+      return { ...current, scheduleDays: DAYS.filter((candidate) => selected.has(candidate)) };
+    });
+  };
 
   if (isLoading) return <Spinner />;
   if (error && !data) return <div className="card p-4 text-sm text-danger">{apiError(error).message}</div>;
@@ -65,7 +86,22 @@ export function MyRoutinesTab() {
                     {r.lastPerformedAt ? `Última vez: ${fmtDate(r.lastPerformedAt, { day: 'numeric', month: 'short' })}` : 'Sin estrenar'}
                     {' · '}{r.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}
                   </div>
+                  <div className="mt-1 truncate text-xs text-brand">
+                    {r.scheduleDays.length ? `Programada: ${r.scheduleDays.map((day) => DAY_SHORT[day]).join(' · ')}` : 'Sin días programados'}
+                  </div>
                 </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  schedule.reset();
+                  setScheduleRoutine(r);
+                }}
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-line text-muted hover:bg-surface-2 hover:text-brand"
+                aria-label={`Asignar días a ${r.name}`}
+                title="Asignar días"
+              >
+                <CalendarDays className="size-4" />
               </button>
               <button
                 onClick={() => navigate(`/train/session?routine=${r.id}`)}
@@ -101,6 +137,51 @@ export function MyRoutinesTab() {
             </div>
             <Button variant="danger" size="md" loading={remove.isPending} icon={<Trash2 className="size-4" />} onClick={() => remove.mutate(menu.id)}>
               Eliminar
+            </Button>
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet
+        open={!!scheduleRoutine}
+        onClose={() => setScheduleRoutine(null)}
+        title="Programar rutina"
+        eyebrow={scheduleRoutine?.name}
+        subtitle="Elige los días de la semana en que quieres entrenarla."
+      >
+        {scheduleRoutine && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+              {DAYS.map((day) => {
+                const selected = scheduleRoutine.scheduleDays.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleScheduleDay(day)}
+                    className={cx(
+                      'min-h-12 rounded-xl border text-sm font-semibold transition',
+                      selected
+                        ? 'border-brand bg-brand text-white'
+                        : 'border-line bg-surface-2 text-muted hover:border-brand/50',
+                    )}
+                  >
+                    {DAY_SHORT[day]}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs leading-relaxed text-muted">
+              Esta programación solo modifica esta rutina en tus rutinas guardadas. Si la copiaste de una plantilla pública, no cambiará la plantilla ni las copias de otros usuarios.
+            </p>
+            <ErrorBox message={schedule.error ? apiError(schedule.error).message : null} />
+            <Button
+              block
+              loading={schedule.isPending}
+              onClick={() => schedule.mutate({ id: scheduleRoutine.id, scheduleDays: scheduleRoutine.scheduleDays })}
+            >
+              Guardar días
             </Button>
           </div>
         )}

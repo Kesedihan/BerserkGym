@@ -103,7 +103,9 @@ export default function RoutineDetailPage() {
                 <div className="font-semibold">
                   {e.sets} × {e.reps}
                 </div>
-                <div className="text-xs text-muted">{e.weightKg ? fmtKg(e.weightKg, 1) : 'Peso corporal'}</div>
+                <div className="text-xs text-muted">
+                  {e.weightKg != null && e.weightKg > 0 ? fmtKg(e.weightKg, 1) : 'Sin carga añadida'}
+                </div>
                 <div className="text-[10px] text-subtle">{(e.setTypes ?? Array.from({ length: e.sets }, () => 'NORMAL' as const)).map(shortSetType).join(' · ')}</div>
               </div>
             </div>

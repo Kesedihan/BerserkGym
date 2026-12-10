@@ -1,7 +1,7 @@
 import { Award, Check, Flame, Info, Pause, Play, Plus, Repeat, Sparkles, Trash2, Trophy, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useCompleteWorkout, useMe, useRanks, useRoutine, useWorkoutProgression } from '@/api/hooks';
+import { useCompleteWorkout, useRanks, useRoutine, useWorkoutProgression } from '@/api/hooks';
 import { BackBar } from '@/components/layout/AppHeader';
 import { ImageGalleryUpload } from '@/components/ImageUpload';
 import { WeightInput } from '@/components/WeightInput';
@@ -43,7 +43,6 @@ export default function WorkoutSessionPage() {
   const [params] = useSearchParams();
   const routineId = params.get('routine') ? Number(params.get('routine')) : null;
   const { data: routine, isLoading, error: routineError } = useRoutine(routineId ?? undefined);
-  const { data: me, isLoading: meLoading } = useMe();
   const userId = useAuth((state) => state.user?.id);
   const [draft, setDraft] = useState<WorkoutDraft | null>(null);
   const [draftReady, setDraftReady] = useState(false);
@@ -76,7 +75,7 @@ export default function WorkoutSessionPage() {
   useEffect(() => {
     let cancelled = false;
     setDraftReady(false);
-    if (!userId || meLoading || (routineId && isLoading)) return;
+    if (!userId || (routineId && isLoading)) return;
 
     void getActiveWorkoutDraft(userId, routineId)
       .then((saved) => {
@@ -106,7 +105,7 @@ export default function WorkoutSessionPage() {
               restSec: e.restSec,
               sets: Array.from({ length: e.sets }, (_, index) => {
                 const setType = e.setTypes?.[index] ?? 'NORMAL';
-                const initialWeight = e.weightKg ?? (isBodyweight(e.exercise) ? me?.weightKg ?? null : null);
+                const initialWeight = e.weightKg;
                 return {
                   reps: e.reps,
                   weightKg: initialWeight == null
@@ -131,7 +130,7 @@ export default function WorkoutSessionPage() {
     return () => {
       cancelled = true;
     };
-  }, [routine, routineId, userId, me?.weightKg, meLoading, isLoading]);
+  }, [routine, routineId, userId, isLoading]);
 
   useEffect(() => {
     if (!completionStarted.current && !medalsBefore.current && ranks.data) medalsBefore.current = ranks.data.medals.map((medal) => ({ ...medal }));
@@ -170,7 +169,7 @@ export default function WorkoutSessionPage() {
     return { sets: done.length, volume: done.reduce((acc, s) => acc + (s.reps ?? 0) * (s.weightKg ?? 0), 0) };
   }, [draft]);
 
-  if ((routineId && isLoading) || !draftReady || (meLoading && !userId)) return <Spinner />;
+  if ((routineId && isLoading) || !draftReady) return <Spinner />;
   if (!draft) {
     return (
       <div className="pb-10">
@@ -232,7 +231,6 @@ export default function WorkoutSessionPage() {
         blockKey,
         exercise,
         resetLoads,
-        isBodyweight(exercise) ? me?.weightKg ?? null : null,
         `${block.key}:completed:${Date.now()}`,
       ),
     }));
@@ -435,7 +433,7 @@ export default function WorkoutSessionPage() {
             )}
             <div className="mt-3 grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1fr)_44px_32px] items-center gap-2 text-[11px] text-subtle">
               <span>Serie</span>
-              <span className="text-center">{isBodyweight(b.exercise) ? 'Kg efectivos' : 'Kg'}</span>
+              <span className="text-center">{isBodyweight(b.exercise) ? 'Kg extra' : 'Kg'}</span>
               <span className="text-center">Reps</span>
               <span />
               <span />
@@ -510,7 +508,7 @@ export default function WorkoutSessionPage() {
               </div>
             ))}
             {isBodyweight(b.exercise) && (
-              <p className="mt-2 text-[11px] text-subtle">Se propone tu peso corporal. Ajusta los kg si usas asistencia o carga externa.</p>
+              <p className="mt-2 text-[11px] text-subtle">Registra solo la carga añadida. Si no usas peso externo, deja el campo vacío.</p>
             )}
             {advice && (
               <details className="mt-3 rounded-xl border border-brand/30 bg-brand-soft/30">
@@ -617,7 +615,7 @@ export default function WorkoutSessionPage() {
               restSec: 90,
               sets: [{
                 reps: 10,
-                weightKg: isBodyweight(exercise) && me?.weightKg != null ? normalizeWeightKg(me.weightKg) : null,
+                weightKg: null,
                 done: false,
                 setType: 'NORMAL',
               }],

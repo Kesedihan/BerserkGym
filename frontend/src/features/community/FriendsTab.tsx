@@ -20,7 +20,8 @@ export function FriendsTab() {
   const deferredAthleteQuery = useDeferredValue(athleteQuery);
   const deferredActivityQuery = useDeferredValue(activityQuery);
   const search = useAthleteSearch(deferredAthleteQuery);
-  const { data: friends } = useFriends();
+  const friendsQuery = useFriends();
+  const friends = friendsQuery.data;
   const { data: feed, isLoading } = useFeed();
   const feedQuery = deferredActivityQuery.trim().toLocaleLowerCase('es-CO');
   const visibleFeed = feed?.filter((item) =>
@@ -114,43 +115,94 @@ export function FriendsTab() {
         </div>
       ) : (
         <>
-          <div className="no-scrollbar mt-5 flex gap-4 overflow-x-auto pb-1">
-            {friends?.friends.map((f) => (
-              <Link
-                key={f.friendshipId}
-                to={`/users/${f.user.id}`}
-                state={{ returnTo }}
-                className="flex w-20 shrink-0 flex-col items-center gap-1.5"
-              >
-                <Avatar initials={f.user.initials} url={f.user.avatarUrl} />
-                <span className="w-full truncate text-center text-xs text-muted">{f.user.nickname.split(' ')[0]}</span>
-                <span className="text-[10px] text-brand">Ver perfil</span>
-              </Link>
-            ))}
-            <button onClick={invite} className="flex w-14 shrink-0 flex-col items-center gap-1.5 ml-auto">
-              <span className="grid size-11 place-items-center rounded-xl border border-line bg-surface text-[#ff6f61]">
-                <UserPlus className="size-5" />
-              </span>
-              <span className="text-xs text-muted">Invitar</span>
-            </button>
+          <div className="mt-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="display text-2xl">Mis amigos</h2>
+                <p className="text-xs text-muted">
+                  {friends ? `${friends.friends.length} conectados` : 'Tus conexiones'}
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" onClick={invite} icon={<UserPlus className="size-4" />}>
+                Invitar
+              </Button>
+            </div>
+
+            {friendsQuery.isLoading ? (
+              <Spinner className="py-6" />
+            ) : friendsQuery.error ? (
+              <div className="mt-3"><ErrorBox message={apiError(friendsQuery.error).message} /></div>
+            ) : !friends?.friends.length ? (
+              <div className="mt-3">
+                <EmptyState
+                  icon={<Users className="size-6" />}
+                  title="Aún no tienes amigos"
+                  text="Busca atletas por nombre o apodo arriba, envíales una solicitud y comparte tu progreso."
+                />
+              </div>
+            ) : (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {friends.friends.map((f) => (
+                  <Link
+                    key={f.friendshipId}
+                    to={`/users/${f.user.id}`}
+                    state={{ returnTo }}
+                    className="card flex min-h-24 items-center gap-3 p-3 transition hover:border-brand/40"
+                  >
+                    <Avatar initials={f.user.initials} url={f.user.avatarUrl} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold">{f.user.nickname}</div>
+                      <div className="mt-1 text-xs text-muted">
+                        {f.currentStreak > 0
+                          ? `${f.currentStreak} ${f.currentStreak === 1 ? 'día' : 'días'} de racha`
+                          : 'Aún sin racha activa'}
+                      </div>
+                    </div>
+                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
 
           {!!friends?.incoming.length && (
-            <div className="card mt-4 divide-y divide-divider border-brand/30">
-              {friends.incoming.map((r) => (
-                <div key={r.id} className="flex items-center gap-3 p-3">
-                  <Avatar initials={r.user.initials} size="sm" />
-                  <div className="min-w-0 flex-1 text-sm">
-                    <span className="font-semibold">{r.user.nickname}</span> <span className="text-muted">quiere ser tu amigo</span>
+            <div className="mt-5">
+              <h3 className="mb-2 text-sm font-semibold">Solicitudes recibidas</h3>
+              <div className="card divide-y divide-divider border-brand/30">
+                {friends.incoming.map((r) => (
+                  <div key={r.id} className="flex items-center gap-3 p-3">
+                    <Avatar initials={r.user.initials} url={r.user.avatarUrl} size="sm" />
+                    <div className="min-w-0 flex-1 text-sm">
+                      <span className="font-semibold">{r.user.nickname}</span>
+                      <span className="text-muted"> quiere ser tu amigo</span>
+                    </div>
+                    <button type="button" onClick={() => remove.mutate(r.id)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted" aria-label={`Rechazar solicitud de ${r.user.nickname}`}>
+                      <X className="size-4" />
+                    </button>
+                    <button type="button" onClick={() => accept.mutate(r.id)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-brand text-white" aria-label={`Aceptar solicitud de ${r.user.nickname}`}>
+                      <Check className="size-4" />
+                    </button>
                   </div>
-                  <button type="button" onClick={() => remove.mutate(r.id)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted" aria-label="Rechazar">
-                    <X className="size-4" />
-                  </button>
-                  <button type="button" onClick={() => accept.mutate(r.id)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-brand text-white" aria-label="Aceptar">
-                    <Check className="size-4" />
-                  </button>
-                </div>
-              ))}
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!!friends?.outgoing.length && (
+            <div className="mt-5">
+              <h3 className="mb-2 text-sm font-semibold">Solicitudes enviadas</h3>
+              <div className="card divide-y divide-divider">
+                {friends.outgoing.map((r) => (
+                  <div key={r.id} className="flex items-center gap-3 p-3">
+                    <Avatar initials={r.user.initials} url={r.user.avatarUrl} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold">{r.user.nickname}</div>
+                      <div className="text-xs text-muted">Pendiente de respuesta</div>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => remove.mutate(r.id)}>Cancelar</Button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </>

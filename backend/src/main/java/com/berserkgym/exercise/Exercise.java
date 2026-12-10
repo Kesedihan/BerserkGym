@@ -82,10 +82,6 @@ public class Exercise {
     @Column(nullable = false)
     private boolean active = true;
 
-    public boolean isBodyweight() {
-        return "Peso corporal".equalsIgnoreCase(equipmentType) || "body weight".equalsIgnoreCase(equipmentType);
-    }
-
     public boolean isAvailable() {
         return equipment == null || equipment.getStatus().isUsable();
     }

@@ -82,6 +82,8 @@ public final class RoutineDtos {
             List<DayOfWeek> scheduleDays,
             @Size(max = 500) String coachNote) {}
 
+    public record RoutineScheduleRequest(@NotNull @Size(max = 7) List<DayOfWeek> scheduleDays) {}
+
     public record PlanDto(Long id, String name, String objective, UserSummary athlete, UserSummary coach,
                           LocalDate startDate, LocalDate endDate, int sessionsPerWeek, int totalWeeks, int currentWeek,
                           long sessionsDone, int sessionsTotal, boolean active) {}

@@ -191,6 +191,10 @@ export function getActiveWorkoutDraft(userId: number, routineId: number | null):
   return offlineDb.activeWorkoutDrafts.get(workoutDraftKey(userId, routineId));
 }
 
+export function getActiveWorkoutDrafts(userId: number): Promise<ActiveWorkoutDraftRecord[]> {
+  return offlineDb.activeWorkoutDrafts.where('userId').equals(userId).sortBy('updatedAt');
+}
+
 export function deleteActiveWorkoutDraft(userId: number, routineId: number | null): Promise<void> {
   return offlineDb.activeWorkoutDrafts.delete(workoutDraftKey(userId, routineId));
 }

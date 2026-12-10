@@ -13,12 +13,8 @@ export function dropsetWeightKg(weightKg: number | null): number | null {
   return weightKg === null ? null : normalizeWeightKg(weightKg * 0.8);
 }
 
-function resetPendingLoads(
-  sets: WorkoutDraftSet[],
-  bodyweightKg: number | null,
-): WorkoutDraftSet[] {
-  const resetWeight = bodyweightKg === null ? null : normalizeWeightKg(bodyweightKg);
-  return sets.map((set) => set.done ? set : { ...set, weightKg: resetWeight });
+function resetPendingLoads(sets: WorkoutDraftSet[]): WorkoutDraftSet[] {
+  return sets.map((set) => set.done ? set : { ...set, weightKg: null });
 }
 
 export function replaceWorkoutBlock(
@@ -26,7 +22,6 @@ export function replaceWorkoutBlock(
   blockKey: string,
   exercise: Exercise,
   resetLoads: boolean,
-  bodyweightKg: number | null,
   completedBlockKey: string,
 ): WorkoutDraftBlock[] {
   const index = blocks.findIndex((block) => block.key === blockKey);
@@ -35,13 +30,13 @@ export function replaceWorkoutBlock(
   const block = blocks[index];
   const completedSets = block.sets.filter((set) => set.done);
   const pendingSets = block.sets.filter((set) => !set.done);
-  const nextSets = resetLoads ? resetPendingLoads(pendingSets, bodyweightKg) : pendingSets;
+  const nextSets = resetLoads ? resetPendingLoads(pendingSets) : pendingSets;
   const replacement: WorkoutDraftBlock = {
     ...block,
     exercise,
     sets: nextSets.length ? nextSets : [{
       reps: 10,
-      weightKg: bodyweightKg === null ? null : normalizeWeightKg(bodyweightKg),
+      weightKg: null,
       done: false,
       setType: 'NORMAL',
     }],

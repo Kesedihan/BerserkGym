@@ -52,6 +52,12 @@ public class RoutineController {
         return service.updatePersonal(me, id, req);
     }
 
+    @PatchMapping("/api/routines/{id}/schedule")
+    public RoutineDetail updateSchedule(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                        @Valid @RequestBody RoutineScheduleRequest req) {
+        return service.updatePersonalSchedule(me.id(), id, req.scheduleDays());
+    }
+
     @DeleteMapping("/api/routines/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal AuthUser me, @PathVariable Long id) {

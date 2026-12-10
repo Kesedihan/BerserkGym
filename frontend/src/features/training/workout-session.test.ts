@@ -53,7 +53,7 @@ describe('temporary workout exercise replacement', () => {
   it('keeps completed sets logged against the exercise actually performed', () => {
     const original = block();
     const replacement = exercise(2, 'Barra');
-    const updated = replaceWorkoutBlock([original], original.key, replacement, true, null, 'completed-old');
+    const updated = replaceWorkoutBlock([original], original.key, replacement, true, 'completed-old');
 
     expect(updated).toHaveLength(2);
     expect(updated[0].exercise.id).toBe(original.exercise.id);
@@ -67,7 +67,7 @@ describe('temporary workout exercise replacement', () => {
   it('changes only the selected in-session block and preserves compatible unfinished loads', () => {
     const original = block();
     const replacement = exercise(3, 'Polea');
-    const updated = replaceWorkoutBlock([original], original.key, replacement, false, null, 'completed-old');
+    const updated = replaceWorkoutBlock([original], original.key, replacement, false, 'completed-old');
 
     expect(updated).toHaveLength(2);
     expect(updated[1].sets[0]).toEqual(original.sets[1]);
@@ -78,9 +78,18 @@ describe('temporary workout exercise replacement', () => {
     const original = block();
     original.sets = original.sets.map((set) => ({ ...set, done: true }));
     const replacement = exercise(2, 'Barra');
-    const updated = replaceWorkoutBlock([original], original.key, replacement, true, null, 'completed-old');
+    const updated = replaceWorkoutBlock([original], original.key, replacement, true, 'completed-old');
 
     expect(updated[0].sets).toEqual(original.sets);
     expect(updated[1].sets).toEqual([{ reps: 10, weightKg: null, done: false, setType: 'NORMAL' }]);
+  });
+
+  it('does not use body weight as the load when replacing an exercise', () => {
+    const original = block();
+    const replacement = exercise(3, 'Peso corporal');
+    const updated = replaceWorkoutBlock([original], original.key, replacement, true, 'completed-old');
+
+    expect(updated[0].sets).toEqual([original.sets[0]]);
+    expect(updated[1].sets).toEqual([{ reps: 10, weightKg: null, done: false, setType: 'DROPSET' }]);
   });
 });

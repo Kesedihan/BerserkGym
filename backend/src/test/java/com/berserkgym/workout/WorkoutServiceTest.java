@@ -105,6 +105,56 @@ class WorkoutServiceTest {
     }
 
     @Test
+    void doesNotUseBodyWeightForAnUnloadedBodyweightExercise() {
+        WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
+        WorkoutSetRepository sets = mock(WorkoutSetRepository.class);
+        ExerciseRepository exercises = mock(ExerciseRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        RankService ranks = mock(RankService.class);
+        StreakService streaks = mock(StreakService.class);
+        XpService xp = mock(XpService.class);
+        ChallengeService challenges = mock(ChallengeService.class);
+        Instant finished = Instant.parse("2026-11-23T12:00:00Z");
+        Clock clock = Clock.fixed(finished, ZoneOffset.UTC);
+
+        User user = new User();
+        user.setId(7L);
+        user.setWeightKg(75.0);
+        Exercise exercise = new Exercise();
+        exercise.setId(100L);
+        exercise.setName("Dominadas");
+        exercise.setEquipmentType("Peso corporal");
+        exercise.setMuscleGroup(MuscleGroup.BACK);
+        exercise.setRankable(true);
+        when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(exercises.findAllById(any())).thenReturn(List.of(exercise));
+        when(sessions.countByUserIdAndFinishedAtGreaterThanEqualAndFinishedAtLessThan(eq(7L), any(), any()))
+                .thenReturn(0L);
+        when(sets.maxWeightsByExercises(eq(7L), any())).thenReturn(List.of());
+        when(ranks.apply(eq(user), anyMap(), anyMap())).thenReturn(List.of());
+        when(streaks.recordActivity(eq(user), any(LocalDate.class), eq(ActivityDay.Source.WORKOUT)))
+                .thenReturn(new StreakView(1, 1, LocalDate.of(2026, 11, 23), true, 1, false, null, false));
+        when(challenges.onWorkout(eq(user), any(LocalDate.class), anyDouble(), anyMap(), anyBoolean(), anyInt()))
+                .thenReturn(List.of());
+
+        WorkoutService service = new WorkoutService(sessions, sets, exercises, mock(RoutineRepository.class), users,
+                ranks, streaks, xp, challenges, clock, objectMapper());
+        service.complete(7L, new CompleteWorkoutRequest(null, null, null, finished.minusSeconds(1800), finished,
+                30, List.of(new SetRequest(100L, 1, 10, 0)), null, null));
+
+        org.mockito.ArgumentCaptor<WorkoutSession> saved = org.mockito.ArgumentCaptor.forClass(WorkoutSession.class);
+        verify(sessions, atLeastOnce()).saveAndFlush(saved.capture());
+        WorkoutSession savedSession = saved.getAllValues().getFirst();
+        org.assertj.core.api.Assertions.assertThat(savedSession.getSets().getFirst().getWeightKg()).isZero();
+        org.assertj.core.api.Assertions.assertThat(savedSession.getTotalVolumeKg()).isZero();
+        verify(ranks).apply(eq(user),
+                argThat(volumes -> volumes.getOrDefault(MuscleGroup.BACK, -1.0) == 0.0),
+                argThat(Map::isEmpty));
+        verify(challenges).onWorkout(eq(user), eq(LocalDate.of(2026, 11, 23)), eq(0.0),
+                argThat(Map::isEmpty), eq(true), eq(1));
+    }
+
+    @Test
     void repeatedMutationReturnsThePersistedResultWithoutApplyingRewardsAgain() throws Exception {
         WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
         UUID mutationId = UUID.fromString("6a7c8127-f7a1-4ad0-9387-17c7f5e405f0");

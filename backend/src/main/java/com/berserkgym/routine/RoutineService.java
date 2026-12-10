@@ -100,6 +100,17 @@ public class RoutineService {
     }
 
     @Transactional
+    public RoutineDetail updatePersonalSchedule(Long userId, Long id, List<DayOfWeek> scheduleDays) {
+        Routine r = find(id);
+        if (r.getKind() != RoutineKind.PERSONAL || !r.getOwner().getId().equals(userId)) {
+            throw ApiException.forbidden("Solo puedes programar tus propias rutinas");
+        }
+        r.setScheduleDaysList(scheduleDays);
+        r.setUpdatedAt(clock.instant());
+        return RoutineDetail.of(r);
+    }
+
+    @Transactional
     public void delete(AuthUser me, Long id) {
         Routine r = find(id);
         boolean own = r.getKind() == RoutineKind.PERSONAL && r.getOwner().getId().equals(me.id());

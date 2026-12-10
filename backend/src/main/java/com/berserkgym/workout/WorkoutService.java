@@ -142,20 +142,19 @@ public class WorkoutService {
             ws.setReps(s.reps());
             ws.setSetType(s.setType() == null ? SetType.NORMAL : s.setType());
             double weightKg = s.weightKg();
-            if (weightKg == 0 && e.isBodyweight() && user.getWeightKg() != null) {
-                weightKg = user.getWeightKg();
-            }
             ws.setWeightKg(weightKg);
             session.addSet(ws);
 
             double vol = ws.volume();
-            double oneRm = RankRules.estimatedOneRm(weightKg, s.reps());
             totalVolume += vol;
             if (e.isRankable()) {
                 volumeByMuscle.merge(e.getMuscleGroup(), vol, Double::sum);
+            }
+            if (e.isRankable() && weightKg > 0 && s.reps() > 0) {
+                double oneRm = RankRules.estimatedOneRm(weightKg, s.reps());
                 best1RmByMuscle.merge(e.getMuscleGroup(), oneRm, Math::max);
             }
-            if (s.reps() > 0) {
+            if (s.reps() > 0 && weightKg > 0) {
                 sessionMax.merge(e.getId(), weightKg, Math::max);
             }
         }
