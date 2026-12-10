@@ -104,38 +104,36 @@ export function MuscleStrengthLevelsCard({
               {regionLevels.map((item) => {
                 const content = (
                   <>
-                    <div className="flex min-w-0 items-start justify-between gap-1.5">
-                      <div className="flex min-w-0 items-center gap-1">
-                        <RankBadge rank={MUSCLE_STRENGTH_LEVELS[item.level - 1].badge} size={30} />
-                        <div className="min-w-0">
-                          <h3 className="break-words text-[13px] font-semibold leading-tight">{item.label}</h3>
-                          <p
-                            className="mt-0.5 break-words text-[10px] leading-tight"
-                            style={{ color: MUSCLE_STRENGTH_LEVELS[item.level - 1].color }}
-                          >
-                            {item.levelTitle}
-                          </p>
-                        </div>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <RankBadge rank={MUSCLE_STRENGTH_LEVELS[item.level - 1].badge} size={28} />
+                      <div className="min-w-0">
+                        <h3 className="text-[13px] font-semibold leading-tight">{item.label}</h3>
+                        <p
+                          className="mt-0.5 text-[10px] leading-tight"
+                          style={{ color: MUSCLE_STRENGTH_LEVELS[item.level - 1].color }}
+                        >
+                          {item.levelTitle}
+                        </p>
                       </div>
-                      <div className="min-w-0 max-w-[44%] text-right">
-                        <div className="break-words text-sm font-semibold leading-tight tabular-nums">
-                          {item.oneRmKg == null ? '—' : `${fmtNumber(item.oneRmKg, 1)} kg`}
-                        </div>
-                        <div className="break-words text-[9px] leading-tight text-muted">1RM estimado</div>
-                        {item.oneRmKg != null && (
-                          <div className="break-words text-[9px] leading-tight text-subtle">{fmtNumber(item.ratio, 2)}× peso corporal</div>
-                        )}
+                    </div>
+                    <div className="mt-2 flex min-w-0 items-start justify-between gap-1.5">
+                      <div className="min-w-0 text-sm font-semibold leading-tight tabular-nums">
+                        {item.oneRmKg == null ? '—' : `${fmtNumber(item.oneRmKg, 1)} kg`}
+                      </div>
+                      <div className="max-w-[55%] text-right text-[9px] leading-tight text-muted">
+                        <div>1RM estimado</div>
+                        {item.oneRmKg != null && <div className="mt-0.5 text-subtle">{fmtNumber(item.ratio, 2)}× peso corporal</div>}
                       </div>
                     </div>
                     <div className="mt-3 flex items-start justify-between gap-1.5 text-[10px] text-muted">
-                      <span className="min-w-0 flex-1 break-words leading-tight">
+                      <span className="min-w-0 flex-1 leading-tight">
                         {item.nextLevelTitle ? `Siguiente: ${item.nextLevelTitle}` : 'Nivel máximo'}
                       </span>
                       <span className="shrink-0">{item.progressPct}%</span>
                     </div>
                     <ProgressBar className="mt-1" value={item.progressPct} tone={item.level === MUSCLE_STRENGTH_LEVELS.length ? 'gold' : 'brand'} />
                     {item.nextThresholdKg != null && (
-                      <p className="mt-1 break-words text-[9px] leading-snug text-subtle">
+                      <p className="mt-1 text-[9px] leading-snug text-subtle">
                         {item.oneRmKg == null
                           ? `Registra una serie completada; objetivo de referencia: ${fmtNumber(item.nextThresholdKg, 1)} kg.`
                           : `Objetivo: ${fmtNumber(item.nextThresholdRatio, 2)}× peso (${fmtNumber(item.nextThresholdKg, 1)} kg de 1RM).`}
