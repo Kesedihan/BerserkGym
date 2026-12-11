@@ -26,16 +26,12 @@ public class Streak {
     @Column(name = "last_active_date")
     private LocalDate lastActiveDate;
 
-    /** "Congelador de racha": máximo 1. Protege un día de descanso sin perder la racha. */
-    @Column(name = "freezes_available", nullable = false)
-    private int freezesAvailable = 1;
+    /** Días de descanso restantes en la semana actual, de lunes a domingo. */
+    @Column(name = "rest_days_available", nullable = false)
+    private int restDaysAvailable = StreakService.REST_DAYS_PER_WEEK;
 
-    /** Días activos consecutivos desde que se gastó el congelador; a los 7 se recarga. */
-    @Column(name = "freeze_recharge_days", nullable = false)
-    private int freezeRechargeDays;
-
-    @Column(name = "freeze_used_on")
-    private LocalDate freezeUsedOn;
+    @Column(name = "rest_week_start")
+    private LocalDate restWeekStart;
 
     public Streak(Long userId) {
         this.userId = userId;

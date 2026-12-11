@@ -45,7 +45,7 @@ class MedalServiceTest {
         when(sessions.countByUserId(7L)).thenReturn(1L);
         when(sessions.countByUserIdAndFinishedAtGreaterThanEqualAndFinishedAtLessThan(eq(7L), any(), any())).thenReturn(1L);
         when(sessions.totalVolume(7L)).thenReturn(100.0);
-        when(streaks.view(7L)).thenReturn(new StreakView(1, 1, null, false, 0, false, null, false));
+        when(streaks.view(7L)).thenReturn(new StreakView(1, 1, null, false, 0, 2, true));
         when(friendships.friendIds(7L)).thenReturn(List.of());
         when(participants.countByUserIdAndCompletedTrue(7L)).thenReturn(0L);
         when(definitions.findByActiveTrueOrderById()).thenReturn(List.of(definition));
@@ -75,7 +75,7 @@ class MedalServiceTest {
         definition.setIcon("scale");
         definition.setMetric(MedalMetric.BALANCED_MUSCLES);
         definition.setTarget(2);
-        when(streaks.view(7L)).thenReturn(new StreakView(0, 0, null, false, 1, false, null, false));
+        when(streaks.view(7L)).thenReturn(new StreakView(0, 0, null, false, 2, 0, false));
         when(definitions.findByActiveTrueOrderById()).thenReturn(List.of(definition));
 
         MedalService service = new MedalService(sessions, streaks, friendships, participants, definitions,

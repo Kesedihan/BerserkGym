@@ -112,11 +112,22 @@ function WorkoutHistoryCard({
           {detail.data && (
             <div className="space-y-3">
               {workout.note && <p className="text-sm text-muted">{workout.note}</p>}
-              <div className={cx('grid gap-3', muscles.length > 0 && 'md:grid-cols-[240px_minmax(0,1fr)]')}>
-                {!!muscles.length && (
-                  <section className="min-w-0 rounded-xl border border-line bg-surface-2 p-2.5">
+              {!!muscles.length && (
+                <details className="group rounded-xl border border-line bg-surface-2">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 p-3 [&::-webkit-details-marker]:hidden">
+                    <span className="text-sm font-semibold">Músculos trabajados ({muscles.length})</span>
+                    <span className="text-xs text-muted transition-transform group-open:rotate-180">⌄</span>
+                    <span className="flex w-full flex-wrap gap-1.5">
+                      {muscles.map((muscle) => (
+                        <span key={muscle} className="rounded-full bg-surface px-2 py-1 text-[10px] leading-tight text-muted">
+                          {MUSCLE_LABEL[muscle]}
+                        </span>
+                      ))}
+                    </span>
+                  </summary>
+                  <div className="border-t border-divider p-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold">Músculos trabajados</h3>
+                      <h3 className="text-xs font-semibold text-muted">Mapa muscular</h3>
                       <div className="flex items-center gap-1 rounded-lg bg-surface p-0.5">
                         {(['front', 'back'] as const).map((bodySide) => {
                           const hasOppositeOnly = muscles.some((muscle) =>
@@ -138,72 +149,53 @@ function WorkoutHistoryCard({
                         })}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 sm:block">
-                      <div className="w-[36%] shrink-0 sm:mx-auto sm:w-full sm:max-w-[220px]">
-                        <BodyMap
-                          ranks={[]}
-                          side={side}
-                          sex={sex}
-                          activeMuscle={null}
-                          onActiveMuscleChange={noop}
-                          onMuscleClick={noop}
-                          highlightedMuscles={muscles}
-                          compact
-                          compactTall
-                        />
-                      </div>
-                      <div className="flex min-w-0 flex-wrap gap-1.5 sm:mt-2">
-                        {muscles.map((muscle) => (
-                          <span key={muscle} className="rounded-full bg-surface px-2 py-1 text-[10px] leading-tight text-muted">
-                            {MUSCLE_LABEL[muscle]}
-                          </span>
-                        ))}
-                      </div>
+                    <div className="mx-auto max-w-[220px]">
+                      <BodyMap
+                        ranks={[]}
+                        side={side}
+                        sex={sex}
+                        activeMuscle={null}
+                        onActiveMuscleChange={noop}
+                        onMuscleClick={noop}
+                        highlightedMuscles={muscles}
+                        compact
+                        compactTall
+                      />
                     </div>
-                  </section>
-                )}
-                <section className="min-w-0">
-                  <h3 className="mb-2 text-sm font-semibold">Ejercicios realizados</h3>
-                  <div className="divide-y divide-divider rounded-xl border border-line">
-                    {detail.data.exercises.map((exercise) => {
-                      const totalReps = exercise.sets.reduce((sum, set) => sum + set.reps, 0);
-                      const maxWeight = Math.max(0, ...exercise.sets.map((set) => set.weightKg));
-                      return (
-                        <div key={exercise.exerciseId} className="px-3 py-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="min-w-0 text-sm font-medium">{exercise.name}</span>
-                            <span className="shrink-0 text-right text-[11px] tabular-nums text-muted">
-                              {exercise.sets.length} series · {totalReps} reps{maxWeight > 0 ? ` · máx. ${fmtKg(maxWeight)}` : ''}
-                            </span>
-                          </div>
-                          <div className="mt-2 overflow-x-auto">
-                            <table className="w-full text-xs tabular-nums">
-                              <thead className="text-[10px] text-subtle">
-                                <tr>
-                                  <th className="w-1/4 py-1 text-left font-medium">Serie</th>
-                                  <th className="w-1/4 py-1 text-center font-medium">Tipo</th>
-                                  <th className="w-1/4 py-1 text-right font-medium">Reps</th>
-                                  <th className="w-1/4 py-1 text-right font-medium">Kg</th>
-                                </tr>
-                              </thead>
-                              <tbody className="text-muted">
-                                {exercise.sets.map((set) => (
-                                  <tr key={set.setNumber}>
-                                    <td className="py-0.5 text-left">{set.setNumber}</td>
-                                    <td className="py-0.5 text-center">{shortSetType(set.setType)}</td>
-                                    <td className="py-0.5 text-right">{set.reps}</td>
-                                    <td className="py-0.5 text-right">{fmtKg(set.weightKg)}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      );
-                    })}
                   </div>
-                </section>
-              </div>
+                </details>
+              )}
+              <details open className="min-w-0">
+                <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+                  <span className="text-sm">Ejercicios realizados</span>
+                  <span className="text-xs font-normal text-muted">{detail.data.exercises.length} ejercicios · toca uno para ver series</span>
+                </summary>
+                <div className="mt-2 space-y-1.5">
+                  {detail.data.exercises.map((exercise) => {
+                    const totalReps = exercise.sets.reduce((sum, set) => sum + set.reps, 0);
+                    const maxWeight = Math.max(0, ...exercise.sets.map((set) => set.weightKg));
+                    return (
+                      <details key={exercise.exerciseId} className="group rounded-xl border border-line bg-surface-2">
+                        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
+                          <span className="min-w-0 flex-1 text-sm font-medium leading-tight">{exercise.name}</span>
+                          <span className="shrink-0 text-right text-[10px] tabular-nums text-muted">
+                            {exercise.sets.length} series · {totalReps} reps{maxWeight > 0 ? ` · máx. ${fmtKg(maxWeight)}` : ''}
+                          </span>
+                          <span className="text-xs text-muted transition-transform group-open:rotate-180">⌄</span>
+                        </summary>
+                        <div className="flex flex-wrap gap-1.5 border-t border-divider p-2.5">
+                          {exercise.sets.map((set) => (
+                            <span key={set.setNumber} className="rounded-lg bg-surface px-2 py-1.5 text-[10px] tabular-nums text-muted">
+                              <span className="font-semibold text-ink">{set.setNumber}</span>
+                              {' · '}{shortSetType(set.setType)}{' · '}{set.reps} reps{' · '}{fmtKg(set.weightKg)}
+                            </span>
+                          ))}
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              </details>
             </div>
           )}
         </div>

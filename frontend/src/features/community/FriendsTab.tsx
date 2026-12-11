@@ -2,13 +2,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, Clock, Heart, MessageCircle, Search, Send, UserPlus, Users, X } from 'lucide-react';
 import { useDeferredValue, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useAthleteSearch, useFeed, useFriends } from '@/api/hooks';
+import { useAthleteSearch, useFeed, useFriends, useProfile, usePublicProfile, usePublicRanks, useRanks } from '@/api/hooks';
 import { BodyMap, muscleVisibleOnSide } from '@/components/BodyMap';
-import { Avatar, Button, cx, EmptyState, ErrorBox, Input, Segmented, Spinner } from '@/components/ui';
+import { Avatar, Button, cx, EmptyState, ErrorBox, Input, ProgressBar, Segmented, Spinner } from '@/components/ui';
+import { RankBadge } from '@/components/RankBadge';
 import { api, apiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { fmtKg, timeAgo } from '@/lib/format';
-import type { AthleteResult, CommentDto, FeedItem, MuscleGroup } from '@/types/api';
+import { MUSCLE_LABEL } from '@/lib/labels';
+import { calculateMuscleStrengthLevels, MUSCLE_STRENGTH_LEVELS } from '@/features/ranks/muscle-strength-levels';
+import type { AthleteResult, CommentDto, FeedItem, FriendsOverview, MuscleGroup } from '@/types/api';
 
 const noop = () => {};
 
@@ -141,27 +144,30 @@ export function FriendsTab() {
                 />
               </div>
             ) : (
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {friends.friends.map((f) => (
-                  <Link
-                    key={f.friendshipId}
-                    to={`/users/${f.user.id}`}
-                    state={{ returnTo }}
-                    className="card flex min-h-24 items-center gap-3 p-3 transition hover:border-brand/40"
-                  >
-                    <Avatar initials={f.user.initials} url={f.user.avatarUrl} size="md" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{f.user.nickname}</div>
-                      <div className="mt-1 text-xs text-muted">
-                        {f.currentStreak > 0
-                          ? `${f.currentStreak} ${f.currentStreak === 1 ? 'día' : 'días'} de racha`
-                          : 'Aún sin racha activa'}
+              <>
+                <FriendRankComparison friends={friends.friends} />
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {friends.friends.map((f) => (
+                    <Link
+                      key={f.friendshipId}
+                      to={`/users/${f.user.id}`}
+                      state={{ returnTo }}
+                      className="card flex min-h-24 items-center gap-3 p-3 transition hover:border-brand/40"
+                    >
+                      <Avatar initials={f.user.initials} url={f.user.avatarUrl} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold">{f.user.nickname}</div>
+                        <div className="mt-1 text-xs text-muted">
+                          {f.currentStreak > 0
+                            ? `${f.currentStreak} ${f.currentStreak === 1 ? 'día' : 'días'} de racha`
+                            : 'Aún sin racha activa'}
+                        </div>
                       </div>
-                    </div>
-                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
-                  </Link>
-                ))}
-              </div>
+                      <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              </>
             )}
           </div>
 
@@ -237,6 +243,113 @@ export function FriendsTab() {
         </>
       )}
     </div>
+  );
+}
+
+function FriendRankComparison({ friends }: { friends: FriendsOverview['friends'] }) {
+  const [selectedFriendId, setSelectedFriendId] = useState<number | null>(null);
+  const friendId = friends.find((friend) => friend.user.id === selectedFriendId)?.user.id;
+  const meProfile = useProfile();
+  const myRanks = useRanks();
+  const friendProfile = usePublicProfile(friendId);
+  const friendRanks = usePublicRanks(friendId);
+  const mine = myRanks.data
+    ? calculateMuscleStrengthLevels(myRanks.data.muscles, meProfile.data?.weightKg)
+    : [];
+  const theirs = friendRanks.data
+    ? calculateMuscleStrengthLevels(friendRanks.data.muscles, friendProfile.data?.weightKg)
+    : [];
+  const otherByMuscle = new Map(theirs.map((item) => [item.muscle, item]));
+  const comparedMuscles = mine.filter((item) =>
+    item.oneRmKg !== null || (otherByMuscle.get(item.muscle)?.oneRmKg ?? null) !== null,
+  );
+  const friendName = friendProfile.data?.user.nickname
+    ?? friends.find((friend) => friend.user.id === friendId)?.user.nickname
+    ?? 'Amigo';
+
+  return (
+    <details className="card group mt-5 p-4">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <span>
+          <span className="block font-semibold">Comparar rangos con amigos</span>
+          <span className="mt-0.5 block text-xs text-muted">Elige con quién quieres comparar tu progreso.</span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden="true" />
+      </summary>
+      <div className="mt-3 border-t border-divider pt-3">
+        <p className="text-xs text-muted">Compara los niveles musculares usando el 1RM estimado relativo al peso corporal.</p>
+        <label className="mt-3 block">
+          <span className="mb-1.5 block text-xs font-semibold text-muted">Amigo</span>
+          <select
+            className="min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"
+            value={friendId ?? ''}
+            onChange={(event) => setSelectedFriendId(event.target.value ? Number(event.target.value) : null)}
+          >
+            <option value="">Elige un amigo para comparar</option>
+            {friends.map((friend) => (
+              <option key={friend.user.id} value={friend.user.id}>{friend.user.nickname}</option>
+            ))}
+          </select>
+        </label>
+
+        {!friendId && <p className="mt-3 text-sm text-muted">Selecciona un amigo para ver la comparación.</p>}
+        {friendId && (myRanks.isLoading || friendRanks.isLoading || friendProfile.isLoading) && <Spinner className="py-4" />}
+        {friendId && myRanks.error && <div className="mt-3"><ErrorBox message={apiError(myRanks.error).message} /></div>}
+        {friendId && friendRanks.error && <div className="mt-3"><ErrorBox message={apiError(friendRanks.error).message} /></div>}
+        {friendId && friendProfile.error && <div className="mt-3"><ErrorBox message={apiError(friendProfile.error).message} /></div>}
+        {friendId && myRanks.data && friendRanks.data && (
+          <>
+            <div className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 text-center text-xs font-semibold">
+              <span className="truncate">Tú</span>
+              <span className="truncate">{friendName}</span>
+            </div>
+            {comparedMuscles.length ? (
+              <div className="mt-2 max-h-80 space-y-2 overflow-y-auto pr-1">
+                {comparedMuscles.map((mineItem) => {
+                  const friendItem = otherByMuscle.get(mineItem.muscle);
+                  const mineTier = MUSCLE_STRENGTH_LEVELS[mineItem.level - 1];
+                  const friendTier = friendItem ? MUSCLE_STRENGTH_LEVELS[friendItem.level - 1] : null;
+                  return (
+                    <div key={mineItem.muscle} className="rounded-xl border border-divider bg-surface-2 p-2.5">
+                      <div className="mb-2 text-xs font-semibold">{MUSCLE_LABEL[mineItem.muscle]}</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[mineItem, friendItem].map((item, index) => {
+                          const tier = index === 0 ? mineTier : friendTier;
+                          const who = index === 0 ? 'Tú' : friendName;
+                          return (
+                            <div key={who} className="min-w-0 rounded-lg bg-surface p-2">
+                              {item?.oneRmKg != null && tier ? (
+                                <>
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <RankBadge rank={tier.badge} size={24} />
+                                    <span className="min-w-0 truncate text-[11px] font-semibold" style={{ color: tier.color }}>
+                                      {tier.title.split(' · ')[1]}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 text-[10px] text-muted">{fmtKg(item.oneRmKg)} · {item.progressPct}% al siguiente</div>
+                                  <ProgressBar className="mt-1" value={item.progressPct} tone={item.level === MUSCLE_STRENGTH_LEVELS.length ? 'gold' : 'brand'} />
+                                </>
+                              ) : (
+                                <span className="text-[11px] text-muted">Sin registros</span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-3 rounded-xl bg-surface-2 p-3 text-sm text-muted">
+                Aún no hay registros de fuerza para comparar. Completa entrenamientos con peso y repeticiones.
+              </p>
+            )}
+            <p className="mt-3 text-[10px] text-subtle">Es una comparación amistosa de progreso personal, no un ranking global. Los rangos son orientativos.</p>
+          </>
+        )}
+      </div>
+    </details>
   );
 }
 

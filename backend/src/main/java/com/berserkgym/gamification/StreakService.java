@@ -2,9 +2,10 @@ package com.berserkgym.gamification;
 
 import com.berserkgym.user.User;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -13,14 +14,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * RF-10: racha de días consecutivos con actividad (entreno o acceso validado), récord histórico y
- * "Congelador de racha": si falta exactamente un día y hay congelador disponible, la racha continúa.
- * El congelador se recarga tras 7 días activos desde que se gastó.
+ * RF-10: racha de actividad (entreno o acceso validado) y hasta dos días de descanso por semana.
+ * La semana de descanso se cuenta de lunes a domingo.
  */
 @Service
 public class StreakService {
 
-    public static final int FREEZE_RECHARGE_DAYS = 7;
+    public static final int REST_DAYS_PER_WEEK = 2;
 
     private final StreakRepository streaks;
     private final ActivityDayRepository days;
@@ -32,8 +32,11 @@ public class StreakService {
         this.clock = clock;
     }
 
-    public record StreakView(int current, int best, LocalDate lastActiveDate, boolean activeToday, int freezesAvailable,
-                             boolean protectedByFreeze, LocalDate freezeUsedOn, boolean atRisk) {}
+    public record StreakView(int current, int best, LocalDate lastActiveDate, boolean activeToday,
+                             int restDaysAvailable, int restDaysUsedThisWeek, boolean atRisk) {}
+
+    private record RestProjection(boolean streakIntact, int restDaysUsedSinceLastActivity,
+                                  int restDaysAvailable, LocalDate restWeekStart) {}
 
     /** Registra actividad en {@code date}. Idempotente: un mismo día solo cuenta una vez. */
     @Transactional
@@ -51,39 +54,37 @@ public class StreakService {
     static void advance(Streak s, LocalDate date) {
         LocalDate last = s.getLastActiveDate();
         if (last != null && !date.isAfter(last)) {
-            return; // registro atrasado: no altera la racha actual
+            return;
         }
-        long gap = last == null ? Long.MAX_VALUE : ChronoUnit.DAYS.between(last, date);
-        if (gap == 1) {
-            s.setCurrentStreak(s.getCurrentStreak() + 1);
-            rechargeTick(s);
-        } else if (gap == 2 && s.getFreezesAvailable() > 0) {
-            s.setFreezesAvailable(s.getFreezesAvailable() - 1);
-            s.setFreezeUsedOn(date.minusDays(1));
-            s.setFreezeRechargeDays(0);
-            s.setCurrentStreak(s.getCurrentStreak() + 1);
-        } else {
+
+        if (last == null) {
+            s.setRestWeekStart(weekStart(date));
+            s.setRestDaysAvailable(REST_DAYS_PER_WEEK);
             s.setCurrentStreak(1);
-            rechargeTick(s);
+        } else {
+            RestProjection projection = projectRestDays(s, date.minusDays(1));
+            int current = projection.streakIntact()
+                    ? s.getCurrentStreak() + projection.restDaysUsedSinceLastActivity() + 1
+                    : 1;
+            LocalDate activityWeek = weekStart(date);
+            if (!activityWeek.equals(projection.restWeekStart())) {
+                s.setRestWeekStart(activityWeek);
+                s.setRestDaysAvailable(REST_DAYS_PER_WEEK);
+            } else {
+                s.setRestWeekStart(projection.restWeekStart());
+                s.setRestDaysAvailable(projection.restDaysAvailable());
+            }
+            s.setCurrentStreak(current);
         }
+
         s.setLastActiveDate(date);
         s.setBestStreak(Math.max(s.getBestStreak(), s.getCurrentStreak()));
-    }
-
-    private static void rechargeTick(Streak s) {
-        if (s.getFreezesAvailable() == 0) {
-            s.setFreezeRechargeDays(s.getFreezeRechargeDays() + 1);
-            if (s.getFreezeRechargeDays() >= FREEZE_RECHARGE_DAYS) {
-                s.setFreezesAvailable(1);
-                s.setFreezeRechargeDays(0);
-            }
-        }
     }
 
     @Transactional(readOnly = true)
     public StreakView view(Long userId) {
         return streaks.findById(userId).map(this::view)
-                .orElseGet(() -> new StreakView(0, 0, null, false, 1, false, null, false));
+                .orElseGet(() -> new StreakView(0, 0, null, false, REST_DAYS_PER_WEEK, 0, false));
     }
 
     @Transactional(readOnly = true)
@@ -98,27 +99,63 @@ public class StreakService {
         return currentByUser;
     }
 
-    /** La racha "efectiva" hoy: si ya pasó más de un día sin actividad (y sin congelador), es 0. */
     public StreakView view(Streak s) {
         LocalDate today = LocalDate.now(clock);
-        int current = effectiveCurrent(s, today);
-        boolean activeToday = today.equals(s.getLastActiveDate());
-        boolean atRisk = current > 0 && !activeToday;
-        boolean protectedByFreeze = current > 0 && s.getFreezesAvailable() > 0
-                && ChronoUnit.DAYS.between(s.getLastActiveDate(), today) == 2;
-        return new StreakView(current, s.getBestStreak(), s.getLastActiveDate(), activeToday, s.getFreezesAvailable(),
-                protectedByFreeze, s.getFreezeUsedOn(), atRisk);
+        LocalDate lastActive = s.getLastActiveDate();
+        if (lastActive == null) {
+            return new StreakView(0, s.getBestStreak(), null, false, REST_DAYS_PER_WEEK, 0, false);
+        }
+
+        RestProjection projection = projectRestDays(s, today.minusDays(1));
+        LocalDate currentWeek = weekStart(today);
+        int available = projection.restDaysAvailable();
+        if (!currentWeek.equals(projection.restWeekStart())) {
+            available = REST_DAYS_PER_WEEK;
+        }
+        int current = projection.streakIntact() ? s.getCurrentStreak() : 0;
+        boolean activeToday = today.equals(lastActive);
+        return new StreakView(current, s.getBestStreak(), lastActive, activeToday, available,
+                REST_DAYS_PER_WEEK - available, current > 0 && !activeToday);
     }
 
     public static int effectiveCurrent(Streak s, LocalDate today) {
         if (s.getLastActiveDate() == null) {
             return 0;
         }
-        long gap = ChronoUnit.DAYS.between(s.getLastActiveDate(), today);
-        if (gap <= 1) {
-            return s.getCurrentStreak();
+        return projectRestDays(s, today.minusDays(1)).streakIntact() ? s.getCurrentStreak() : 0;
+    }
+
+    private static RestProjection projectRestDays(Streak s, LocalDate throughDate) {
+        LocalDate lastActive = s.getLastActiveDate();
+        LocalDate restWeekStart = s.getRestWeekStart();
+        int available = s.getRestDaysAvailable();
+        if (restWeekStart == null) {
+            restWeekStart = weekStart(lastActive);
+            available = REST_DAYS_PER_WEEK;
         }
-        return gap == 2 && s.getFreezesAvailable() > 0 ? s.getCurrentStreak() : 0;
+
+        boolean streakIntact = s.getCurrentStreak() > 0;
+        int restDaysUsed = 0;
+        if (lastActive != null) {
+            for (LocalDate day = lastActive.plusDays(1); !day.isAfter(throughDate); day = day.plusDays(1)) {
+                LocalDate dayWeekStart = weekStart(day);
+                if (!dayWeekStart.equals(restWeekStart)) {
+                    restWeekStart = dayWeekStart;
+                    available = REST_DAYS_PER_WEEK;
+                }
+                if (available > 0) {
+                    available--;
+                    restDaysUsed++;
+                } else {
+                    streakIntact = false;
+                }
+            }
+        }
+        return new RestProjection(streakIntact, restDaysUsed, available, restWeekStart);
+    }
+
+    private static LocalDate weekStart(LocalDate date) {
+        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     @Transactional(readOnly = true)

@@ -293,16 +293,19 @@ function StreakBoard({ month, onMonthChange }: { month?: string; onMonthChange: 
       </div>
 
       <div className="card flex items-center gap-4 p-4">
-        <ShieldCheck className={cx('size-6', s.freezesAvailable > 0 ? 'text-[#8fd3ff]' : 'text-subtle')} />
+        <ShieldCheck className={cx('size-6', s.restDaysAvailable > 0 ? 'text-[#8fd3ff]' : 'text-subtle')} />
         <div className="flex-1">
-          <div className="font-semibold">{s.freezesAvailable > 0 ? 'Día de descanso disponible' : 'Congelador gastado'}</div>
+          <div className="font-semibold">
+            {s.restDaysAvailable} {s.restDaysAvailable === 1 ? 'día de descanso disponible' : 'días de descanso disponibles'} esta semana
+          </div>
           <div className="text-xs text-muted">
-            {s.freezesAvailable > 0
-              ? 'Puedes descansar un día sin perder tu racha.'
-              : `Usado el ${fmtDate(s.freezeUsedOn, { day: 'numeric', month: 'short' })}. Se recarga tras 7 días activos.`}
+            {s.restDaysAvailable > 0
+              ? `Puedes descansar hasta ${s.restDaysAvailable} ${s.restDaysAvailable === 1 ? 'día' : 'días'} más sin perder tu racha.`
+              : 'Ya usaste tus 2 días de descanso; se renuevan cada lunes.'}
+            {s.restDaysUsedThisWeek > 0 && ` Has usado ${s.restDaysUsedThisWeek} de 2.`}
           </div>
         </div>
-        <Snowflake className={cx('size-5', s.freezesAvailable > 0 ? 'text-[#8fd3ff]' : 'text-subtle')} />
+        <Snowflake className={cx('size-5', s.restDaysAvailable > 0 ? 'text-[#8fd3ff]' : 'text-subtle')} />
       </div>
 
       <div className="card p-4">

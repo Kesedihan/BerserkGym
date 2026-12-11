@@ -102,9 +102,8 @@ export interface StreakView {
   best: number;
   lastActiveDate: string | null;
   activeToday: boolean;
-  freezesAvailable: number;
-  protectedByFreeze: boolean;
-  freezeUsedOn: string | null;
+  restDaysAvailable: number;
+  restDaysUsedThisWeek: number;
   atRisk: boolean;
 }
 

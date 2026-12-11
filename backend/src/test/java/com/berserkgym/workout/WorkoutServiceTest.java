@@ -83,7 +83,7 @@ class WorkoutServiceTest {
         when(sets.maxWeightsByExercises(eq(7L), any())).thenReturn(List.of());
         when(ranks.apply(eq(user), anyMap(), anyMap())).thenReturn(List.of());
         when(streaks.recordActivity(eq(user), any(LocalDate.class), eq(ActivityDay.Source.WORKOUT)))
-                .thenReturn(new StreakView(1, 1, LocalDate.of(2026, 11, 23), true, 1, false, null, false));
+                .thenReturn(new StreakView(1, 1, LocalDate.of(2026, 11, 23), true, 2, 0, false));
         when(challenges.onWorkout(eq(user), any(LocalDate.class), anyDouble(), anyMap(), anyBoolean(), anyInt()))
                 .thenReturn(List.of());
 
@@ -133,7 +133,7 @@ class WorkoutServiceTest {
         when(sets.maxWeightsByExercises(eq(7L), any())).thenReturn(List.of());
         when(ranks.apply(eq(user), anyMap(), anyMap())).thenReturn(List.of());
         when(streaks.recordActivity(eq(user), any(LocalDate.class), eq(ActivityDay.Source.WORKOUT)))
-                .thenReturn(new StreakView(1, 1, LocalDate.of(2026, 11, 23), true, 1, false, null, false));
+                .thenReturn(new StreakView(1, 1, LocalDate.of(2026, 11, 23), true, 2, 0, false));
         when(challenges.onWorkout(eq(user), any(LocalDate.class), anyDouble(), anyMap(), anyBoolean(), anyInt()))
                 .thenReturn(List.of());
 
@@ -159,7 +159,7 @@ class WorkoutServiceTest {
         WorkoutSessionRepository sessions = mock(WorkoutSessionRepository.class);
         UUID mutationId = UUID.fromString("6a7c8127-f7a1-4ad0-9387-17c7f5e405f0");
         WorkoutCompleted expected = new WorkoutCompleted(55L, 1_250.0, 30, 20, LevelInfo.of(20), false,
-                new StreakView(2, 4, LocalDate.of(2026, 11, 23), true, 1, false, null, false),
+                new StreakView(2, 4, LocalDate.of(2026, 11, 23), true, 2, 0, false),
                 List.of(), null, List.of());
         WorkoutSession existing = new WorkoutSession();
         existing.setCompletionResult(objectMapper().writeValueAsString(expected));

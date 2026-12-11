@@ -57,58 +57,67 @@ class StreakServiceTest {
     }
 
     @Test
-    void oneRestDayIsProtectedByFreezer() {
+    void twoWeekendRestDaysKeepTheStreakAndResetOnMonday() {
         Streak s = new Streak(1L);
-        StreakService.advance(s, D);
-        StreakService.advance(s, D.plusDays(1));
-        StreakService.advance(s, D.plusDays(3)); // falta el día 2 -> se gasta el congelador
-        assertThat(s.getCurrentStreak()).isEqualTo(3);
-        assertThat(s.getFreezesAvailable()).isZero();
-        assertThat(s.getFreezeUsedOn()).isEqualTo(D.plusDays(2));
+        LocalDate friday = LocalDate.of(2026, 10, 2);
+        StreakService.advance(s, friday);
+        StreakService.advance(s, friday.plusDays(3));
+        assertThat(s.getCurrentStreak()).isEqualTo(4);
+        assertThat(s.getRestDaysAvailable()).isEqualTo(2);
+        assertThat(s.getRestWeekStart()).isEqualTo(LocalDate.of(2026, 10, 5));
     }
 
     @Test
-    void secondMissWithoutFreezerResetsStreakButKeepsRecord() {
+    void twoRestDaysInOneWeekKeepStreakAndUseWeeklyAllowance() {
         Streak s = new Streak(1L);
-        StreakService.advance(s, D);
-        StreakService.advance(s, D.plusDays(2)); // usa congelador
-        StreakService.advance(s, D.plusDays(4)); // sin congelador -> reinicia
+        LocalDate monday = LocalDate.of(2026, 10, 5);
+        StreakService.advance(s, monday);
+        StreakService.advance(s, monday.plusDays(3)); // descansa martes y miércoles
+        assertThat(s.getCurrentStreak()).isEqualTo(4);
+        assertThat(s.getRestDaysAvailable()).isZero();
+    }
+
+    @Test
+    void thirdRestDayInSameWeekResetsTheStreak() {
+        Streak s = new Streak(1L);
+        LocalDate monday = LocalDate.of(2026, 10, 5);
+        StreakService.advance(s, monday);
+        StreakService.advance(s, monday.plusDays(4)); // descansa martes, miércoles y jueves
         assertThat(s.getCurrentStreak()).isEqualTo(1);
-        assertThat(s.getBestStreak()).isEqualTo(2);
+        assertThat(s.getBestStreak()).isEqualTo(1);
+        assertThat(s.getRestDaysAvailable()).isZero();
     }
 
     @Test
-    void freezerRechargesAfterSevenActiveDays() {
+    void weeklyRestAllowanceResetsAtStartOfNewWeek() {
         Streak s = new Streak(1L);
-        StreakService.advance(s, D);
-        StreakService.advance(s, D.plusDays(2)); // gasta congelador
-        for (int i = 3; i <= 9; i++) {
-            StreakService.advance(s, D.plusDays(i));
-        }
-        assertThat(s.getFreezesAvailable()).isEqualTo(1);
+        LocalDate friday = LocalDate.of(2026, 10, 2);
+        StreakService.advance(s, friday);
+        StreakService.advance(s, friday.plusDays(3)); // descansa sábado y domingo
+        StreakService.advance(s, friday.plusDays(5)); // descansa el martes de la semana siguiente
+        assertThat(s.getCurrentStreak()).isEqualTo(6);
+        assertThat(s.getRestDaysAvailable()).isEqualTo(1);
     }
 
     @Test
-    void effectiveStreakDropsToZeroAfterTwoMissedDays() {
+    void effectiveStreakAllowsTwoRestDaysButExpiresAfterThirdMissInSameWeek() {
         Streak s = new Streak(1L);
-        StreakService.advance(s, D);
-        StreakService.advance(s, D.plusDays(1));
-        assertThat(StreakService.effectiveCurrent(s, D.plusDays(2))).isEqualTo(2); // hoy aún puede entrenar
-        assertThat(StreakService.effectiveCurrent(s, D.plusDays(3))).isEqualTo(2); // protegido por congelador
-        assertThat(StreakService.effectiveCurrent(s, D.plusDays(4))).isZero();
+        LocalDate monday = LocalDate.of(2026, 10, 5);
+        StreakService.advance(s, monday);
+        assertThat(StreakService.effectiveCurrent(s, monday.plusDays(3))).isEqualTo(1);
+        assertThat(StreakService.effectiveCurrent(s, monday.plusDays(4))).isEqualTo(0);
     }
 
     @Test
-    void protectedByFreezeIsTrueOnlyWhileTheFreezeIsCoveringAMissedDay() {
+    void viewReportsRemainingRestDaysForTheCurrentWeek() {
         Streak streak = new Streak(1L);
-        StreakService.advance(streak, D);
-        StreakService yesterday = new StreakService(mock(StreakRepository.class), mock(ActivityDayRepository.class),
-                Clock.fixed(D.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
-        Clock clock = Clock.fixed(D.plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
+        LocalDate monday = LocalDate.of(2026, 10, 5);
+        StreakService.advance(streak, monday);
+        Clock clock = Clock.fixed(monday.plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
         StreakService service = new StreakService(mock(StreakRepository.class), mock(ActivityDayRepository.class), clock);
 
-        assertThat(yesterday.view(streak).protectedByFreeze()).isFalse();
-        assertThat(service.view(streak).protectedByFreeze()).isTrue();
-        assertThat(service.view(streak).freezesAvailable()).isEqualTo(1);
+        assertThat(service.view(streak).restDaysAvailable()).isEqualTo(1);
+        assertThat(service.view(streak).restDaysUsedThisWeek()).isEqualTo(1);
+        assertThat(service.view(streak).current()).isEqualTo(1);
     }
 }

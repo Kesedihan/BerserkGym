@@ -118,7 +118,7 @@ class AdminUserServiceTest {
                 com.berserkgym.subscription.SubscriptionStatus.ACTIVE, "Mensual", null, null,
                 LocalDate.of(2026, 12, 1), 8L, null));
         var streaks = mock(StreakService.class);
-        when(streaks.view(7L)).thenReturn(new StreakService.StreakView(0, 0, null, false, 1, false, null, false));
+        when(streaks.view(7L)).thenReturn(new StreakService.StreakView(0, 0, null, false, 2, 0, false));
         AdminUserService service = new AdminUserService(users, subscriptions, mock(PaymentRepository.class),
                 accessLogs, mock(TrainingPlanRepository.class), mock(WorkoutSessionRepository.class), streaks,
                 mock(RefreshTokenRepository.class),
